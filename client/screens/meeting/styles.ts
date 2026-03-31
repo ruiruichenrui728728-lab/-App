@@ -58,18 +58,16 @@ export const createStyles = (theme: Theme) => {
     sectionTitle: {
       marginBottom: Spacing.md,
     },
-    languageRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      gap: Spacing.md,
-    },
     languageSelector: {
-      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: '#E8E8EB',
       borderRadius: 16,
       padding: Spacing.md,
-      alignItems: 'center',
-      gap: Spacing.xs,
+      gap: Spacing.md,
+    },
+    languageInfo: {
+      flex: 1,
     },
     modalOverlay: {
       flex: 1,

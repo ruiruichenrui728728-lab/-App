@@ -24,21 +24,6 @@ type RecordingResult = {
   translation: string;
 };
 
-const SOURCE_LANGUAGES = [
-  { code: 'zh-CN', name: '中文（简体）' },
-  { code: 'zh-TW', name: '中文（繁体）' },
-  { code: 'en-US', name: '英语（美式）' },
-  { code: 'en-GB', name: '英语（英式）' },
-  { code: 'ja-JP', name: '日语' },
-  { code: 'ko-KR', name: '韩语' },
-  { code: 'es-ES', name: '西班牙语' },
-  { code: 'fr-FR', name: '法语' },
-  { code: 'de-DE', name: '德语' },
-  { code: 'it-IT', name: '意大利语' },
-  { code: 'ru-RU', name: '俄语' },
-  { code: 'ar-SA', name: '阿拉伯语' },
-];
-
 const TARGET_LANGUAGES = [
   { code: 'zh-CN', name: '中文（简体）' },
   { code: 'en-US', name: '英语' },
@@ -65,9 +50,7 @@ export default function MeetingRecordingScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [result, setResult] = useState<RecordingResult | null>(null);
 
-  const [sourceLanguage, setSourceLanguage] = useState('zh-CN');
   const [targetLanguage, setTargetLanguage] = useState('en-US');
-  const [showSourceLangModal, setShowSourceLangModal] = useState(false);
   const [showTargetLangModal, setShowTargetLangModal] = useState(false);
 
   const recordingRef = useRef<Audio.Recording | null>(null);
@@ -160,7 +143,6 @@ export default function MeetingRecordingScreen() {
         'audio/mp4'
       );
       formData.append('file', file as any);
-      formData.append('sourceLanguage', sourceLanguage);
       formData.append('targetLanguage', targetLanguage);
 
       const sse = new RNSSE(
@@ -244,35 +226,22 @@ export default function MeetingRecordingScreen() {
               语言设置
             </ThemedText>
 
-            <View style={styles.languageRow}>
-              <TouchableOpacity
-                style={styles.languageSelector}
-                onPress={() => setShowSourceLangModal(true)}
-                disabled={isRecording || isProcessing}
-              >
-                <ThemedText variant="caption" color={theme.textSecondary}>
-                  源语言
-                </ThemedText>
-                <ThemedText variant="body" color={theme.textPrimary}>
-                  {SOURCE_LANGUAGES.find(l => l.code === sourceLanguage)?.name}
-                </ThemedText>
-                <FontAwesome6 name="chevron-down" size={16} color={theme.textMuted} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.languageSelector}
-                onPress={() => setShowTargetLangModal(true)}
-                disabled={isRecording || isProcessing}
-              >
+            <TouchableOpacity
+              style={styles.languageSelector}
+              onPress={() => setShowTargetLangModal(true)}
+              disabled={isRecording || isProcessing}
+            >
+              <FontAwesome6 name="language" size={20} color={theme.primary} />
+              <View style={styles.languageInfo}>
                 <ThemedText variant="caption" color={theme.textSecondary}>
                   翻译为
                 </ThemedText>
                 <ThemedText variant="body" color={theme.textPrimary}>
                   {TARGET_LANGUAGES.find(l => l.code === targetLanguage)?.name}
                 </ThemedText>
-                <FontAwesome6 name="chevron-down" size={16} color={theme.textMuted} />
-              </TouchableOpacity>
-            </View>
+              </View>
+              <FontAwesome6 name="chevron-down" size={16} color={theme.textMuted} />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -383,56 +352,6 @@ export default function MeetingRecordingScreen() {
           </>
         )}
       </ScrollView>
-
-      <Modal
-        visible={showSourceLangModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowSourceLangModal(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowSourceLangModal(false)}
-        >
-          <View style={styles.modalContent}>
-            <ThemedView level="root" style={styles.modalHeader}>
-              <ThemedText variant="h5" color={theme.textPrimary}>
-                选择源语言
-              </ThemedText>
-              <TouchableOpacity onPress={() => setShowSourceLangModal(false)}>
-                <FontAwesome6 name="xmark" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
-            </ThemedView>
-
-            <ScrollView style={styles.languageList}>
-              {SOURCE_LANGUAGES.map((lang) => (
-                <TouchableOpacity
-                  key={lang.code}
-                  style={[
-                    styles.languageItem,
-                    sourceLanguage === lang.code && styles.languageItemSelected,
-                  ]}
-                  onPress={() => {
-                    setSourceLanguage(lang.code);
-                    setShowSourceLangModal(false);
-                  }}
-                >
-                  <ThemedText
-                    variant="body"
-                    color={sourceLanguage === lang.code ? theme.primary : theme.textPrimary}
-                  >
-                    {lang.name}
-                  </ThemedText>
-                  {sourceLanguage === lang.code && (
-                    <FontAwesome6 name="check" size={18} color={theme.primary} />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
-      </Modal>
 
       <Modal
         visible={showTargetLangModal}
