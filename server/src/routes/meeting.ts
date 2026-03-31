@@ -23,6 +23,52 @@ const storage = new S3Storage({
   region: 'cn-beijing',
 });
 
+// 实时音频片段识别端点
+router.post('/segment', upload.single('file'), async (req, res) => {
+  const customHeaders = HeaderUtils.extractForwardHeaders(
+    req.headers as Record<string, string>
+  );
+
+  if (!req.file) {
+    res.status(400).json({ error: '请上传音频文件' });
+    return;
+  }
+
+  try {
+    const { buffer, originalname, mimetype } = req.file;
+
+    // 上传音频片段到对象存储
+    const fileKey = await storage.uploadFile({
+      fileContent: buffer,
+      fileName: `meeting/segments/${Date.now()}_${originalname}`,
+      contentType: mimetype,
+    });
+
+    const audioUrl = await storage.generatePresignedUrl({
+      key: fileKey,
+      expireTime: 3600,
+    });
+
+    // 进行 ASR 识别
+    const asrResult = await asrClient.recognize({
+      uid: 'user123',
+      url: audioUrl,
+    });
+
+    // 返回识别结果
+    res.json({
+      success: true,
+      text: asrResult.text,
+    });
+  } catch (error) {
+    console.error('处理音频片段失败:', error);
+    res.status(500).json({
+      error: '处理音频片段失败',
+      message: error instanceof Error ? error.message : '未知错误',
+    });
+  }
+});
+
 router.post('/process', upload.single('file'), async (req, res) => {
   const customHeaders = HeaderUtils.extractForwardHeaders(
     req.headers as Record<string, string>
@@ -34,6 +80,7 @@ router.post('/process', upload.single('file'), async (req, res) => {
   }
 
   const targetLanguage = req.body.targetLanguage || 'en-US';
+  const fullText = req.body.fullText || ''; // 预识别的完整文本（来自实时识别片段）
 
   const languageNames: Record<string, string> = {
     'zh-CN': '中文',
@@ -55,25 +102,32 @@ router.post('/process', upload.single('file'), async (req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, no-transform, must-revalidate');
     res.setHeader('Connection', 'keep-alive');
 
-    const { buffer, originalname, mimetype } = req.file;
+    let text = '';
 
-    const fileKey = await storage.uploadFile({
-      fileContent: buffer,
-      fileName: `meeting/${Date.now()}_${originalname}`,
-      contentType: mimetype,
-    });
+    // 如果有预识别的文本，直接使用；否则进行完整识别
+    if (fullText && fullText.trim().length > 0) {
+      text = fullText;
+    } else {
+      const { buffer, originalname, mimetype } = req.file!;
 
-    const audioUrl = await storage.generatePresignedUrl({
-      key: fileKey,
-      expireTime: 3600,
-    });
+      const fileKey = await storage.uploadFile({
+        fileContent: buffer,
+        fileName: `meeting/${Date.now()}_${originalname}`,
+        contentType: mimetype,
+      });
 
-    const asrResult = await asrClient.recognize({
-      uid: 'user123',
-      url: audioUrl,
-    });
+      const audioUrl = await storage.generatePresignedUrl({
+        key: fileKey,
+        expireTime: 3600,
+      });
 
-    const text = asrResult.text;
+      const asrResult = await asrClient.recognize({
+        uid: 'user123',
+        url: audioUrl,
+      });
+
+      text = asrResult.text;
+    }
 
     res.write(`data: ${JSON.stringify({ type: 'text', content: text })}\n\n`);
 

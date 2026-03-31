@@ -356,7 +356,7 @@ export default function PhotoRecognitionScreen() {
         >
           <View style={styles.modalContent}>
             <ThemedView level="root" style={styles.modalHeader}>
-              <ThemedText variant="h5" color={theme.textPrimary}>
+              <ThemedText variant="h4" color={theme.textPrimary}>
                 选择翻译目标语言
               </ThemedText>
               <TouchableOpacity onPress={() => setShowTargetLangModal(false)}>

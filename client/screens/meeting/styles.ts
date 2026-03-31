@@ -118,5 +118,11 @@ export const createStyles = (theme: Theme) => {
       marginRight: Spacing.sm,
       marginBottom: Spacing.sm,
     },
+    segmentItem: {
+      marginBottom: Spacing.md,
+      paddingBottom: Spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: '#D1D9E6',
+    },
   });
 };

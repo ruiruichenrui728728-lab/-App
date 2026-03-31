@@ -73,6 +73,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           "microphonePermission": `会议学习助手App需要访问麦克风以进行录音。`
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": `会议学习助手App需要访问麦克风以进行录音。`
+        }
       ]
     ],
     "experiments": {
