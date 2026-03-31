@@ -33,6 +33,26 @@ router.post('/process', upload.single('file'), async (req, res) => {
     return;
   }
 
+  const sourceLanguage = req.body.sourceLanguage || 'zh-CN';
+  const targetLanguage = req.body.targetLanguage || 'en-US';
+
+  const languageNames: Record<string, string> = {
+    'zh-CN': '中文',
+    'zh-TW': '中文（繁体）',
+    'en-US': '英语',
+    'en-GB': '英语（英式）',
+    'ja-JP': '日语',
+    'ko-KR': '韩语',
+    'es-ES': '西班牙语',
+    'fr-FR': '法语',
+    'de-DE': '德语',
+    'it-IT': '意大利语',
+    'ru-RU': '俄语',
+    'ar-SA': '阿拉伯语',
+    'pt-BR': '葡萄牙语',
+    'hi-IN': '印地语',
+  };
+
   try {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-store, no-transform, must-revalidate');
@@ -65,8 +85,7 @@ router.post('/process', upload.single('file'), async (req, res) => {
     const keywordsMessages = [
       {
         role: 'system' as const,
-        content:
-          '你是一个关键词提取助手。请从以下会议记录中提取5-8个最重要的关键词，用JSON数组格式返回，格式如["关键词1", "关键词2", "关键词3"]',
+        content: `你是一个关键词提取助手。请从以下${languageNames[sourceLanguage] || '会议'}记录中提取5-8个最重要的关键词，用JSON数组格式返回，格式如["关键词1", "关键词2", "关键词3"]`,
       },
       { role: 'user' as const, content: text },
     ];
@@ -115,10 +134,11 @@ router.post('/process', upload.single('file'), async (req, res) => {
       }
     }
 
+    const targetLangName = languageNames[targetLanguage] || '英文';
     const translationMessages = [
       {
         role: 'system' as const,
-        content: '你是一个翻译助手。请将以下中文会议记录翻译成英文。',
+        content: `你是一个翻译助手。请将以下${languageNames[sourceLanguage] || '语言'}会议记录翻译成${targetLangName}。`,
       },
       { role: 'user' as const, content: text },
     ];

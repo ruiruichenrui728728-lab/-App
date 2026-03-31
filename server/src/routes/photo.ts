@@ -27,6 +27,22 @@ router.post('/recognize', upload.single('file'), async (req, res) => {
 
   const { buffer, mimetype } = req.file;
   const mode = req.body.mode || 'search';
+  const targetLanguage = req.body.targetLanguage || 'en-US';
+
+  const languageNames: Record<string, string> = {
+    'zh-CN': '中文',
+    'en-US': '英语',
+    'ja-JP': '日语',
+    'ko-KR': '韩语',
+    'es-ES': '西班牙语',
+    'fr-FR': '法语',
+    'de-DE': '德语',
+    'it-IT': '意大利语',
+    'ru-RU': '俄语',
+    'pt-BR': '葡萄牙语',
+    'ar-SA': '阿拉伯语',
+    'hi-IN': '印地语',
+  };
 
   try {
     const base64Image = buffer.toString('base64');
@@ -80,10 +96,11 @@ router.post('/recognize', upload.single('file'), async (req, res) => {
 
       searchAnswer = searchResult.content;
     } else if (mode === 'translate') {
+      const targetLangName = languageNames[targetLanguage] || '英文';
       const translateMessages = [
         {
           role: 'system' as const,
-          content: '你是一个翻译助手。请将图片中的文字翻译成英文。',
+          content: `你是一个翻译助手。请将图片中的文字翻译成${targetLangName}。`,
         },
         {
           role: 'user' as const,

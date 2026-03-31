@@ -5,6 +5,7 @@ import {
   ScrollView,
   Alert,
   Image,
+  Modal,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { FontAwesome6 } from '@expo/vector-icons';
@@ -21,6 +22,21 @@ type RecognitionResult = {
   translation?: string;
 };
 
+const TARGET_LANGUAGES = [
+  { code: 'zh-CN', name: '中文' },
+  { code: 'en-US', name: '英语' },
+  { code: 'ja-JP', name: '日语' },
+  { code: 'ko-KR', name: '韩语' },
+  { code: 'es-ES', name: '西班牙语' },
+  { code: 'fr-FR', name: '法语' },
+  { code: 'de-DE', name: '德语' },
+  { code: 'it-IT', name: '意大利语' },
+  { code: 'ru-RU', name: '俄语' },
+  { code: 'pt-BR', name: '葡萄牙语' },
+  { code: 'ar-SA', name: '阿拉伯语' },
+  { code: 'hi-IN', name: '印地语' },
+];
+
 export default function PhotoRecognitionScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -29,6 +45,9 @@ export default function PhotoRecognitionScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [mode, setMode] = useState<'search' | 'translate'>('search');
   const [result, setResult] = useState<RecognitionResult | null>(null);
+
+  const [targetLanguage, setTargetLanguage] = useState('en-US');
+  const [showTargetLangModal, setShowTargetLangModal] = useState(false);
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -84,6 +103,7 @@ export default function PhotoRecognitionScreen() {
       );
       formData.append('file', file as any);
       formData.append('mode', mode);
+      formData.append('targetLanguage', targetLanguage);
 
       /**
        * 服务端文件：server/src/routes/photo.ts
@@ -169,6 +189,22 @@ export default function PhotoRecognitionScreen() {
                 </ThemedText>
               </TouchableOpacity>
             </View>
+
+            {mode === 'translate' && (
+              <TouchableOpacity
+                style={styles.languageSelector}
+                onPress={() => setShowTargetLangModal(true)}
+                disabled={isProcessing}
+              >
+                <ThemedText variant="caption" color={theme.textSecondary}>
+                  翻译为
+                </ThemedText>
+                <ThemedText variant="body" color={theme.textPrimary}>
+                  {TARGET_LANGUAGES.find(l => l.code === targetLanguage)?.name}
+                </ThemedText>
+                <FontAwesome6 name="chevron-down" size={16} color={theme.textMuted} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -306,6 +342,56 @@ export default function PhotoRecognitionScreen() {
           </>
         )}
       </ScrollView>
+
+      <Modal
+        visible={showTargetLangModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowTargetLangModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowTargetLangModal(false)}
+        >
+          <View style={styles.modalContent}>
+            <ThemedView level="root" style={styles.modalHeader}>
+              <ThemedText variant="h5" color={theme.textPrimary}>
+                选择翻译目标语言
+              </ThemedText>
+              <TouchableOpacity onPress={() => setShowTargetLangModal(false)}>
+                <FontAwesome6 name="xmark" size={24} color={theme.textPrimary} />
+              </TouchableOpacity>
+            </ThemedView>
+
+            <ScrollView style={styles.languageList}>
+              {TARGET_LANGUAGES.map((lang) => (
+                <TouchableOpacity
+                  key={lang.code}
+                  style={[
+                    styles.languageItem,
+                    targetLanguage === lang.code && styles.languageItemSelected,
+                  ]}
+                  onPress={() => {
+                    setTargetLanguage(lang.code);
+                    setShowTargetLangModal(false);
+                  }}
+                >
+                  <ThemedText
+                    variant="body"
+                    color={targetLanguage === lang.code ? theme.primary : theme.textPrimary}
+                  >
+                    {lang.name}
+                  </ThemedText>
+                  {targetLanguage === lang.code && (
+                    <FontAwesome6 name="check" size={18} color={theme.primary} />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </Screen>
   );
 }

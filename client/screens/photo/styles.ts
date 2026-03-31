@@ -50,6 +50,48 @@ export const createStyles = (theme: Theme) => {
     modeButtonText: {
       fontWeight: '600',
     },
+    languageSelector: {
+      backgroundColor: '#E8E8EB',
+      borderRadius: 16,
+      padding: Spacing.md,
+      marginTop: Spacing.md,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      justifyContent: 'flex-end',
+    },
+    modalContent: {
+      backgroundColor: '#F0F0F3',
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      maxHeight: '70%',
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: Spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: '#D1D9E6',
+    },
+    languageList: {
+      padding: Spacing.md,
+    },
+    languageItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: Spacing.md,
+      borderRadius: 12,
+      marginBottom: Spacing.sm,
+    },
+    languageItemSelected: {
+      backgroundColor: `rgba(108, 99, 255, 0.1)`,
+    },
     previewImage: {
       width: '100%',
       height: 300,
