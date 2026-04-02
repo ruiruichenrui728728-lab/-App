@@ -1,16 +1,20 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import Database from 'better-sqlite3';
 import * as schema from './schema';
 
-// 鍒涘缓 PostgreSQL 杩炴帴
-const connectionString = process.env.DATABASE_URL;
+// 创建 SQLite 数据库连接
+const dbPath = process.env.DATABASE_PATH || './data/meeting.db';
 
-if (!connectionString) {
-  throw new Error('DATABASE_URL is not defined');
+// 确保数据目录存在
+import * as path from 'path';
+import * as fs from 'fs';
+const dbDir = path.dirname(dbPath);
+if (!fs.existsSync(dbDir)) {
+  fs.mkdirSync(dbDir, { recursive: true });
 }
 
-const client = postgres(connectionString);
+const sqlite = new Database(dbPath);
 
-export const db = drizzle(client, { schema });
+export const db = drizzle(sqlite, { schema });
 
 export default db;
