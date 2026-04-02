@@ -124,5 +124,50 @@ export const createStyles = (theme: Theme) => {
       borderBottomWidth: 1,
       borderBottomColor: '#D1D9E6',
     },
+    sectionHeaderContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    recordingIndicator: {
+      width: 24,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pulsingDot: {
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      backgroundColor: '#FF4444',
+    },
+    realtimeContainer: {
+      minHeight: 200,
+      padding: 0,
+    },
+    emptyRealtime: {
+      flex: 1,
+      minHeight: 200,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    realtimeScroll: {
+      flex: 1,
+      maxHeight: 300,
+    },
+    realtimeScrollContent: {
+      padding: Spacing.md,
+    },
+    segmentItemLatest: {
+      backgroundColor: `rgba(108, 99, 255, 0.05)`,
+      borderRadius: 12,
+      padding: Spacing.md,
+      marginBottom: Spacing.sm,
+      borderLeftWidth: 3,
+      borderLeftColor: theme.primary,
+    },
+    segmentText: {
+      lineHeight: 22,
+    },
   });
 };
