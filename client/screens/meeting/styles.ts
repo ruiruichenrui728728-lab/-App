@@ -12,6 +12,27 @@ export const createStyles = (theme: Theme) => {
     header: {
       marginBottom: Spacing.xl,
     },
+    headerContent: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    headerLeft: {
+      flex: 1,
+    },
+    headerButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: '#FFFFFF',
+      shadowColor: '#D1D9E6',
+      shadowOffset: { width: 2, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginLeft: Spacing.md,
+    },
     shadowDark: {
       shadowColor: '#D1D9E6',
       shadowOffset: { width: 6, height: 6 },

@@ -104,6 +104,14 @@ export default function MeetingRecordingScreen() {
   // 脉动动画
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
+  // 音频录制器（仅在移动端使用，但必须在顶层调用）
+  const recorder = useAudioRecorder(
+    RecordingPresets.HIGH_QUALITY,
+    (status) => {
+      // 记录状态变化（可选）
+    }
+  );
+
   useEffect(() => {
     if (isRecording) {
       const pulseAnimation = Animated.loop(
@@ -139,14 +147,6 @@ export default function MeetingRecordingScreen() {
       return () => clearTimeout(timer);
     }
   }, [realTimeSegments.length]);
-
-  // 仅在移动端使用 expo-audio
-  const recorder = !isWeb ? useAudioRecorder(
-    RecordingPresets.HIGH_QUALITY,
-    (status) => {
-      // 记录状态变化（可选）
-    }
-  ) : null;
 
   // Web 环境的 MediaRecorder 引用
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -270,10 +270,6 @@ export default function MeetingRecordingScreen() {
         clearInterval(uploadTimerRef.current);
         uploadTimerRef.current = null;
       }
-      if (webSegmentTimerRef.current) {
-        clearInterval(webSegmentTimerRef.current);
-        webSegmentTimerRef.current = null;
-      }
     }
 
     return () => {
@@ -284,10 +280,6 @@ export default function MeetingRecordingScreen() {
       if (uploadTimerRef.current) {
         clearInterval(uploadTimerRef.current);
         uploadTimerRef.current = null;
-      }
-      if (webSegmentTimerRef.current) {
-        clearInterval(webSegmentTimerRef.current);
-        webSegmentTimerRef.current = null;
       }
     };
   }, [isRecording, uploadSegment]);
@@ -510,12 +502,22 @@ export default function MeetingRecordingScreen() {
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <ThemedView level="root" style={styles.header}>
-          <ThemedText variant="h3" color={theme.textPrimary}>
-            会议/课程记录
-          </ThemedText>
-          <ThemedText variant="caption" color={theme.textSecondary}>
-            点击开始录音，自动转换为文本、关键词和思维导图
-          </ThemedText>
+          <View style={styles.headerContent}>
+            <View style={styles.headerLeft}>
+              <ThemedText variant="h3" color={theme.textPrimary}>
+                会议/课程记录
+              </ThemedText>
+              <ThemedText variant="caption" color={theme.textSecondary}>
+                点击开始录音，自动转换为文本、关键词和思维导图
+              </ThemedText>
+            </View>
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={() => router.push('/recording-records')}
+            >
+              <FontAwesome6 name="list-ul" size={20} color={theme.primary} />
+            </TouchableOpacity>
+          </View>
         </ThemedView>
 
         <View style={styles.shadowDark}>
@@ -591,8 +593,8 @@ export default function MeetingRecordingScreen() {
               <View style={styles.sectionHeaderContent}>
                 <ThemedText variant="h4" color={theme.textPrimary}>
                   {isWeb
-                    ? (isRecording ? '🔴 录音中' : '录音识别')
-                    : (isRecording ? '🔴 实时转写中' : '实时识别')
+                    ? (isRecording ? '录音中' : '录音识别')
+                    : (isRecording ? '实时转写中' : '实时识别')
                   }
                 </ThemedText>
                 {isRecording && !isWeb && (

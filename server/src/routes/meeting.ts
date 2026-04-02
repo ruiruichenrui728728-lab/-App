@@ -7,6 +7,7 @@ import {
   HeaderUtils,
   S3Storage,
 } from 'coze-coding-dev-sdk';
+import * as recordingManager from '../managers/recordingManager';
 
 const router = express.Router();
 
@@ -146,6 +147,7 @@ router.post('/process', upload.single('file'), async (req, res) => {
       temperature: 0.3,
     });
 
+    let keywords: string[] = [];
     let keywordsText = '';
     for await (const chunk of keywordsStream) {
       if (chunk.content) {
@@ -154,11 +156,12 @@ router.post('/process', upload.single('file'), async (req, res) => {
     }
 
     try {
-      const keywords = JSON.parse(keywordsText);
+      keywords = JSON.parse(keywordsText);
       res.write(`data: ${JSON.stringify({ type: 'keywords', content: keywords })}\n\n`);
     } catch (e) {
+      keywords = ['会议', '记录'];
       res.write(
-        `data: ${JSON.stringify({ type: 'keywords', content: ['会议', '记录'] })}\n\n`
+        `data: ${JSON.stringify({ type: 'keywords', content: keywords })}\n\n`
       );
     }
 
@@ -209,6 +212,22 @@ router.post('/process', upload.single('file'), async (req, res) => {
     }
 
     res.write('data: [DONE]\n\n');
+
+    // 保存录音记录到数据库
+    try {
+      await recordingManager.createRecordingRecord({
+        text,
+        keywords,
+        mindmap: mindmapText,
+        translation: translationText,
+        targetLanguage,
+        duration: undefined, // 可以从前端传入录音时长
+      });
+      console.log('录音记录已保存到数据库');
+    } catch (dbError) {
+      console.error('保存录音记录失败:', dbError);
+    }
+
     res.end();
   } catch (error) {
     console.error('处理会议记录失败:', error);

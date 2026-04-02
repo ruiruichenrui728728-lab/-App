@@ -27,6 +27,8 @@ export default function RootLayout() {
             headerShown: false
           }}>
             <Stack.Screen name="(tabs)" options={{ title: "" }} />
+            <Stack.Screen name="recording-records" options={{ title: "录音记录" }} />
+            <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
           </Stack>
           <Toast />
         </GestureHandlerRootView>
