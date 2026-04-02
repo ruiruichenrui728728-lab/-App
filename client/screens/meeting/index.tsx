@@ -6,6 +6,7 @@ import {
   Alert,
   Modal,
   Platform,
+  Text as RNText,
 } from 'react-native';
 import {
   useAudioRecorder,
@@ -55,6 +56,9 @@ const TARGET_LANGUAGES = [
 // 音频分段上传间隔（毫秒）
 const SEGMENT_UPLOAD_INTERVAL = 3000;
 
+// 检测是否为 Web 环境
+const isWeb = Platform.OS === 'web';
+
 export default function MeetingRecordingScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -72,7 +76,7 @@ export default function MeetingRecordingScreen() {
   const [targetLanguage, setTargetLanguage] = useState('en-US');
   const [showTargetLangModal, setShowTargetLangModal] = useState(false);
 
-  // 使用 expo-audio 的 useAudioRecorder hook
+  // 使用 expo-audio 的 useAudioRecorder hook（仅移动端）
   const recorder = useAudioRecorder(
     RecordingPresets.HIGH_QUALITY,
     (status) => {
@@ -80,6 +84,9 @@ export default function MeetingRecordingScreen() {
     }
   );
 
+  // Web 环境的 MediaRecorder 引用
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const uploadTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -97,7 +104,7 @@ export default function MeetingRecordingScreen() {
 
   // 音频分段上传函数
   const uploadSegment = async (fileUri: string) => {
-    if (!recorder.isRecording || !fileUri) return;
+    if (!isRecording || !fileUri) return;
 
     try {
       // 检查文件是否存在
@@ -143,8 +150,23 @@ export default function MeetingRecordingScreen() {
 
   useEffect(() => {
     (async () => {
-      const { status } = await requestRecordingPermissionsAsync();
-      setHasPermission(status === 'granted');
+      if (isWeb) {
+        // Web 环境：使用原生 getUserMedia API
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          setHasPermission(true);
+          // 不立即开始录音，只获取权限
+          stream.getTracks().forEach(track => track.stop());
+        } catch (error) {
+          console.error('麦克风权限获取失败:', error);
+          Alert.alert('需要权限', '请授予麦克风权限');
+          setHasPermission(false);
+        }
+      } else {
+        // 移动端：使用 expo-audio
+        const { status } = await requestRecordingPermissionsAsync();
+        setHasPermission(status === 'granted');
+      }
     })();
 
     return () => {
@@ -153,17 +175,17 @@ export default function MeetingRecordingScreen() {
   }, []);
 
   useEffect(() => {
-    if (recorder.isRecording) {
+    if (isRecording) {
       timerRef.current = setInterval(() => {
-        setRecordingTime(recorder.currentTime);
+        setRecordingTime((prev) => prev + 1);
       }, 1000);
 
-      // 启动分段上传定时器
-      uploadTimerRef.current = setInterval(() => {
-        if (recorder.uri) {
+      // 启动分段上传定时器（仅移动端）
+      if (!isWeb && recorder.uri) {
+        uploadTimerRef.current = setInterval(() => {
           uploadSegment(recorder.uri);
-        }
-      }, SEGMENT_UPLOAD_INTERVAL);
+        }, SEGMENT_UPLOAD_INTERVAL);
+      }
     } else {
       if (timerRef.current) {
         clearInterval(timerRef.current);
@@ -185,27 +207,61 @@ export default function MeetingRecordingScreen() {
         uploadTimerRef.current = null;
       }
     };
-  }, [recorder.isRecording, recorder.uri, uploadSegment]);
+  }, [isRecording, uploadSegment]);
 
   const startRecording = async () => {
     if (!hasPermission) {
-      const { status } = await requestRecordingPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('需要权限', '请授予录音权限');
-        return;
+      if (isWeb) {
+        // Web 环境：请求权限
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          setHasPermission(true);
+          stream.getTracks().forEach(track => track.stop());
+        } catch (error) {
+          console.error('麦克风权限获取失败:', error);
+          Alert.alert('需要权限', '请授予麦克风权限');
+          return;
+        }
+      } else {
+        // 移动端：请求权限
+        const { status } = await requestRecordingPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('需要权限', '请授予录音权限');
+          return;
+        }
+        setHasPermission(true);
       }
-      setHasPermission(true);
     }
 
     try {
-      // 设置音频模式
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
+      if (isWeb) {
+        // Web 环境：使用 MediaRecorder
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mediaRecorder = new MediaRecorder(stream);
+        
+        audioChunksRef.current = [];
+        
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+          }
+        };
+        
+        mediaRecorder.start();
+        mediaRecorderRef.current = mediaRecorder;
+      } else {
+        // 移动端：使用 expo-audio
+        // 设置音频模式
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+        });
 
-      // 开始录音
-      recorder.record();
+        // 开始录音
+        recorder.record();
+      }
+
+      setIsRecording(true);
       setRecordingTime(0);
       setRealTimeSegments([]);
       setResult(null);
@@ -218,24 +274,43 @@ export default function MeetingRecordingScreen() {
 
   const stopRecording = async () => {
     try {
-      // 停止录音
-      await recorder.stop();
+      let audioUri: string | null = null;
+
+      if (isWeb) {
+        // Web 环境：停止 MediaRecorder
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+          mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+        }
+        
+        // 等待录音完成
+        await new Promise<void>((resolve) => {
+          if (mediaRecorderRef.current) {
+            mediaRecorderRef.current.onstop = () => resolve();
+          } else {
+            resolve();
+          }
+        });
+        
+        // 创建音频文件
+        if (audioChunksRef.current.length > 0) {
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          audioUri = URL.createObjectURL(audioBlob);
+        }
+      } else {
+        // 移动端：停止 expo-audio
+        await recorder.stop();
+        audioUri = recorder.uri;
+      }
 
       // 清理定时器
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      if (uploadTimerRef.current) {
-        clearInterval(uploadTimerRef.current);
-        uploadTimerRef.current = null;
-      }
+      cleanup();
 
       setIsRecording(false);
 
       // 处理完整的录音
-      if (recorder.uri) {
-        await handleRecordingComplete(recorder.uri);
+      if (audioUri) {
+        await handleRecordingComplete(audioUri);
       }
     } catch (error) {
       console.error('停止录音失败:', error);
@@ -249,8 +324,18 @@ export default function MeetingRecordingScreen() {
 
     try {
       const formData = new FormData();
-      const file = await createFormDataFile(audioUri, `recording_${Date.now()}.m4a`, 'audio/mp4');
-      formData.append('file', file as any);
+      
+      if (isWeb) {
+        // Web 环境：使用 Blob
+        const response = await fetch(audioUri);
+        const blob = await response.blob();
+        formData.append('file', blob, `recording_${Date.now()}.webm`);
+      } else {
+        // 移动端：使用文件 URI
+        const file = await createFormDataFile(audioUri, `recording_${Date.now()}.m4a`, 'audio/mp4');
+        formData.append('file', file as any);
+      }
+      
       formData.append('targetLanguage', targetLanguage);
       formData.append('fullText', realTimeSegments.map(s => s.text).join('\n'));
 
