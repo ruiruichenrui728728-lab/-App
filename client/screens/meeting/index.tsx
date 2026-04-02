@@ -64,6 +64,29 @@ const WEB_SEGMENT_COLLECT_INTERVAL = 1000;
 // 检测是否为 Web 环境
 const isWeb = Platform.OS === 'web';
 
+// 获取浏览器支持的音频格式（ASR 支持的格式）
+const getSupportedMimeType = (): string => {
+  if (!isWeb) return '';
+
+  const types = [
+    'audio/mp4',
+    'audio/wav',
+    'audio/mpeg',
+    'audio/webm;codecs=opus',
+    'audio/webm',
+  ];
+
+  for (const type of types) {
+    if (MediaRecorder.isTypeSupported(type)) {
+      console.log('Supported MIME type:', type);
+      return type;
+    }
+  }
+
+  console.log('No supported MIME type found, using default');
+  return '';
+};
+
 export default function MeetingRecordingScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -142,6 +165,9 @@ export default function MeetingRecordingScreen() {
   // 实时识别文本滚动引用
   const realtimeScrollViewRef = useRef<ScrollView>(null);
 
+  // Web 环境支持的音频 MIME 类型
+  const supportedMimeTypeRef = useRef<string>(getSupportedMimeType());
+
   // 清理函数
   const cleanup = () => {
     if (timerRef.current) {
@@ -210,7 +236,10 @@ export default function MeetingRecordingScreen() {
 
     try {
       const formData = new FormData();
-      formData.append('file', audioBlob, `segment_${Date.now()}.webm`);
+      // 使用支持的 MIME 类型对应的文件扩展名
+      const mimeType = supportedMimeTypeRef.current || audioBlob.type;
+      const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('wav') ? 'wav' : 'webm';
+      formData.append('file', audioBlob, `segment_${Date.now()}.${ext}`, { type: mimeType } as any);
       formData.append('targetLanguage', targetLanguage);
       formData.append('isRealtime', 'true');
       formData.append('timestamp', Date.now().toString());
@@ -236,6 +265,10 @@ export default function MeetingRecordingScreen() {
             return [...prev, newSegment];
           });
         }
+      } else {
+        console.error('Web 环境分段上传失败，响应状态:', response.status);
+        const errorText = await response.text();
+        console.error('错误响应:', errorText);
       }
     } catch (error) {
       console.error('Web 环境分段上传失败:', error);
@@ -280,8 +313,9 @@ export default function MeetingRecordingScreen() {
         webSegmentTimerRef.current = setInterval(() => {
           // 收集当前录制的音频片段
           if (webAudioChunksRef.current.length > 0) {
-            // 将所有片段合并为一个 Blob
-            const combinedBlob = new Blob(webAudioChunksRef.current, { type: 'audio/webm' });
+            // 将所有片段合并为一个 Blob（使用支持的 MIME 类型）
+            const mimeType = supportedMimeTypeRef.current || 'audio/webm';
+            const combinedBlob = new Blob(webAudioChunksRef.current, { type: mimeType });
             // 清空收集的片段
             webAudioChunksRef.current = [];
             // 上传识别
@@ -356,7 +390,18 @@ export default function MeetingRecordingScreen() {
       if (isWeb) {
         // Web 环境：使用 MediaRecorder（完全绕过 expo-audio）
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+
+        // 使用浏览器支持的音频格式（优先使用 ASR 支持的格式）
+        const mimeType = supportedMimeTypeRef.current;
+        console.log('Using MIME type:', mimeType);
+
+        if (!mimeType) {
+          Alert.alert('错误', '您的浏览器不支持音频录制');
+          setIsRecording(false);
+          return;
+        }
+
+        const mediaRecorder = new MediaRecorder(stream, { mimeType });
 
         audioChunksRef.current = []; // 完整录音的音频片段
         webAudioChunksRef.current = []; // 实时分段的音频片段
@@ -421,7 +466,8 @@ export default function MeetingRecordingScreen() {
         
         // 创建音频文件
         if (audioChunksRef.current.length > 0) {
-          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          const mimeType = supportedMimeTypeRef.current || 'audio/webm';
+          const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
           audioUri = URL.createObjectURL(audioBlob);
         }
       } else {
@@ -458,7 +504,10 @@ export default function MeetingRecordingScreen() {
         // Web 环境：使用 Blob
         const response = await fetch(audioUri);
         const blob = await response.blob();
-        formData.append('file', blob, `recording_${Date.now()}.webm`);
+        // 使用支持的 MIME 类型对应的文件扩展名
+        const mimeType = supportedMimeTypeRef.current || blob.type;
+        const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('wav') ? 'wav' : 'webm';
+        formData.append('file', blob, `recording_${Date.now()}.${ext}`, { type: mimeType } as any);
       } else {
         // 移动端：使用文件 URI
         const file = await createFormDataFile(audioUri, `recording_${Date.now()}.m4a`, 'audio/mp4');
