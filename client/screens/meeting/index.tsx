@@ -58,9 +58,6 @@ const TARGET_LANGUAGES = [
 // 音频分段上传间隔（毫秒）- 缩短为 1 秒以提升实时性
 const SEGMENT_UPLOAD_INTERVAL = 1000;
 
-// Web 环境音频片段收集间隔（毫秒）
-const WEB_SEGMENT_COLLECT_INTERVAL = 1000;
-
 // 检测是否为 Web 环境
 const isWeb = Platform.OS === 'web';
 
@@ -157,11 +154,6 @@ export default function MeetingRecordingScreen() {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const uploadTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Web 环境音频片段定时上传定时器
-  const webSegmentTimerRef = useRef<NodeJS.Timeout | null>(null);
-  // Web 环境音频片段收集引用
-  const webAudioChunksRef = useRef<Blob[]>([]);
-
   // 实时识别文本滚动引用
   const realtimeScrollViewRef = useRef<ScrollView>(null);
 
@@ -178,13 +170,9 @@ export default function MeetingRecordingScreen() {
       clearInterval(uploadTimerRef.current);
       uploadTimerRef.current = null;
     }
-    if (webSegmentTimerRef.current) {
-      clearInterval(webSegmentTimerRef.current);
-      webSegmentTimerRef.current = null;
-    }
   };
 
-  // 音频分段上传函数（移动端）
+  // 音频分段上传函数（仅移动端）
   const uploadSegment = async (fileUri: string) => {
     if (!isRecording || !fileUri) return;
 
@@ -230,51 +218,6 @@ export default function MeetingRecordingScreen() {
     }
   };
 
-  // Web 环境音频片段上传函数
-  const uploadWebSegment = async (audioBlob: Blob) => {
-    if (!isRecording || !audioBlob || audioBlob.size === 0) return;
-
-    try {
-      const formData = new FormData();
-      // 使用支持的 MIME 类型对应的文件扩展名
-      const mimeType = supportedMimeTypeRef.current || audioBlob.type;
-      const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('wav') ? 'wav' : 'webm';
-      formData.append('file', audioBlob, `segment_${Date.now()}.${ext}`, { type: mimeType } as any);
-      formData.append('targetLanguage', targetLanguage);
-      formData.append('isRealtime', 'true');
-      formData.append('timestamp', Date.now().toString());
-
-      const response = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/segment`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.text) {
-          const newSegment: RealTimeSegment = {
-            id: Date.now().toString(),
-            text: data.text,
-            timestamp: Date.now(),
-          };
-          setRealTimeSegments((prev) => {
-            const lastSegment = prev[prev.length - 1];
-            if (lastSegment && lastSegment.text === data.text) {
-              return prev;
-            }
-            return [...prev, newSegment];
-          });
-        }
-      } else {
-        console.error('Web 环境分段上传失败，响应状态:', response.status);
-        const errorText = await response.text();
-        console.error('错误响应:', errorText);
-      }
-    } catch (error) {
-      console.error('Web 环境分段上传失败:', error);
-    }
-  };
-
   useEffect(() => {
     (async () => {
       if (isWeb) {
@@ -308,22 +251,9 @@ export default function MeetingRecordingScreen() {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
 
-      if (isWeb) {
-        // Web 环境：启动音频片段收集和上传定时器
-        webSegmentTimerRef.current = setInterval(() => {
-          // 收集当前录制的音频片段
-          if (webAudioChunksRef.current.length > 0) {
-            // 将所有片段合并为一个 Blob（使用支持的 MIME 类型）
-            const mimeType = supportedMimeTypeRef.current || 'audio/webm';
-            const combinedBlob = new Blob(webAudioChunksRef.current, { type: mimeType });
-            // 清空收集的片段
-            webAudioChunksRef.current = [];
-            // 上传识别
-            uploadWebSegment(combinedBlob);
-          }
-        }, WEB_SEGMENT_COLLECT_INTERVAL);
-      } else {
-        // 移动端：启动分段上传定时器
+      // Web 环境：不进行实时分段上传（ASR 不支持 Web 音频格式）
+      // 移动端：启动分段上传定时器
+      if (!isWeb) {
         if (recorder && recorder.uri) {
           uploadTimerRef.current = setInterval(() => {
             uploadSegment(recorder.uri);
@@ -360,7 +290,7 @@ export default function MeetingRecordingScreen() {
         webSegmentTimerRef.current = null;
       }
     };
-  }, [isRecording, uploadSegment, uploadWebSegment]);
+  }, [isRecording, uploadSegment]);
 
   const startRecording = async () => {
     if (!hasPermission) {
@@ -404,20 +334,16 @@ export default function MeetingRecordingScreen() {
         const mediaRecorder = new MediaRecorder(stream, { mimeType });
 
         audioChunksRef.current = []; // 完整录音的音频片段
-        webAudioChunksRef.current = []; // 实时分段的音频片段
 
-        // 每秒收集一次音频数据用于实时识别
+        // 收集音频数据
         mediaRecorder.ondataavailable = (event) => {
           if (event.data && event.data.size > 0) {
-            // 保存到完整录音片段
             audioChunksRef.current.push(event.data);
-            // 保存到实时分段片段
-            webAudioChunksRef.current.push(event.data);
           }
         };
 
-        // 每 1 秒触发一次 dataavailable 事件
-        mediaRecorder.start(WEB_SEGMENT_COLLECT_INTERVAL);
+        // 开始录音（不分段）
+        mediaRecorder.start();
         mediaRecorderRef.current = mediaRecorder;
       } else {
         // 移动端：使用 expo-audio
@@ -664,9 +590,12 @@ export default function MeetingRecordingScreen() {
             <ThemedView level="root" style={styles.sectionHeader}>
               <View style={styles.sectionHeaderContent}>
                 <ThemedText variant="h4" color={theme.textPrimary}>
-                  {isRecording ? '🔴 实时转写中' : '实时识别'}
+                  {isWeb
+                    ? (isRecording ? '🔴 录音中' : '录音识别')
+                    : (isRecording ? '🔴 实时转写中' : '实时识别')
+                  }
                 </ThemedText>
-                {isRecording && (
+                {isRecording && !isWeb && (
                   <View style={styles.recordingIndicator}>
                     <Animated.View
                       style={[
@@ -687,13 +616,25 @@ export default function MeetingRecordingScreen() {
 
             <View style={styles.shadowDark}>
               <View style={[styles.shadowLight, styles.realtimeContainer]}>
-                {realTimeSegments.length === 0 ? (
+                {isWeb && isRecording ? (
+                  // Web 环境：录音时显示提示
+                  <View style={styles.emptyRealtime}>
+                    <ThemedText variant="body" color={theme.textPrimary} style={styles.emptyHint}>
+                      正在录音...
+                    </ThemedText>
+                    <ThemedText variant="caption" color={theme.textMuted} style={styles.emptySubHint}>
+                      停止录音后将开始识别
+                    </ThemedText>
+                  </View>
+                ) : realTimeSegments.length === 0 ? (
+                  // 移动端：暂无识别内容
                   <View style={styles.emptyRealtime}>
                     <ThemedText variant="caption" color={theme.textMuted}>
                       {isRecording ? '正在聆听，请开始说话...' : '暂无识别内容'}
                     </ThemedText>
                   </View>
                 ) : (
+                  // 有识别内容
                   <ScrollView
                     ref={realtimeScrollViewRef}
                     style={styles.realtimeScroll}

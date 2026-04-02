@@ -151,6 +151,15 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    emptyHint: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginBottom: 8,
+    },
+    emptySubHint: {
+      fontSize: 14,
+      opacity: 0.7,
+    },
     realtimeScroll: {
       flex: 1,
       maxHeight: 300,
