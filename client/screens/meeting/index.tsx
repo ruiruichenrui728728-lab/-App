@@ -9,11 +9,11 @@ import {
   Text as RNText,
 } from 'react-native';
 import {
-  useAudioRecorder,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   RecordingPresets,
 } from 'expo-audio';
+import { useAudioRecorder } from 'expo-audio';
 import * as FileSystem from 'expo-file-system/legacy';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
@@ -76,13 +76,13 @@ export default function MeetingRecordingScreen() {
   const [targetLanguage, setTargetLanguage] = useState('en-US');
   const [showTargetLangModal, setShowTargetLangModal] = useState(false);
 
-  // 使用 expo-audio 的 useAudioRecorder hook（仅移动端）
-  const recorder = useAudioRecorder(
+  // 仅在移动端使用 expo-audio
+  const recorder = !isWeb ? useAudioRecorder(
     RecordingPresets.HIGH_QUALITY,
     (status) => {
       // 记录状态变化（可选）
     }
-  );
+  ) : null;
 
   // Web 环境的 MediaRecorder 引用
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -181,7 +181,7 @@ export default function MeetingRecordingScreen() {
       }, 1000);
 
       // 启动分段上传定时器（仅移动端）
-      if (!isWeb && recorder.uri) {
+      if (!isWeb && recorder && recorder.uri) {
         uploadTimerRef.current = setInterval(() => {
           uploadSegment(recorder.uri);
         }, SEGMENT_UPLOAD_INTERVAL);
@@ -235,9 +235,9 @@ export default function MeetingRecordingScreen() {
 
     try {
       if (isWeb) {
-        // Web 环境：使用 MediaRecorder
+        // Web 环境：使用 MediaRecorder（完全绕过 expo-audio）
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mediaRecorder = new MediaRecorder(stream);
+        const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
         
         audioChunksRef.current = [];
         
@@ -258,7 +258,9 @@ export default function MeetingRecordingScreen() {
         });
 
         // 开始录音
-        recorder.record();
+        if (recorder) {
+          recorder.record();
+        }
       }
 
       setIsRecording(true);
@@ -299,8 +301,10 @@ export default function MeetingRecordingScreen() {
         }
       } else {
         // 移动端：停止 expo-audio
-        await recorder.stop();
-        audioUri = recorder.uri;
+        if (recorder) {
+          await recorder.stop();
+          audioUri = recorder.uri;
+        }
       }
 
       // 清理定时器
