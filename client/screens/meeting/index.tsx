@@ -412,8 +412,12 @@ export default function MeetingRecordingScreen() {
     }
   };
 
-  const handleRecordingComplete = async (audioUri: string) => {
+    const handleRecordingComplete = async (audioUri: string) => {
     setIsProcessing(true);
+    setResult(null); // 清空之前的结果
+    setKeywords([]); // 清空之前的关键词
+    setMindmapText(''); // 清空之前的思维导图
+    setTranslationText(''); // 清空之前的翻译
 
     try {
       const formData = new FormData();
@@ -422,62 +426,108 @@ export default function MeetingRecordingScreen() {
         // Web 环境：使用 Blob
         const response = await fetch(audioUri);
         const blob = await response.blob();
-        // 使用支持的 MIME 类型对应的文件扩展名
-        const mimeType = supportedMimeTypeRef.current || blob.type;
-        const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('wav') ? 'wav' : 'webm';
-        formData.append('file', blob, `recording_${Date.now()}.${ext}`, { type: mimeType } as any);
+        formData.append('file', blob);
       } else {
         // 移动端：使用文件 URI
         const file = await createFormDataFile(audioUri, `recording_${Date.now()}.m4a`, 'audio/mp4');
         formData.append('file', file as any);
       }
-      
+
+      // 添加实时识别的文本（如果有）
+      if (realTimeSegments.length > 0) {
+        const fullText = realTimeSegments.map(seg => seg.text).join(' ');
+        formData.append('fullText', fullText);
+      }
+
+      // 添加目标语言
       formData.append('targetLanguage', targetLanguage);
-      formData.append('fullText', realTimeSegments.map(s => s.text).join('\n'));
 
-      const sse = new RNSSE(
-        `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/process`,
-        {
-          method: 'POST',
-          body: formData,
-          headers: {},
-        }
-      );
+      // 使用 SSE 接收流式响应
+      const sseUrl = `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/process`;
+      const sse = new RNSSE(sseUrl, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
 
-      let fullText = realTimeSegments.map(s => s.text).join('\n');
-      let keywords: string[] = [];
-      let mindmap = '';
-      let translation = '';
-
-      sse.addEventListener('message', (event: any) => {
+      sse.addEventListener('message', (event) => {
         if (event.data === '[DONE]') {
           sse.close();
-          setResult({
-            text: fullText,
-            keywords,
-            mindmap,
-            translation,
-          });
           setIsProcessing(false);
+          
+          // 询问用户是否保存
+          Alert.alert(
+            '录音完成',
+            '是否保存本次录音？',
+            [
+              {
+                text: '取消',
+                onPress: () => {
+                  setRealTimeSegments([]);
+                  setResult(null);
+                  setKeywords([]);
+                  setMindmapText('');
+                  setTranslationText('');
+                },
+                style: 'cancel',
+              },
+              {
+                text: '保存',
+                onPress: async () => {
+                  // 保存录音记录（使用处理后的文本）
+                  // 注意：由于后端已经保存到数据库，这里可以简化处理
+                  router.push('/recording-records');
+                },
+              },
+            ]
+          );
           return;
         }
 
         try {
           const data = JSON.parse(event.data);
-
-          if (data.type === 'text') {
-            fullText += data.content;
-          } else if (data.type === 'keywords') {
-            keywords = data.content;
-          } else if (data.type === 'mindmap') {
-            mindmap += data.content;
-          } else if (data.type === 'translation') {
-            translation += data.content;
+          
+          switch (data.type) {
+            case 'text':
+              setResult({ text: data.content, summary: '', audioUrl: '' });
+              break;
+            case 'keywords':
+              setKeywords(data.content);
+              break;
+            case 'mindmap':
+              setMindmapText(prev => prev + data.content);
+              break;
+            case 'translation':
+              setTranslationText(prev => prev + data.content);
+              break;
+            case 'error':
+              Alert.alert('错误', data.message);
+              break;
           }
         } catch (e) {
-          console.error('解析SSE消息失败:', e);
+          console.error('解析 SSE 数据失败:', e, event.data);
         }
       });
+
+      sse.addEventListener('error', (error) => {
+        console.error('SSE 错误:', error);
+        setIsProcessing(false);
+        Alert.alert('错误', '处理录音失败');
+      });
+
+      // 开始连接（自动发送请求）
+      // 注意：RNSSE 不需要手动调用 connect()，创建实例时自动连接
+    } catch (error) {
+      console.error('上传录音失败:', error);
+      setIsProcessing(false);
+      Alert.alert('错误', '上传录音失败');
+    }
+  };
+          console.error('解析SSE消息失败:', e);
+        }
+      ;
 
       sse.addEventListener('error', (error: any) => {
         console.error('SSE错误:', error);
