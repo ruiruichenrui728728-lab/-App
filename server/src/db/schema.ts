@@ -5,12 +5,12 @@ export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   // 用户名
   username: text('username').notNull().unique(),
-  // 邮箱（可为空，但如果有值则唯一）
-  email: text('email'),
+  // 邮箱
+  email: text('email').notNull().unique(),
   // 密码（加密）
   password: text('password').notNull(),
-  // 手机号（可为空，但如果有值则唯一）
-  phone: text('phone').unique(),
+  // 手机号
+  phone: text('phone'),
   // 创建时间
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
   // 更新时间

@@ -11,16 +11,13 @@ const router = express.Router();
 // JWT 密钥（生产环境应该从环境变量读取）
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 
-// 注册验证 schema - 邮箱和手机号至少填一项
+// 注册验证 schema
 const registerSchema = z.object({
-  username: z.string().min(2, '用户名至少2个字符'),
-  email: z.string().email('请输入有效的邮箱').optional().or(z.literal('')),
+  username: z.string().min(3, '用户名至少3个字符'),
+  email: z.string().email('请输入有效的邮箱'),
   password: z.string().min(6, '密码至少6个字符'),
   phone: z.string().optional(),
-}).refine(
-  (data) => data.email || data.phone,
-  { message: '请填写邮箱或手机号（至少填一项）' }
-);
+});
 
 // 登录验证 schema
 const loginSchema = z.object({
@@ -34,20 +31,10 @@ router.post('/register', async (req, res) => {
     // 验证请求数据
     const validatedData = registerSchema.parse(req.body);
 
-    // 检查邮箱是否已存在（如果填写了邮箱）
-    if (validatedData.email) {
-      const existingUser = await db.select().from(users).where(eq(users.email, validatedData.email));
-      if (existingUser.length > 0) {
-        return res.status(400).json({ error: '该邮箱已被注册' });
-      }
-    }
-
-    // 检查手机号是否已存在（如果填写了手机号）
-    if (validatedData.phone) {
-      const existingPhone = await db.select().from(users).where(eq(users.phone, validatedData.phone));
-      if (existingPhone.length > 0) {
-        return res.status(400).json({ error: '该手机号已被注册' });
-      }
+    // 检查邮箱是否已存在
+    const existingUser = await db.select().from(users).where(eq(users.email, validatedData.email));
+    if (existingUser.length > 0) {
+      return res.status(400).json({ error: '该邮箱已被注册' });
     }
 
     // 检查用户名是否已存在
@@ -62,9 +49,9 @@ router.post('/register', async (req, res) => {
     // 创建用户
     const [newUser] = await db.insert(users).values({
       username: validatedData.username,
-      email: validatedData.email || null,
+      email: validatedData.email,
       password: hashedPassword,
-      phone: validatedData.phone || null,
+      phone: validatedData.phone,
     }).returning();
 
     // 生成 JWT token
