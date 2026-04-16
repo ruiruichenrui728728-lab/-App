@@ -1,9 +1,8 @@
 [project]
-entrypoint = "server.js"
 requires = ["nodejs-24"]
 
 [dev]
-build = ["bash", ".cozeproj/scripts/dev_build.sh"]
+build = ["pnpm", "install"]
 run = ["bash", ".cozeproj/scripts/dev_run.sh"]
 
 [deploy]
