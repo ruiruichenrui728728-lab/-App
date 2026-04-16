@@ -1,10 +1,82 @@
 import express from 'express';
-import { HeaderUtils, Config, LLMClient } from 'coze-coding-dev-sdk';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as recordingManager from '../managers/recordingManager';
 
 const router = express.Router();
 
-const config = new Config();
+// 读取配置
+const configPath = path.join(process.cwd(), 'config.json');
+function readConfig() {
+  try {
+    if (fs.existsSync(configPath)) {
+      return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+    }
+  } catch (e) {
+    console.error('读取配置失败:', e);
+  }
+  return { dashscope_api_key: '', dashscope_model: 'qwen-plus' };
+}
+
+// 阿里云百炼 API 流式调用
+async function* streamDashScope(messages: any[], model?: string, temperature: number = 0.7): AsyncGenerator<string> {
+  const config = readConfig();
+  const apiKey = config.dashscope_api_key;
+  const modelName = model || config.dashscope_model || 'qwen-plus';
+  
+  if (!apiKey) {
+    throw new Error('API Key未配置，请在设置页面配置阿里云百炼 API Key');
+  }
+
+  const response = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages,
+      temperature,
+      stream: true,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`API调用失败: ${response.status} ${errorText}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('无法读取响应流');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        const data = line.slice(6);
+        if (data === '[DONE]') return;
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.choices?.[0]?.delta?.content) {
+            yield parsed.choices[0].delta.content;
+          }
+        } catch (e) {
+          // 忽略解析错误
+        }
+      }
+    }
+  }
+}
 
 const languageNames: Record<string, string> = {
   'zh-CN': '中文',
@@ -189,38 +261,25 @@ router.post('/:id/translate', async (req, res) => {
       return;
     }
 
-    // 使用 LLM 重新翻译
-    const customHeaders = HeaderUtils.extractForwardHeaders(
-      req.headers as Record<string, string>
-    );
-
-    const llmClient = new LLMClient(config, customHeaders);
+    // 使用阿里云百炼 API 翻译
     const targetLangName = languageNames[targetLanguage] || '英文';
 
     const translationMessages = [
       {
-        role: 'system' as const,
+        role: 'system',
         content: `你是一个翻译助手。请将以下会议记录翻译成${targetLangName}。系统会自动识别源语言。`,
       },
-      { role: 'user' as const, content: record.text || '' },
+      { role: 'user', content: record.text || '' },
     ];
-
-    const translationStream = llmClient.stream(translationMessages, {
-      model: 'doubao-seed-1-8-251228',
-      temperature: 0.3,
-    });
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-store, no-transform, must-revalidate');
     res.setHeader('Connection', 'keep-alive');
 
     let translationText = '';
-    for await (const chunk of translationStream) {
-      if (chunk.content) {
-        const content = chunk.content.toString();
-        translationText += content;
-        res.write(`data: ${JSON.stringify({ type: 'translation', content })}\n\n`);
-      }
+    for await (const chunk of streamDashScope(translationMessages, undefined, 0.3)) {
+      translationText += chunk;
+      res.write(`data: ${JSON.stringify({ type: 'translation', content: chunk })}\n\n`);
     }
 
     // 更新记录中的翻译

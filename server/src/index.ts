@@ -4,6 +4,7 @@ import path from "path";
 import * as fs from "fs";
 import meetingRouter from "./routes/meeting";
 import photoRouter from "./routes/photo";
+import configRouter from "./routes/config";
 import recordsRouter from "./routes/records";
 import authRouter from "./routes/auth";
 
@@ -32,6 +33,7 @@ app.get('/api/v1/health', (req, res) => {
 
 // Routes
 app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/config', configRouter);
 app.use('/api/v1/meeting', meetingRouter);
 app.use('/api/v1/photo', photoRouter);
 app.use('/api/v1/records', recordsRouter);

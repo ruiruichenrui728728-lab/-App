@@ -809,7 +809,7 @@ export default function MeetingRecordingScreen() {
             <View style={styles.shadowDark}>
               <View style={styles.shadowLight}>
                 <View style={styles.keywordsContainer}>
-                  {result.keywords.map((keyword, index) => (
+                  {(Array.isArray(result.keywords) ? result.keywords : []).map((keyword: string, index: number) => (
                     <View key={index} style={styles.keywordTag}>
                       <ThemedText variant="small" color={theme.primary}>
                         {keyword}

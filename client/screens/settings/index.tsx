@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  TextInput,
+  Modal,
 } from 'react-native';
 import { FontAwesome6 } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
@@ -43,6 +45,13 @@ export default function SettingsScreen() {
   const [showFontSizeModal, setShowFontSizeModal] = useState(false);
   const [cacheSize, setCacheSize] = useState('12.5 MB');
   const [appVersion] = useState('1.0.0');
+  
+  // API配置
+  const [showApiConfig, setShowApiConfig] = useState(false);
+  const [apiKey, setApiKey] = useState('');
+  const [apiModel, setApiModel] = useState('qwen-plus');
+  const [apiKeyDisplay, setApiKeyDisplay] = useState('');
+  const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
   const loadSettings = async () => {
     try {
@@ -69,9 +78,49 @@ export default function SettingsScreen() {
     setCacheSize(`${randomSize} MB`);
   };
 
+  // 加载API配置
+  const loadApiConfig = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/config/config`);
+      if (response.ok) {
+        const data = await response.json();
+        setApiKeyDisplay(data.dashscope_api_key || '');
+        setApiModel(data.dashscope_model || 'qwen-plus');
+      }
+    } catch (error) {
+      console.error('加载API配置失败:', error);
+    }
+  };
+
+  // 保存API配置
+  const saveApiConfig = async () => {
+    if (!apiKey.trim()) {
+      Toast.show({ type: 'error', text1: '错误', text2: 'API Key不能为空' });
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/config/api`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey, model: apiModel }),
+      });
+      if (response.ok) {
+        Toast.show({ type: 'success', text1: '成功', text2: 'API配置已保存' });
+        setShowApiConfig(false);
+        setApiKey('');
+        loadApiConfig();
+      } else {
+        Toast.show({ type: 'error', text1: '错误', text2: '保存失败' });
+      }
+    } catch (error) {
+      Toast.show({ type: 'error', text1: '错误', text2: '请确保后端服务已启动' });
+    }
+  };
+
   useEffect(() => {
     loadSettings();
     calculateCacheSize();
+    loadApiConfig();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -242,6 +291,30 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* API配置 */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>AI API Settings</Text>
+          
+          <TouchableOpacity style={styles.menuItem} onPress={() => setShowApiConfig(true)}>
+            <View style={styles.menuLeft}>
+              <FontAwesome6 name="key" size={18} color={theme.primary} />
+              <Text style={styles.menuText}>API Key</Text>
+            </View>
+            <View style={styles.menuRight}>
+              <Text style={styles.menuValue}>{apiKeyDisplay || 'Not configured'}</Text>
+              <FontAwesome6 name="chevron-right" size={14} color="#ccc" />
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.menuItem}>
+            <View style={styles.menuLeft}>
+              <FontAwesome6 name="cpu" size={18} color={theme.primary} />
+              <Text style={styles.menuText}>Model</Text>
+            </View>
+            <Text style={styles.menuValue}>{apiModel}</Text>
+          </View>
+        </View>
+
         {/* 关于 */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('settings.about')}</Text>
@@ -325,6 +398,45 @@ export default function SettingsScreen() {
           </View>
         </View>
       )}
+
+      {/* API配置弹窗 */}
+      <Modal visible={showApiConfig} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { width: '90%', maxWidth: 360 }]}>
+            <Text style={styles.modalTitle}>API Configuration</Text>
+            
+            <Text style={styles.inputLabel}>API Key (百炼API密钥)</Text>
+            <TextInput
+              style={styles.input}
+              value={apiKey}
+              onChangeText={setApiKey}
+              placeholder="请输入API Key"
+              placeholderTextColor="#999"
+              secureTextEntry
+            />
+            
+            <Text style={styles.inputLabel}>Model (模型名)</Text>
+            <TextInput
+              style={styles.input}
+              value={apiModel}
+              onChangeText={setApiModel}
+              placeholder="qwen-plus"
+              placeholderTextColor="#999"
+            />
+            
+            <TouchableOpacity style={styles.saveButton} onPress={saveApiConfig}>
+              <Text style={styles.saveButtonText}>保存</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.modalCloseButton} 
+              onPress={() => { setShowApiConfig(false); setApiKey(''); }}
+            >
+              <Text style={styles.modalCloseText}>取消</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -501,5 +613,33 @@ const styles = StyleSheet.create({
   modalCloseText: {
     fontSize: 15,
     color: '#999',
+  },
+  inputLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    marginBottom: 16,
+    backgroundColor: '#FAFAFA',
+  },
+  saveButton: {
+    backgroundColor: '#D4A574',
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  saveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

@@ -6,11 +6,26 @@ import json
 import httpx
 from typing import AsyncGenerator
 from dotenv import load_dotenv
+from pathlib import Path
 
 load_dotenv()
 
-API_KEY = os.getenv("DASHSCOPE_API_KEY", "")
-MODEL = "qwen-plus"
+# 读取配置文件
+def load_api_config():
+    config_path = Path(__file__).parent / "config.json"
+    if config_path.exists():
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except:
+            pass
+    return {}
+
+config = load_api_config()
+
+# 优先从配置文件读取，否则从环境变量
+API_KEY = config.get("dashscope_api_key") or os.getenv("DASHSCOPE_API_KEY", "")
+MODEL = config.get("dashscope_model") or os.getenv("DASHSCOPE_MODEL", "qwen-plus")
 
 
 class DashScopeClient:
@@ -19,6 +34,10 @@ class DashScopeClient:
         self.base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 
     async def chat(self, messages: list, model: str = MODEL, temperature: float = 0.3, stream: bool = True, retry_count: int = 3) -> AsyncGenerator[str, None]:
+        if not self.api_key:
+            yield "错误: 未配置API Key，请在设置页面配置"
+            return
+        
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
         payload = {"model": model, "messages": messages, "temperature": temperature, "stream": stream}
         for attempt in range(retry_count):

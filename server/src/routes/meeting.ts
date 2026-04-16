@@ -1,14 +1,10 @@
 import express from 'express';
 import multer from 'multer';
-import {
-  ASRClient,
-  LLMClient,
-  Config,
-  HeaderUtils,
-} from 'coze-coding-dev-sdk';
 import * as recordingManager from '../managers/recordingManager';
 import * as path from 'path';
 import * as fs from 'fs';
+import * as https from 'https';
+import * as http from 'http';
 
 const router = express.Router();
 
@@ -17,8 +13,205 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 },
 });
 
-const config = new Config();
-const asrClient = new ASRClient(config);
+// 读取配置
+const configPath = path.join(process.cwd(), 'config.json');
+function readConfig() {
+  try {
+    if (fs.existsSync(configPath)) {
+      return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+    }
+  } catch (e) {
+    console.error('读取配置失败:', e);
+  }
+  return { dashscope_api_key: '', dashscope_model: 'qwen-plus' };
+}
+
+// 使用阿里云百炼 API 进行语音转文字 (Qwen3.5-Omni)
+async function speechToText(filePath: string): Promise<string> {
+  const config = readConfig();
+  const apiKey = config.dashscope_api_key;
+  
+  if (!apiKey) {
+    throw new Error('API Key未配置');
+  }
+
+  console.log('[ASR] 读取音频文件:', filePath);
+  const audioBuffer = fs.readFileSync(filePath);
+  const base64Audio = audioBuffer.toString('base64');
+
+  // 获取文件扩展名
+  const ext = path.extname(filePath).toLowerCase();
+  const formatMap: Record<string, string> = {
+    '.mp3': 'mp3',
+    '.m4a': 'm4a',
+    '.wav': 'wav',
+    '.aac': 'aac',
+    '.ogg': 'ogg',
+    '.flac': 'flac',
+  };
+  const audioFormat = formatMap[ext] || 'm4a';
+
+  console.log('[ASR] 发送语音转文字请求，模型: qwen3.5-omni-plus');
+
+  // 使用 Qwen3.5-Omni API（OpenAI 兼容格式）
+  const requestBody = JSON.stringify({
+    model: 'qwen3.5-omni-plus',
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'input_audio',
+            input_audio: {
+              data: `data:;base64,${base64Audio}`,
+              format: audioFormat,
+            },
+          },
+          {
+            type: 'text',
+            text: '请将这段音频完整转写为文字，不需要回复其他内容，直接输出转写文本。',
+          },
+        ],
+      },
+    ],
+    stream: true,
+    stream_options: { include_usage: true },
+    modalities: ['text'],
+  });
+
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: 'dashscope.aliyuncs.com',
+      port: 443,
+      path: '/compatible-mode/v1/chat/completions',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+    };
+
+    const req = https.request(options, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        console.log('[ASR] 响应状态:', res.statusCode);
+        
+        // 解析流式响应
+        const lines = data.split('\n');
+        let fullText = '';
+        
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const jsonStr = line.slice(6);
+            if (jsonStr === '[DONE]') continue;
+            try {
+              const chunk = JSON.parse(jsonStr);
+              if (chunk.choices?.[0]?.delta?.content) {
+                fullText += chunk.choices[0].delta.content;
+              }
+            } catch (e) {
+              // 忽略解析错误
+            }
+          }
+        }
+        
+        console.log('[ASR] 转写结果:', fullText.substring(0, 100));
+        
+        if (fullText) {
+          resolve(fullText);
+        } else {
+          console.log('[ASR] 原始响应:', data.substring(0, 500));
+          reject(new Error('未能从响应中提取文本'));
+        }
+      });
+    });
+
+    req.on('error', (e) => {
+      console.error('[ASR] 请求错误:', e);
+      reject(e);
+    });
+
+    req.write(requestBody);
+    req.end();
+  });
+}
+
+// 阿里云百炼 API 流式调用
+async function* streamDashScope(messages: any[], model?: string, temperature: number = 0.7): AsyncGenerator<string> {
+  const config = readConfig();
+  const apiKey = config.dashscope_api_key;
+  const modelName = model || config.dashscope_model || 'qwen-plus';
+  
+  console.log('[DashScope] 开始调用 API，模型:', modelName);
+  
+  if (!apiKey) {
+    console.error('[DashScope] API Key 未配置!');
+    throw new Error('API Key未配置，请在设置页面配置阿里云百炼 API Key');
+  }
+
+  console.log('[DashScope] 发送请求到阿里云...');
+
+  const response = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages,
+      temperature,
+      stream: true,
+    }),
+  });
+
+  console.log('[DashScope] 响应状态:', response.status);
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('[DashScope] API 调用失败:', errorText);
+    throw new Error(`API调用失败: ${response.status} ${errorText}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('无法读取响应流');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let chunkCount = 0;
+
+  console.log('[DashScope] 开始读取流...');
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        const data = line.slice(6);
+        if (data === '[DONE]') {
+          console.log('[DashScope] 流结束，总 chunk 数:', chunkCount);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(data);
+          console.log('[DashScope] 收到 chunk:', JSON.stringify(parsed).substring(0, 100));
+          if (parsed.choices?.[0]?.delta?.content) {
+            chunkCount++;
+            yield parsed.choices[0].delta.content;
+          }
+        } catch (e) {
+          // 忽略解析错误
+        }
+      }
+    }
+  }
+}
 
 // 创建上传目录
 const uploadDir = path.join(process.cwd(), 'uploads');
@@ -27,12 +220,11 @@ if (!fs.existsSync(segmentsDir)) {
   fs.mkdirSync(segmentsDir, { recursive: true });
 }
 
-// 保存文件到本地并返回访问 URL
+// 保存文件到本地
 const saveFileToLocal = (buffer: Buffer, filename: string): string => {
   const filePath = path.join(uploadDir, filename);
   fs.writeFileSync(filePath, buffer);
-  // 返回可访问的 URL
-  return `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091'}/uploads/${filename}`;
+  return filePath;
 };
 
 // 实时音频片段识别端点
@@ -47,18 +239,15 @@ router.post('/segment', upload.single('file'), async (req, res) => {
 
     // 保存音频片段到本地
     const filename = `segment_${Date.now()}_${originalname}`;
-    const audioUrl = saveFileToLocal(buffer, filename);
+    const filePath = saveFileToLocal(buffer, filename);
 
-    // 进行 ASR 识别
-    const asrResult = await asrClient.recognize({
-      uid: 'user123',
-      url: audioUrl,
-    });
+    // 使用阿里云百炼进行语音转文字
+    const text = await speechToText(filePath);
 
     // 返回识别结果
     res.json({
       success: true,
-      text: asrResult.text,
+      text: text,
     });
   } catch (error) {
     console.error('处理音频片段失败:', error);
@@ -71,10 +260,6 @@ router.post('/segment', upload.single('file'), async (req, res) => {
 
 // 完整处理接口：转文字、提取关键词、翻译（SSE 流式响应）
 router.post('/process', upload.single('file'), async (req, res) => {
-  const customHeaders = HeaderUtils.extractForwardHeaders(
-    req.headers as Record<string, string>
-  );
-
   if (!req.file) {
     res.status(400).json({ error: '请上传音频文件' });
     return;
@@ -105,51 +290,56 @@ router.post('/process', upload.single('file'), async (req, res) => {
 
     let text = '';
 
-    // 如果有预识别的文本，直接使用；否则进行完整识别
+    // 如果有预识别的文本（Web Speech API 实时转写），直接使用
     if (fullText && fullText.trim().length > 0) {
       text = fullText;
+      console.log('[Process] 使用实时转写文本:', text.substring(0, 50));
     } else {
+      // 使用 Qwen3.5-Omni 进行语音转文字
       const { buffer, originalname } = req.file!;
       const filename = `meeting_${Date.now()}_${originalname}`;
-      const audioUrl = saveFileToLocal(buffer, filename);
+      const filePath = saveFileToLocal(buffer, filename);
 
-      const asrResult = await asrClient.recognize({
-        uid: 'user123',
-        url: audioUrl,
-      });
-
-      text = asrResult.text;
+      console.log('[Process] 开始语音转文字...');
+      try {
+        text = await speechToText(filePath);
+        console.log('[Process] 语音转文字完成:', text.substring(0, 100));
+      } catch (asrError) {
+        console.error('[Process] ASR失败:', asrError);
+        text = '';
+      }
     }
 
     res.write(`data: ${JSON.stringify({ type: 'text', content: text })}\n\n`);
 
-    const llmClient = new LLMClient(config, customHeaders);
-
-    // 提取关键词
+    // 提取关键词 - 只发送最终结果
     const keywordsMessages = [
       {
-        role: 'system' as const,
+        role: 'system',
         content: '你是一个关键词提取助手。请从以下会议记录中提取5-8个最重要的关键词，用JSON数组格式返回，格式如["关键词1", "关键词2", "关键词3"]',
       },
-      { role: 'user' as const, content: text },
+      { role: 'user', content: text },
     ];
-
-    const keywordsStream = llmClient.stream(keywordsMessages, {
-      model: 'doubao-seed-1-8-251228',
-      temperature: 0.3,
-    });
 
     let keywords: string[] = [];
     let keywordsText = '';
-    for await (const chunk of keywordsStream) {
-      if (chunk.content) {
-        keywordsText += chunk.content.toString();
-      }
-    }
-
     try {
-      keywords = JSON.parse(keywordsText);
-    } catch (e) {
+      for await (const chunk of streamDashScope(keywordsMessages, undefined, 0.3)) {
+        keywordsText += chunk;
+      }
+      try {
+        const parsed = JSON.parse(keywordsText);
+        if (Array.isArray(parsed)) {
+          keywords = parsed;
+        } else {
+          keywords = ['会议', '记录'];
+        }
+      } catch (e) {
+        console.error('解析关键词失败:', e, '原始文本:', keywordsText);
+        keywords = ['会议', '记录'];
+      }
+    } catch (err) {
+      console.error('关键词提取失败:', err);
       keywords = ['会议', '记录'];
     }
     res.write(`data: ${JSON.stringify({ type: 'keywords', content: keywords })}\n\n`);
@@ -157,48 +347,42 @@ router.post('/process', upload.single('file'), async (req, res) => {
     // 生成思维导图
     const mindmapMessages = [
       {
-        role: 'system' as const,
+        role: 'system',
         content: '你是一个思维导图生成助手。请将以下会议记录整理成思维导图格式，使用Markdown的缩进列表表示层级关系。',
       },
-      { role: 'user' as const, content: text },
+      { role: 'user', content: text },
     ];
 
-    const mindmapStream = llmClient.stream(mindmapMessages, {
-      model: 'doubao-seed-1-8-251228',
-      temperature: 0.5,
-    });
-
     let mindmapText = '';
-    for await (const chunk of mindmapStream) {
-      if (chunk.content) {
-        const content = chunk.content.toString();
-        mindmapText += content;
-        res.write(`data: ${JSON.stringify({ type: 'mindmap', content })}\n\n`);
+    try {
+      for await (const chunk of streamDashScope(mindmapMessages, undefined, 0.5)) {
+        mindmapText += chunk;
+        res.write(`data: ${JSON.stringify({ type: 'mindmap', content: chunk })}\n\n`);
       }
+    } catch (err) {
+      console.error('思维导图生成失败:', err);
+      res.write(`data: ${JSON.stringify({ type: 'error', message: `思维导图生成失败: ${err}` })}\n\n`);
     }
 
     // 翻译
     const targetLangName = languageNames[targetLanguage] || '英文';
     const translationMessages = [
       {
-        role: 'system' as const,
+        role: 'system',
         content: `你是一个翻译助手。请将以下会议记录翻译成${targetLangName}。系统会自动识别源语言。`,
       },
-      { role: 'user' as const, content: text },
+      { role: 'user', content: text },
     ];
 
-    const translationStream = llmClient.stream(translationMessages, {
-      model: 'doubao-seed-1-8-251228',
-      temperature: 0.3,
-    });
-
     let translationText = '';
-    for await (const chunk of translationStream) {
-      if (chunk.content) {
-        const content = chunk.content.toString();
-        translationText += content;
-        res.write(`data: ${JSON.stringify({ type: 'translation', content })}\n\n`);
+    try {
+      for await (const chunk of streamDashScope(translationMessages, undefined, 0.3)) {
+        translationText += chunk;
+        res.write(`data: ${JSON.stringify({ type: 'translation', content: chunk })}\n\n`);
       }
+    } catch (err) {
+      console.error('翻译失败:', err);
+      res.write(`data: ${JSON.stringify({ type: 'error', message: `翻译失败: ${err}` })}\n\n`);
     }
 
     res.write('data: [DONE]\n\n');
@@ -262,10 +446,6 @@ router.post('/transcribe', async (req, res) => {
 
 // 翻译接口
 router.post('/translate', async (req, res) => {
-  const customHeaders = HeaderUtils.extractForwardHeaders(
-    req.headers as Record<string, string>
-  );
-
   if (!req.body.text || !req.body.targetLanguage) {
     res.status(400).json({ error: '请提供文本和目标语言' });
     return;
@@ -292,27 +472,18 @@ router.post('/translate', async (req, res) => {
     res.setHeader('Connection', 'keep-alive');
 
     const { text, targetLanguage } = req.body;
-    const llmClient = new LLMClient(config, customHeaders);
 
     const targetLangName = languageNames[targetLanguage] || '英文';
     const messages = [
       {
-        role: 'system' as const,
+        role: 'system',
         content: `你是一个翻译助手。请将以下文本翻译成${targetLangName}。系统会自动识别源语言。`,
       },
-      { role: 'user' as const, content: text },
+      { role: 'user', content: text },
     ];
 
-    const stream = llmClient.stream(messages, {
-      model: 'doubao-seed-1-8-251228',
-      temperature: 0.3,
-    });
-
-    for await (const chunk of stream) {
-      if (chunk.content) {
-        const content = chunk.content.toString();
-        res.write(`data: ${JSON.stringify({ type: 'translation', content })}\n\n`);
-      }
+    for await (const chunk of streamDashScope(messages, undefined, 0.3)) {
+      res.write(`data: ${JSON.stringify({ type: 'translation', content: chunk })}\n\n`);
     }
 
     res.write('data: [DONE]\n\n');
@@ -327,10 +498,6 @@ router.post('/translate', async (req, res) => {
 
 // 提取关键词接口
 router.post('/keywords', async (req, res) => {
-  const customHeaders = HeaderUtils.extractForwardHeaders(
-    req.headers as Record<string, string>
-  );
-
   if (!req.body.text) {
     res.status(400).json({ error: '请提供文本' });
     return;
@@ -342,26 +509,19 @@ router.post('/keywords', async (req, res) => {
     res.setHeader('Connection', 'keep-alive');
 
     const { text } = req.body;
-    const llmClient = new LLMClient(config, customHeaders);
 
     const messages = [
       {
-        role: 'system' as const,
+        role: 'system',
         content: '你是一个关键词提取助手。请从以下文本中提取5-8个最重要的关键词，用JSON数组格式返回，格式如["关键词1", "关键词2", "关键词3"]',
       },
-      { role: 'user' as const, content: text },
+      { role: 'user', content: text },
     ];
 
-    const stream = llmClient.stream(messages, {
-      model: 'doubao-seed-1-8-251228',
-      temperature: 0.3,
-    });
-
     let keywordsText = '';
-    for await (const chunk of stream) {
-      if (chunk.content) {
-        keywordsText += chunk.content.toString();
-      }
+    for await (const chunk of streamDashScope(messages, undefined, 0.3)) {
+      keywordsText += chunk;
+      res.write(`data: ${JSON.stringify({ type: 'keywords', content: chunk })}\n\n`);
     }
 
     let keywords: string[] = [];
