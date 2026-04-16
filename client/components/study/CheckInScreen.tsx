@@ -315,7 +315,20 @@ export const CheckInScreen: React.FC = () => {
             <Text style={styles.customAlertMessage}>{customAlert.message}</Text>
             {Platform.OS === 'web' ? (
               <button
-                style={styles.customAlertButtonWeb}
+                style={{
+                  backgroundColor: '#007AFF',
+                  borderRadius: 10,
+                  paddingTop: 12,
+                  paddingBottom: 12,
+                  paddingLeft: 24,
+                  paddingRight: 24,
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: '#fff',
+                  fontSize: 16,
+                  fontWeight: '600',
+                  width: '100%',
+                }}
                 onClick={() => setCustomAlert(null)}
               >
                 OK
@@ -528,18 +541,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 24,
     alignItems: 'center',
-  },
-  customAlertButtonWeb: {
-    backgroundColor: '#007AFF',
-    borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    border: 'none',
-    cursor: 'pointer',
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    width: '100%',
   },
   customAlertButtonText: {
     color: '#fff',

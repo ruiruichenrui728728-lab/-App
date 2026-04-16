@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { zh } from './zh';
 import { en } from './en';
+import { StorageAdapter } from '@/utils/storageAdapter';
 
 // 语言类型
 export type Language = 'zh-CN' | 'zh-TW' | 'en-US' | 'ja-JP' | 'ko-KR' | 'fr-FR' | 'de-DE' | 'es-ES' | 'ru-RU' | 'ar-SA' | 'pt-BR' | 'it-IT';
@@ -74,7 +74,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const loadLanguage = async () => {
     try {
-      const stored = await AsyncStorage.getItem(SETTINGS_KEY);
+      const stored = await StorageAdapter.getItem(SETTINGS_KEY);
       if (stored) {
         const settings = JSON.parse(stored);
         if (settings.language && translations[settings.language as Language]) {
@@ -90,10 +90,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLanguage = async (lang: Language) => {
     try {
-      const stored = await AsyncStorage.getItem(SETTINGS_KEY);
+      const stored = await StorageAdapter.getItem(SETTINGS_KEY);
       const settings = stored ? JSON.parse(stored) : {};
       settings.language = lang;
-      await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      await StorageAdapter.setItem(SETTINGS_KEY, JSON.stringify(settings));
       setLanguageState(lang);
     } catch (error) {
       console.error('Failed to save language setting:', error);

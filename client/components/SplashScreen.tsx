@@ -5,8 +5,8 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Animated, Text, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StorageAdapter } from '@/utils/storageAdapter';
 
 const { width, height } = Dimensions.get('window');
 
@@ -324,7 +324,7 @@ export default function SplashScreen() {
     // 2.5秒后跳转
     const timer = setTimeout(async () => {
       try {
-        await AsyncStorage.getItem(HAS_SEEN_SPLASH_KEY);
+        await StorageAdapter.getItem(HAS_SEEN_SPLASH_KEY);
         router.replace('/welcome');
       } catch {
         router.replace('/welcome');

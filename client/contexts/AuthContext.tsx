@@ -1,6 +1,6 @@
 import React, { createContext, useContext, ReactNode, useState, useEffect } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import Toast from "react-native-toast-message";
+import { StorageAdapter } from '@/utils/storageAdapter';
 
 interface User {
   id: number;
@@ -32,7 +32,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
-  register: (username: string, email: string, password: string, phone?: string) => Promise<boolean>;
+  register: (username: string, email: string | undefined, password: string, phone?: string) => Promise<boolean>;
   updateUser: (userData: Partial<User>) => void;
   handleSocialAuth: (provider: string, code: string) => Promise<boolean>;
 }
@@ -62,8 +62,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const loadAuthData = async () => {
     try {
       const [storedToken, storedUser] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEYS.TOKEN),
-        AsyncStorage.getItem(STORAGE_KEYS.USER),
+        StorageAdapter.getItem(STORAGE_KEYS.TOKEN),
+        StorageAdapter.getItem(STORAGE_KEYS.USER),
       ]);
 
       if (storedToken && storedUser) {
@@ -89,19 +89,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       const data: LoginResponse = await response.json();
 
-      if (!response.ok || !data.success) {
+      // 检查成功响应（success === true）
+      if (!response.ok || data.success === false || (!response.ok && !data.success)) {
+        // 优先使用 error 字段（旧格式），其次使用 message 字段
+        const errorMessage = (data as any).error || data.message || '请检查邮箱和密码';
         Toast.show({
           type: 'error',
           text1: '登录失败',
-          text2: data.message || '请检查邮箱和密码',
+          text2: errorMessage,
         });
         return false;
       }
 
       // 保存 token 和用户信息
       await Promise.all([
-        AsyncStorage.setItem(STORAGE_KEYS.TOKEN, data.token),
-        AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user)),
+        StorageAdapter.setItem(STORAGE_KEYS.TOKEN, data.token),
+        StorageAdapter.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user)),
       ]);
 
       setToken(data.token);
@@ -127,7 +130,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const register = async (
     username: string,
-    email: string,
+    email: string | undefined,
     password: string,
     phone?: string
   ): Promise<boolean> => {
@@ -142,19 +145,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       const data: RegisterResponse = await response.json();
 
-      if (!response.ok || !data.success) {
+      // 检查成功响应（success === true）
+      if (!response.ok || data.success === false || (!response.ok && !data.success)) {
+        // 优先使用 error 字段（旧格式），其次使用 message 字段
+        const errorMessage = (data as any).error || data.message || '注册失败，请稍后重试';
         Toast.show({
           type: 'error',
           text1: '注册失败',
-          text2: data.message || '注册失败，请稍后重试',
+          text2: errorMessage,
         });
         return false;
       }
 
       // 保存 token 和用户信息
       await Promise.all([
-        AsyncStorage.setItem(STORAGE_KEYS.TOKEN, data.token),
-        AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user)),
+        StorageAdapter.setItem(STORAGE_KEYS.TOKEN, data.token),
+        StorageAdapter.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user)),
       ]);
 
       setToken(data.token);
@@ -180,9 +186,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const logout = async () => {
     try {
-      await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
-      // 清除欢迎页状态，这样退出登录后会重新显示欢迎页
-      await AsyncStorage.removeItem(HAS_SEEN_WELCOME_KEY);
+      // 清除 token 和用户信息
+      await Promise.all([
+        StorageAdapter.removeItem(STORAGE_KEYS.TOKEN),
+        StorageAdapter.removeItem(STORAGE_KEYS.USER),
+        StorageAdapter.removeItem(HAS_SEEN_WELCOME_KEY),
+      ]);
       setToken(null);
       setUser(null);
 
@@ -199,7 +208,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (user) {
       const updatedUser = { ...user, ...userData };
       setUser(updatedUser);
-      AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updatedUser));
+      StorageAdapter.setItem(STORAGE_KEYS.USER, JSON.stringify(updatedUser));
     }
   };
 
@@ -216,19 +225,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       const data: LoginResponse = await response.json();
 
-      if (!response.ok || !data.success) {
+      // 检查成功响应（success === true）
+      if (!response.ok || data.success === false || (!response.ok && !data.success)) {
+        // 优先使用 error 字段（旧格式），其次使用 message 字段
+        const errorMessage = (data as any).error || data.message || '第三方登录失败，请稍后重试';
         Toast.show({
           type: 'error',
           text1: '登录失败',
-          text2: data.message || '第三方登录失败，请稍后重试',
+          text2: errorMessage,
         });
         return false;
       }
 
       // 保存 token 和用户信息
       await Promise.all([
-        AsyncStorage.setItem(STORAGE_KEYS.TOKEN, data.token),
-        AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user)),
+        StorageAdapter.setItem(STORAGE_KEYS.TOKEN, data.token),
+        StorageAdapter.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user)),
       ]);
 
       setToken(data.token);

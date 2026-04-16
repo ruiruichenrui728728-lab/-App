@@ -13,7 +13,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { createStyles } from './styles';
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { StorageAdapter } from '@/utils/storageAdapter';
 
 const STORAGE_KEYS = {
   TOKEN: 'auth_token',
@@ -49,7 +49,7 @@ export default function RecordingRecordsScreen() {
       setLoading(true);
       
       // 获取 token
-      const token = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
+      const token = await StorageAdapter.getItem(STORAGE_KEYS.TOKEN);
       
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records`,
@@ -84,7 +84,7 @@ export default function RecordingRecordsScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const token = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
+            const token = await StorageAdapter.getItem(STORAGE_KEYS.TOKEN);
             const response = await fetch(
               `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records/${id}`,
               {

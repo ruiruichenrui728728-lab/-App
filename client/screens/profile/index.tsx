@@ -18,12 +18,12 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome6 } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@/contexts/AuthContext';
 import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { StorageAdapter } from '@/utils/storageAdapter';
 
 const { width } = Dimensions.get('window');
 
@@ -99,7 +99,7 @@ export default function ProfileScreen() {
   // 加载保存的头像
   const loadAvatar = useCallback(async () => {
     try {
-      const savedUri = await AsyncStorage.getItem(AVATAR_STORAGE_KEY);
+      const savedUri = await StorageAdapter.getItem(AVATAR_STORAGE_KEY);
       if (savedUri) {
         setAvatarUri(savedUri);
       }
@@ -147,7 +147,7 @@ export default function ProfileScreen() {
       if (!result.canceled && result.assets[0]) {
         const uri = result.assets[0].uri;
         setAvatarUri(uri);
-        await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
+        await StorageAdapter.setItem(AVATAR_STORAGE_KEY, uri);
         Toast.show({ type: 'success', text1: '头像更新成功' });
       }
     } catch (error) {
@@ -160,7 +160,7 @@ export default function ProfileScreen() {
 
   // 根据用户名生成渐变颜色
   const username = userInfo?.username || user?.username || '';
-  const gradientColors = React.useMemo(() => generateUserGradient(username), [username]);
+  const gradientColors = React.useMemo(() => generateUserGradient(username) as [string, string, string, string], [username]);
   const accentColor = gradientColors[3]; // 使用渐变最后一个颜色作为强调色
 
   // 动画值
@@ -561,7 +561,7 @@ export default function ProfileScreen() {
                 onPress={async () => {
                   setShowAvatarModal(false);
                   setAvatarUri(null);
-                  await AsyncStorage.removeItem(AVATAR_STORAGE_KEY);
+                  await StorageAdapter.removeItem(AVATAR_STORAGE_KEY);
                   Toast.show({ type: 'success', text1: '头像已移除' });
                 }}
               >

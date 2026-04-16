@@ -10,11 +10,11 @@ import {
 } from 'react-native';
 import { FontAwesome6 } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
 import { useTranslation, LANGUAGES, Language } from '@/i18n';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { StorageAdapter } from '@/utils/storageAdapter';
 
 // 设置存储 key
 const SETTINGS_KEY = 'app_settings';
@@ -46,7 +46,7 @@ export default function SettingsScreen() {
 
   const loadSettings = async () => {
     try {
-      const stored = await AsyncStorage.getItem(SETTINGS_KEY);
+      const stored = await StorageAdapter.getItem(SETTINGS_KEY);
       if (stored) {
         setSettings({ ...defaultSettings, ...JSON.parse(stored) });
       }
@@ -57,7 +57,7 @@ export default function SettingsScreen() {
 
   const saveSettings = async (newSettings: typeof defaultSettings) => {
     try {
-      await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(newSettings));
+      await StorageAdapter.setItem(SETTINGS_KEY, JSON.stringify(newSettings));
       setSettings(newSettings);
     } catch (error) {
       console.error('保存设置失败:', error);
