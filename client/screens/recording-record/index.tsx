@@ -85,7 +85,7 @@ export default function RecordingRecordDetailScreen() {
         setRecord(data.data);
         // 初始化编辑状态
         setEditText(data.data.text);
-        setEditKeywords(data.data.keywords.join(', '));
+        setEditKeywords((Array.isArray(data.data.keywords) ? data.data.keywords : JSON.parse(data.data.keywords || '[]')).join(', '));
         setEditMindmap(data.data.mindmap);
       } else {
         Alert.alert('错误', '加载记录失败');

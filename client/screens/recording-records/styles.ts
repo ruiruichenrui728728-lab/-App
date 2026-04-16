@@ -27,6 +27,23 @@ export const createStyles = (theme: Theme) => {
       shadowRadius: 8,
       borderRadius: 24,
       marginBottom: 16,
+      position: 'relative',
+    },
+    cardContainer: {
+      marginBottom: 16,
+    },
+    deleteButton: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      zIndex: 10,
+      backgroundColor: '#F0F0F3',
+      padding: 8,
+      borderRadius: 20,
+      minWidth: 36,
+      minHeight: 36,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
     shadowLight: {
       shadowColor: '#FFFFFF',
