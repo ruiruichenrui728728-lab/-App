@@ -2,7 +2,7 @@
 CREATE TABLE IF NOT EXISTS `users` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`username` text NOT NULL,
-	`email` text NOT NULL,
+	`email` text,
 	`password` text NOT NULL,
 	`phone` text,
 	`created_at` integer NOT NULL,
