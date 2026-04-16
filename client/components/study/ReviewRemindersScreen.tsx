@@ -823,6 +823,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
+  addContentBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
   addContentCancelBtn: {
     backgroundColor: 'rgba(0,0,0,0.1)',
   },

@@ -13,8 +13,8 @@ import {
   Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome6 } from '@expo/vector-icons';
-import { StorageAdapter } from '@/utils/storageAdapter';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -167,7 +167,7 @@ export default function OnboardingScreen() {
   // 完成引导
   const handleComplete = async () => {
     try {
-      await StorageAdapter.setItem('has_seen_onboarding', 'true');
+      await AsyncStorage.setItem('has_seen_onboarding', 'true');
     } catch {}
     router.replace('/auth');
   };

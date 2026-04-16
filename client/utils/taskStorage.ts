@@ -101,16 +101,6 @@ export class TaskStorage {
     await ReviewReminderStorage.deleteRemindersByTaskId(taskId);
   }
 
-  // 更新任务（通用方法）
-  static async updateTask(taskId: string, updates: Partial<StudyTask>): Promise<void> {
-    const tasks = await this.getTasks();
-    const taskIndex = tasks.findIndex((t) => t.id === taskId);
-    if (taskIndex !== -1) {
-      tasks[taskIndex] = { ...tasks[taskIndex], ...updates };
-      await this.saveTasks(tasks);
-    }
-  }
-
   // 清空已完成的任务
   static async clearCompletedTasks(): Promise<void> {
     try {
