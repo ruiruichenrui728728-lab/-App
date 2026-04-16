@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
-  TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Alert,
+  Pressable,
+  Text,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/ThemedText';
@@ -36,6 +37,8 @@ export const CheckInScreen: React.FC = () => {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [showAchievements, setShowAchievements] = useState(false);
   const [motivationMessage, setMotivationMessage] = useState<{ text: string; emoji: string } | null>(null);
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [customAlert, setCustomAlert] = useState<{ title: string; message: string } | null>(null);
 
   // 获取随机激励话语
   const getRandomMotivation = () => {
@@ -56,46 +59,65 @@ export const CheckInScreen: React.FC = () => {
 
   // 加载数据
   const loadData = async () => {
-    // 加载日历数据
-    const records = await CheckInStorage.getRecords();
-    const calendarMap = new Map<
-      string,
-      { completedTaskCount: number; totalTaskCount: number }
-    >();
-    records.forEach((record) => {
-      calendarMap.set(record.date, {
-        completedTaskCount: record.completedTaskCount,
-        totalTaskCount: record.totalTaskCount,
+    console.log('[CheckIn] loadData called');
+    try {
+      // 加载日历数据
+      const records = await CheckInStorage.getRecords();
+      const calendarMap = new Map<
+        string,
+        { completedTaskCount: number; totalTaskCount: number }
+      >();
+      records.forEach((record) => {
+        calendarMap.set(record.date, {
+          completedTaskCount: record.completedTaskCount,
+          totalTaskCount: record.totalTaskCount,
+        });
       });
-    });
-    setCalendarData(calendarMap);
+      setCalendarData(calendarMap);
 
-    // 加载连续天数
-    const days = await CheckInStorage.getConsecutiveDays();
-    setConsecutiveDays(days);
+      // 加载连续天数
+      const days = await CheckInStorage.getConsecutiveDays();
+      setConsecutiveDays(days);
 
-    // 加载今日打卡
-    const today = await CheckInStorage.getTodayRecord();
-    setTodayRecord(today);
+      // 加载今日打卡
+      const today = await CheckInStorage.getTodayRecord();
+      setTodayRecord(today);
 
-    // 加载周总结
-    const summary = await CheckInStorage.getWeeklySummary();
-    setWeeklySummary(summary);
+      // 加载周总结
+      const summary = await CheckInStorage.getWeeklySummary();
+      setWeeklySummary(summary);
 
-    // 加载成就
-    const achievementList = await CheckInStorage.getAchievements();
-    setAchievements(achievementList);
+      // 加载成就
+      const achievementList = await CheckInStorage.getAchievements();
+      setAchievements(achievementList);
+      
+      console.log('[CheckIn] loadData completed, todayRecord:', today);
+    } catch (error) {
+      console.error('[CheckIn] loadData error:', error);
+    }
   };
 
   useEffect(() => {
+    console.log('[CheckIn] Component mounted');
     loadData();
   }, []);
 
   // 执行打卡
-  const handleCheckIn = async () => {
+  const handleCheckIn = useCallback(async () => {
+    console.log('[CheckIn] handleCheckIn called, isCheckingIn:', isCheckingIn);
+    if (isCheckingIn) {
+      console.log('[CheckIn] Already checking in, skipping');
+      return;
+    }
+    
+    setIsCheckingIn(true);
+    console.log('[CheckIn] Starting check-in process...');
+    
     try {
       // 获取今天完成的任务
       const tasks = await TaskStorage.getTasks();
+      console.log('[CheckIn] Tasks loaded:', tasks.length);
+      
       const today = dayjs().format('YYYY-MM-DD');
       const completedToday = tasks.filter(
         (t) =>
@@ -103,14 +125,17 @@ export const CheckInScreen: React.FC = () => {
           t.completedAt &&
           dayjs(t.completedAt).format('YYYY-MM-DD') === today
       );
+      
+      console.log('[CheckIn] Completed today:', completedToday.length);
 
       if (completedToday.length === 0) {
-        Alert.alert('Check-in Failed', t('checkIn.noTasksToday'), [
-          { text: 'OK' },
-        ]);
+        console.log('[CheckIn] No tasks completed today, showing alert');
+        setCustomAlert({ title: 'Check-in Failed', message: t('checkIn.noTasksToday') || 'Please complete at least one task first!' });
+        setIsCheckingIn(false);
         return;
       }
 
+      console.log('[CheckIn] Performing check-in...');
       const completedIds = completedToday.map((t) => t.id);
       const record = await CheckInStorage.checkIn(completedIds);
       setTodayRecord(record);
@@ -126,26 +151,32 @@ export const CheckInScreen: React.FC = () => {
       );
 
       if (newAchievements.length > 0) {
-        Alert.alert(
-          '🎉 ' + t('checkIn.checkInSuccess'),
-          `Today: ${completedToday.length} tasks!\n\nNew Achievement:\n${newAchievements.map((a) => `${a.icon} ${a.title}`).join('\n')}`,
-          [{ text: t('checkIn.great') }]
-        );
+        setCustomAlert({ 
+          title: '🎉 ' + t('checkIn.checkInSuccess'), 
+          message: `Today: ${completedToday.length} tasks!\n\nNew Achievement:\n${newAchievements.map((a) => `${a.icon} ${a.title}`).join('\n')}` 
+        });
       } else {
-        Alert.alert('🎉 ' + t('checkIn.checkInSuccess'), `Today: ${completedToday.length} tasks!`, [
-          { text: t('checkIn.keepGoing') },
-        ]);
+        setCustomAlert({ 
+          title: '🎉 ' + t('checkIn.checkInSuccess'), 
+          message: `Today: ${completedToday.length} tasks!` 
+        });
       }
 
       loadData();
+      console.log('[CheckIn] Check-in completed successfully');
     } catch (error) {
-      console.error('Check-in error:', error);
-      Alert.alert('Error', 'Check-in failed. Please try again.');
+      console.error('[CheckIn] Check-in error:', error);
+      setCustomAlert({ title: 'Error', message: 'Check-in failed. Please try again.' });
+    } finally {
+      setIsCheckingIn(false);
     }
-  };
+  }, [isCheckingIn, achievements, t]);
 
   // 获取未解锁的成就数量
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
+
+  // 使用 Pressable 替代 TouchableOpacity (更好的 Web 兼容性)
+  const CheckInButton = Platform.OS === 'web' ? Pressable : Pressable;
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
@@ -157,6 +188,25 @@ export const CheckInScreen: React.FC = () => {
         <View style={styles.titleBar}>
           <ThemedText style={styles.title}>{t('checkIn.title')}</ThemedText>
         </View>
+
+        {/* 测试按钮 - 使用 onClick */}
+          <View style={{ marginTop: 10, alignItems: 'center' }}>
+            <Pressable
+              style={{
+                backgroundColor: '#ff6b6b',
+                paddingVertical: 8,
+                paddingHorizontal: 16,
+                borderRadius: 8,
+              }}
+              // @ts-ignore - Web 兼容性
+              onClick={() => {
+                console.log('[CheckIn] Test button pressed!');
+                setCustomAlert({ title: 'Test', message: 'Button works!' });
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 14 }}>Test Button</Text>
+            </Pressable>
+          </View>
 
         {/* 打卡卡片 */}
         <View style={[styles.checkInCard, { backgroundColor: theme.cardBackground }]}>
@@ -175,22 +225,23 @@ export const CheckInScreen: React.FC = () => {
             </View>
           </View>
 
-          <TouchableOpacity
-            style={[
+          <Pressable
+            style={({ pressed }) => [
               styles.checkInButton,
               {
                 backgroundColor: todayRecord
                   ? '#00b894'
                   : theme.primary,
+                opacity: pressed ? 0.8 : 1,
               },
             ]}
-            onPress={handleCheckIn}
-            activeOpacity={0.8}
+            // @ts-ignore - Web 兼容性
+            onClick={handleCheckIn}
           >
-            <ThemedText style={styles.checkInButtonText}>
+            <Text style={styles.checkInButtonText}>
               {todayRecord ? '✓ ' + t('checkIn.checkedIn') : t('checkIn.checkInNow')}
-            </ThemedText>
-          </TouchableOpacity>
+            </Text>
+          </Pressable>
 
           {todayRecord && (
             <View style={styles.todayStats}>
@@ -249,10 +300,9 @@ export const CheckInScreen: React.FC = () => {
         />
 
         {/* 成就入口 */}
-        <TouchableOpacity
+        <Pressable
           style={[styles.achievementHeader, { backgroundColor: theme.cardBackground }]}
           onPress={() => setShowAchievements(!showAchievements)}
-          activeOpacity={0.7}
         >
           <View style={styles.achievementTitleRow}>
             <ThemedText style={styles.sectionTitle}>🏆 {t('checkIn.achievements')}</ThemedText>
@@ -263,7 +313,7 @@ export const CheckInScreen: React.FC = () => {
           <ThemedText style={styles.expandIcon}>
             {showAchievements ? '▲' : '▼'}
           </ThemedText>
-        </TouchableOpacity>
+        </Pressable>
 
         {/* 成就列表 */}
         {showAchievements && (
@@ -277,6 +327,23 @@ export const CheckInScreen: React.FC = () => {
         {/* 底部留白 */}
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* 自定义提示框 */}
+      {customAlert && (
+        <View style={styles.customAlertOverlay}>
+          <View style={styles.customAlertBox}>
+            <Text style={styles.customAlertTitle}>{customAlert.title}</Text>
+            <Text style={styles.customAlertMessage}>{customAlert.message}</Text>
+            <Pressable
+              style={styles.customAlertButton}
+              // @ts-ignore
+              onClick={() => setCustomAlert(null)}
+            >
+              <Text style={styles.customAlertButtonText}>OK</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </ThemedView>
   );
 };
@@ -351,7 +418,7 @@ const styles = StyleSheet.create({
   streakNumber: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#fdcb6e',
+    color: '#f39c12',
   },
   streakLabel: {
     fontSize: 11,
@@ -434,5 +501,51 @@ const styles = StyleSheet.create({
   },
   achievementsList: {
     marginTop: 8,
+  },
+  // 自定义提示框样式
+  customAlertOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  customAlertBox: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    marginHorizontal: 32,
+    maxWidth: 320,
+    width: '80%',
+  },
+  customAlertTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#333',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  customAlertMessage: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 24,
+  },
+  customAlertButton: {
+    backgroundColor: '#007AFF',
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  customAlertButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

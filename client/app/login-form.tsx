@@ -129,6 +129,14 @@ export default function LoginFormScreen() {
           return;
       }
 
+      // Web 环境下直接跳转到授权页面
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        console.log('[SocialLogin] Redirecting to:', authUrl);
+        window.location.href = authUrl;
+        return;
+      }
+
+      // 原生环境使用 WebBrowser
       Alert.alert('提示', `正在跳转到${SOCIAL_LOGIN_CONFIG.find(c => c.type === type)?.name || type}授权页面...`);
       const result = await WebBrowser.openAuthSessionAsync(authUrl, 'exp://localhost:8081');
 

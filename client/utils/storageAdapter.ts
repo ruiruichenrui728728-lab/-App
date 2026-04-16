@@ -5,31 +5,55 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
+// 检测是否为 Web 环境
+const isWeb = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+
 // Web 环境下的 localStorage 包装
 const webStorage = {
   getItem: (key: string): Promise<string | null> => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const value = window.localStorage.getItem(key);
-      return Promise.resolve(value);
+    try {
+      if (isWeb) {
+        const value = window.localStorage.getItem(key);
+        console.log('[StorageAdapter] Web getItem:', key, value ? '(found)' : '(not found)');
+        return Promise.resolve(value);
+      }
+      console.log('[StorageAdapter] Web getItem: localStorage not available');
+      return Promise.resolve(null);
+    } catch (error) {
+      console.error('[StorageAdapter] Web getItem error:', error);
+      return Promise.resolve(null);
     }
-    return Promise.resolve(null);
   },
   setItem: (key: string, value: string): Promise<void> => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(key, value);
+    try {
+      if (isWeb) {
+        window.localStorage.setItem(key, value);
+        console.log('[StorageAdapter] Web setItem:', key);
+      }
+      return Promise.resolve();
+    } catch (error) {
+      console.error('[StorageAdapter] Web setItem error:', error);
+      return Promise.resolve();
     }
-    return Promise.resolve();
   },
   removeItem: (key: string): Promise<void> => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(key);
+    try {
+      if (isWeb) {
+        window.localStorage.removeItem(key);
+        console.log('[StorageAdapter] Web removeItem:', key);
+      }
+      return Promise.resolve();
+    } catch (error) {
+      console.error('[StorageAdapter] Web removeItem error:', error);
+      return Promise.resolve();
     }
-    return Promise.resolve();
   },
 };
 
 // 根据平台选择存储后端
-const storage = Platform.OS === 'web' ? webStorage : AsyncStorage;
+const storage = isWeb ? webStorage : AsyncStorage;
+
+console.log('[StorageAdapter] Platform.OS:', Platform.OS, 'isWeb:', isWeb);
 
 export const StorageAdapter = {
   getItem: storage.getItem.bind(storage),
