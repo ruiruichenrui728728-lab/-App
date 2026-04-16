@@ -79,46 +79,49 @@ export default function RecordingRecordsScreen() {
   // 删除记录
   const handleDelete = async (id: number) => {
     console.log('handleDelete called with id:', id);
-    Alert.alert(
-      '确认删除',
-      `确定要删除这条录音记录吗？ID: ${id}`,
-      [
-        {
-          text: '取消',
-          style: 'cancel',
-          onPress: () => setDeletingId(null),
-        },
-        {
-          text: '删除',
-          style: 'destructive',
-          onPress: async () => {
-            setDeletingId(id);
-            try {
-              const token = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
-              const apiUrl = `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records/${id}`;
-              console.log('Deleting from:', apiUrl);
-              const response = await fetch(apiUrl, {
-                method: 'DELETE',
-                headers: token ? {
-                  'Authorization': `Bearer ${token}`
-                } : {}
-              });
-
-              if (response.ok) {
-                setRecords((prev) => prev.filter((r) => r.id !== id));
-              } else {
-                Alert.alert('错误', '删除失败');
-              }
-            } catch (error) {
-              console.error('删除记录失败:', error);
-              Alert.alert('错误', '删除失败');
-            } finally {
-              setDeletingId(null);
-            }
+    // 使用 setTimeout 确保 Alert 在下一个渲染周期执行
+    setTimeout(() => {
+      Alert.alert(
+        '确认删除',
+        '确定要删除这条录音记录吗？',
+        [
+          {
+            text: '取消',
+            style: 'cancel',
           },
-        },
-      ]
-    );
+          {
+            text: '删除',
+            style: 'destructive',
+            onPress: async () => {
+              setDeletingId(id);
+              try {
+                const token = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
+                const response = await fetch(
+                  `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records/${id}`,
+                  {
+                    method: 'DELETE',
+                    headers: token ? {
+                      'Authorization': `Bearer ${token}`
+                    } : {}
+                  }
+                );
+
+                if (response.ok) {
+                  setRecords((prev) => prev.filter((r) => r.id !== id));
+                } else {
+                  Alert.alert('错误', '删除失败');
+                }
+              } catch (error) {
+                console.error('删除记录失败:', error);
+                Alert.alert('错误', '删除失败');
+              } finally {
+                setDeletingId(null);
+              }
+            },
+          },
+        ]
+      );
+    }, 100);
   };
 
   // 下拉刷新
