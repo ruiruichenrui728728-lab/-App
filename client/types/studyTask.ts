@@ -131,16 +131,54 @@ export function calculateCustomReviewTimes(
   }));
 }
 
+// 时间单位类型
+export type TimeUnit = 'minutes' | 'hours' | 'days' | 'weeks' | 'months';
+
+// 时间单位配置
+export const TIME_UNIT_CONFIG = {
+  minutes: { label: '分钟', multiplier: 1 },
+  hours: { label: '小时', multiplier: 60 },
+  days: { label: '天', multiplier: 1440 },
+  weeks: { label: '周', multiplier: 10080 },
+  months: { label: '月', multiplier: 43200 },
+};
+
 // 将分钟数转换为可读标签
 export function formatMinutesToLabel(minutes: number): string {
   if (minutes < 60) {
-    return `${minutes}分钟后`;
+    return `${minutes}分钟`;
   } else if (minutes < 1440) {
     const hours = Math.floor(minutes / 60);
-    return `${hours}小时后`;
-  } else {
+    return `${hours}小时`;
+  } else if (minutes < 10080) {
     const days = Math.floor(minutes / 1440);
-    return `${days}天后`;
+    return `${days}天`;
+  } else if (minutes < 43200) {
+    const weeks = Math.floor(minutes / 10080);
+    return `${weeks}周`;
+  } else {
+    const months = Math.floor(minutes / 43200);
+    return `${months}月`;
+  }
+}
+
+// 将数字+单位转换为分钟数
+export function convertToMinutes(value: number, unit: TimeUnit): number {
+  return value * TIME_UNIT_CONFIG[unit].multiplier;
+}
+
+// 将分钟数反向转换为数字和单位
+export function convertFromMinutes(minutes: number): { value: number; unit: TimeUnit } {
+  if (minutes >= 43200 && minutes % 43200 === 0) {
+    return { value: minutes / 43200, unit: 'months' };
+  } else if (minutes >= 10080 && minutes % 10080 === 0) {
+    return { value: minutes / 10080, unit: 'weeks' };
+  } else if (minutes >= 1440 && minutes % 1440 === 0) {
+    return { value: minutes / 1440, unit: 'days' };
+  } else if (minutes >= 60 && minutes % 60 === 0) {
+    return { value: minutes / 60, unit: 'hours' };
+  } else {
+    return { value: minutes, unit: 'minutes' };
   }
 }
 
