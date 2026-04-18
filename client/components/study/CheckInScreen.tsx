@@ -64,9 +64,6 @@ export const CheckInScreen: React.FC = () => {
   const [showMicroHabitManager, setShowMicroHabitManager] = useState(false);
   const [editingHabit, setEditingHabit] = useState<MicroHabit | null>(null);
 
-  // Web 环境的按钮引用
-  const webButtonRef = useRef<HTMLButtonElement>(null);
-
   // 获取随机激励话语
   const getRandomMotivation = () => {
     const messages = t('motivation').split('|');
@@ -287,48 +284,6 @@ export const CheckInScreen: React.FC = () => {
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
-  // Web 环境下使用原生 HTML button
-  const renderCheckInButton = () => {
-    if (Platform.OS === 'web') {
-      return (
-        <button
-          ref={webButtonRef}
-          style={{
-            width: '100%',
-            padding: '14px',
-            borderRadius: '12px',
-            backgroundColor: todayRecord ? '#00b894' : theme.primary,
-            border: 'none',
-            cursor: 'pointer',
-            color: '#fff',
-            fontSize: '16px',
-            fontWeight: '600',
-          }}
-          onClick={handleCheckIn}
-        >
-          {todayRecord ? '✓ ' + (t('checkIn.checkedIn') || 'Checked In') : (t('checkIn.checkInNow') || 'Check In Now')}
-        </button>
-      );
-    }
-
-    return (
-      <Pressable
-        style={({ pressed }) => [
-          styles.checkInButton,
-          {
-            backgroundColor: todayRecord ? '#00b894' : theme.primary,
-            opacity: pressed ? 0.8 : 1,
-          },
-        ]}
-        onPress={handleCheckIn}
-      >
-        <Text style={styles.checkInButtonText}>
-          {todayRecord ? '✓ ' + (t('checkIn.checkedIn') || 'Checked In') : (t('checkIn.checkInNow') || 'Check In Now')}
-        </Text>
-      </Pressable>
-    );
-  };
-
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
       <ScrollView
@@ -356,12 +311,18 @@ export const CheckInScreen: React.FC = () => {
             </View>
           </View>
 
-          {renderCheckInButton()}
+          {/* 打卡提示 */}
+          <View style={styles.checkInTip}>
+            <Text style={styles.checkInTipIcon}>📅</Text>
+            <ThemedText style={styles.checkInTipText}>
+              点击下方日历中的今日日期完成打卡
+            </ThemedText>
+          </View>
 
           {todayRecord && (
             <View style={styles.todayStats}>
               <ThemedText style={styles.todayStatsText}>
-                Today: {todayRecord.completedTaskCount} tasks
+                今日完成: {todayRecord.completedTaskCount} 个任务 ✓
               </ThemedText>
             </View>
           )}
@@ -664,22 +625,33 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     marginTop: 2,
   },
-  checkInButton: {
-    paddingVertical: 14,
-    borderRadius: 12,
+  checkInTip: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.03)',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    marginTop: 8,
   },
-  checkInButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  checkInTipIcon: {
+    fontSize: 18,
+    marginRight: 8,
+  },
+  checkInTipText: {
+    fontSize: 14,
+    opacity: 0.7,
   },
   todayStats: {
     marginTop: 12,
     alignItems: 'center',
   },
   todayStatsText: {
-    fontSize: 13,
+    fontSize: 14,
+    color: '#00b894',
+    fontWeight: '600',
+  },
     opacity: 0.7,
   },
   weeklyCard: {
