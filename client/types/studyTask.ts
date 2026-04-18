@@ -1,5 +1,47 @@
 // 学习任务类型定义
 
+// 复习模式类型
+export type ReviewMode = 'ebbinghaus' | 'custom';
+
+// 自定义复习周期项
+export interface CustomReviewCycle {
+  value: number; // 分钟数
+  label: string; // 显示标签
+}
+
+// 预定义的自定义复习周期选项
+export const CUSTOM_REVIEW_OPTIONS: CustomReviewCycle[] = [
+  { value: 10, label: '10分钟' },
+  { value: 30, label: '30分钟' },
+  { value: 60, label: '1小时' },
+  { value: 180, label: '3小时' },
+  { value: 360, label: '6小时' },
+  { value: 720, label: '12小时' },
+  { value: 1440, label: '1天' },
+  { value: 2880, label: '2天' },
+  { value: 4320, label: '3天' },
+  { value: 5040, label: '5天' },
+  { value: 10080, label: '7天' },
+  { value: 20160, label: '14天' },
+  { value: 43200, label: '30天' },
+];
+
+// 复习模式配置
+export const REVIEW_MODE_CONFIG = {
+  ebbinghaus: {
+    label: '艾宾浩斯记忆曲线',
+    description: '科学复习周期：20分钟→1小时→8小时→1天→2天→6天→31天',
+    color: '#6C5CE7',
+    icon: '🧠',
+  },
+  custom: {
+    label: '自定义周期',
+    description: '自由选择复习时间组合',
+    color: '#00CEC9',
+    icon: '⚙️',
+  },
+};
+
 export interface StudyTask {
   id: string;
   title: string;
@@ -12,6 +54,10 @@ export interface StudyTask {
   isDaily: boolean; // 是否是每日任务
   // 新增：学习内容记录
   studyContent?: string; // 记录的学习内容/笔记
+  // 复习模式
+  reviewMode: ReviewMode;
+  // 自定义复习周期（仅当 reviewMode 为 custom 时使用）
+  customReviewCycles?: number[]; // 分钟数数组
 }
 
 export interface Subject {
@@ -49,15 +95,15 @@ export interface ReviewTimePoint {
   retentionRate: number; // 记忆留存率 (0-100)
 }
 
-// 艾宾浩斯遗忘曲线标准复习节点
+// 艾宾浩斯遗忘曲线标准复习节点（当天、1、2、3、8、15、30天）
 export const EBBINGHAUS_REVIEW_POINTS = [
-  { minutes: 20, label: '20分钟后' },
-  { minutes: 60, label: '1小时后' },
-  { minutes: 480, label: '8小时后' },
+  { minutes: 0, label: '当天复习' },
   { minutes: 1440, label: '1天后' },
   { minutes: 2880, label: '2天后' },
-  { minutes: 8640, label: '6天后' },
-  { minutes: 44640, label: '31天后' },
+  { minutes: 4320, label: '3天后' },
+  { minutes: 11520, label: '8天后' },
+  { minutes: 21600, label: '15天后' },
+  { minutes: 43200, label: '30天后' },
 ];
 
 // 计算艾宾浩斯复习时间点
@@ -69,6 +115,33 @@ export function calculateReviewTimes(taskCompletedAt: Date): ReviewTimePoint[] {
     isCompleted: false,
     retentionRate: calculateRetentionRate(point.minutes),
   }));
+}
+
+// 计算自定义复习时间点
+export function calculateCustomReviewTimes(
+  taskCompletedAt: Date,
+  cycles: number[]
+): ReviewTimePoint[] {
+  return cycles.map((minutes) => ({
+    intervalMinutes: minutes,
+    label: formatMinutesToLabel(minutes),
+    reviewAt: new Date(taskCompletedAt.getTime() + minutes * 60 * 1000),
+    isCompleted: false,
+    retentionRate: calculateRetentionRate(minutes),
+  }));
+}
+
+// 将分钟数转换为可读标签
+export function formatMinutesToLabel(minutes: number): string {
+  if (minutes < 60) {
+    return `${minutes}分钟后`;
+  } else if (minutes < 1440) {
+    const hours = Math.floor(minutes / 60);
+    return `${hours}小时后`;
+  } else {
+    const days = Math.floor(minutes / 1440);
+    return `${days}天后`;
+  }
 }
 
 // 根据间隔时间计算记忆留存率（艾宾浩斯公式简化版）
