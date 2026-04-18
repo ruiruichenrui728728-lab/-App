@@ -28,7 +28,8 @@ interface AIAgentProps {
   onTasksGenerated: (tasks: TaskItem[]) => void;
 }
 
-const SERVER_URL = 'http://localhost:9091';
+// 使用环境变量或默认地址
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:5000';
 
 export const AIAgent: React.FC<AIAgentProps> = ({
   visible,
@@ -48,7 +49,7 @@ export const AIAgent: React.FC<AIAgentProps> = ({
     setError(null);
 
     try {
-      const response = await fetch(`${SERVER_URL}/api/v1/ai/generate-tasks`, {
+      const response = await fetch(`${API_BASE_URL}/api/v1/ai/generate-tasks`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
