@@ -161,14 +161,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.deleteButton}
-          onPress={onDelete}
-          activeOpacity={0.7}
-        >
-          <ThemedText style={styles.deleteText}>×</ThemedText>
-        </TouchableOpacity>
-
         {/* Done 邮戳标记 - 仅已完成任务显示 */}
         {task.status === 'completed' && (
           <View style={styles.doneStamp}>
@@ -354,17 +346,6 @@ const styles = StyleSheet.create({
   notesText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  deleteButton: {
-    width: 28,
-    height: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  deleteText: {
-    fontSize: 24,
-    color: '#e17055',
-    fontWeight: '300',
   },
   // Done 邮戳样式
   doneStamp: {
