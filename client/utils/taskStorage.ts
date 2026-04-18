@@ -1,5 +1,5 @@
 import { StorageAdapter } from './storageAdapter';
-import { StudyTask, Subject, DEFAULT_SUBJECTS } from '@/types/studyTask';
+import { StudyTask, Subject, DEFAULT_SUBJECTS, ReviewMode } from '@/types/studyTask';
 import { ReviewReminderStorage } from './reviewReminderStorage';
 
 const TASKS_STORAGE_KEY = '@study_tasks';
@@ -36,10 +36,26 @@ export class TaskStorage {
   }
 
   // 添加新任务
-  static async addTask(task: Omit<StudyTask, 'id' | 'createdAt' | 'status'>): Promise<StudyTask> {
+  static async addTask(task: {
+    title: string;
+    subject: string;
+    difficulty: StudyTask['difficulty'];
+    estimatedTime: number;
+    isDaily: boolean;
+    studyContent?: string;
+    reviewMode: ReviewMode;
+    customReviewCycles?: number[];
+  }): Promise<StudyTask> {
     const tasks = await this.getTasks();
     const newTask: StudyTask = {
-      ...task,
+      title: task.title,
+      subject: task.subject,
+      difficulty: task.difficulty,
+      estimatedTime: task.estimatedTime,
+      isDaily: task.isDaily,
+      studyContent: task.studyContent,
+      reviewMode: task.reviewMode,
+      customReviewCycles: task.customReviewCycles,
       id: Date.now().toString(),
       status: 'pending',
       createdAt: new Date(),
@@ -66,12 +82,16 @@ export class TaskStorage {
         if (studyContent) {
           tasks[taskIndex].studyContent = studyContent;
         }
-        // 自动创建艾宾浩斯复习提醒
+        // 根据复习模式创建复习提醒
+        const reviewMode = tasks[taskIndex].reviewMode || 'ebbinghaus';
+        const customCycles = tasks[taskIndex].customReviewCycles;
         await ReviewReminderStorage.createReminder(
           tasks[taskIndex].id,
           tasks[taskIndex].title,
           tasks[taskIndex].subject,
-          completedAt
+          completedAt,
+          reviewMode,
+          customCycles
         );
       } else {
         tasks[taskIndex].completedAt = undefined;
@@ -99,6 +119,19 @@ export class TaskStorage {
     await this.saveTasks(filteredTasks);
     // 同时删除关联的复习提醒
     await ReviewReminderStorage.deleteRemindersByTaskId(taskId);
+  }
+
+  // 更新任务（支持部分更新）
+  static async updateTask(
+    taskId: string,
+    updates: Partial<Pick<StudyTask, 'studyContent' | 'title' | 'subject' | 'difficulty' | 'estimatedTime' | 'isDaily'>>
+  ): Promise<void> {
+    const tasks = await this.getTasks();
+    const taskIndex = tasks.findIndex((t) => t.id === taskId);
+    if (taskIndex !== -1) {
+      tasks[taskIndex] = { ...tasks[taskIndex], ...updates };
+      await this.saveTasks(tasks);
+    }
   }
 
   // 清空已完成的任务
