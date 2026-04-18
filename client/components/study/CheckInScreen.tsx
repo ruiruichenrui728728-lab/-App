@@ -6,6 +6,9 @@ import {
   Pressable,
   Text,
   Platform,
+  Modal,
+  TouchableOpacity,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/ThemedText';
@@ -17,6 +20,8 @@ import { TaskStorage } from '@/utils/taskStorage';
 import { Calendar } from './Calendar';
 import { AchievementCard } from './AchievementCard';
 import { CheckInRecord, Achievement, WeeklySummary } from '@/types/checkIn';
+import { ReviewReminderStorage } from '@/utils/reviewReminderStorage';
+import { ReviewReminder } from '@/types/studyTask';
 import dayjs from 'dayjs';
 
 // 激励话语表情
@@ -39,6 +44,17 @@ export const CheckInScreen: React.FC = () => {
   const [motivationMessage, setMotivationMessage] = useState<{ text: string; emoji: string } | null>(null);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [customAlert, setCustomAlert] = useState<{ title: string; message: string } | null>(null);
+  
+  // 复习提醒相关状态
+  const [reviewData, setReviewData] = useState<
+    Map<string, { count: number; tasks: { taskTitle: string; subject: string; nextReviewTime: string }[] }>
+  >(new Map());
+  const [showDayDetailModal, setShowDayDetailModal] = useState(false);
+  const [selectedDayData, setSelectedDayData] = useState<{
+    date: string;
+    checkIn?: { completedTaskCount: number; totalTaskCount: number };
+    reviews?: { taskTitle: string; subject: string; nextReviewTime: string }[];
+  } | null>(null);
 
   // Web 环境的按钮引用
   const webButtonRef = useRef<HTMLButtonElement>(null);
@@ -58,6 +74,56 @@ export const CheckInScreen: React.FC = () => {
     setTimeout(() => {
       setMotivationMessage(null);
     }, 3000);
+  };
+
+  // 获取当月复习提醒数据
+  const loadReviewDataForMonth = async (month: Date) => {
+    try {
+      const reminders = await ReviewReminderStorage.getReminders();
+      const monthStart = dayjs(month).startOf('month');
+      const monthEnd = dayjs(month).endOf('month');
+      
+      const reviewMap = new Map<
+        string,
+        { count: number; tasks: { taskTitle: string; subject: string; nextReviewTime: string }[] }
+      >();
+
+      reminders.forEach((reminder: ReviewReminder) => {
+        // 查找在这个月需要复习的时间点
+        reminder.reviewTimes.forEach((point) => {
+          const reviewDate = dayjs(point.reviewAt).format('YYYY-MM-DD');
+          const reviewDateDay = dayjs(point.reviewAt);
+          
+          // 检查是否在当前月的范围内
+          if (reviewDateDay.isAfter(monthStart.subtract(1, 'day')) && reviewDateDay.isBefore(monthEnd.add(1, 'day'))) {
+            if (!point.isCompleted) {
+              const existing = reviewMap.get(reviewDate);
+              if (existing) {
+                existing.count += 1;
+                existing.tasks.push({
+                  taskTitle: reminder.taskTitle,
+                  subject: reminder.subject,
+                  nextReviewTime: dayjs(point.reviewAt).format('HH:mm'),
+                });
+              } else {
+                reviewMap.set(reviewDate, {
+                  count: 1,
+                  tasks: [{
+                    taskTitle: reminder.taskTitle,
+                    subject: reminder.subject,
+                    nextReviewTime: dayjs(point.reviewAt).format('HH:mm'),
+                  }],
+                });
+              }
+            }
+          }
+        });
+      });
+
+      setReviewData(reviewMap);
+    } catch (error) {
+      console.error('[CheckIn] loadReviewDataForMonth error:', error);
+    }
   };
 
   // 加载数据
@@ -87,6 +153,9 @@ export const CheckInScreen: React.FC = () => {
 
       const achievementList = await CheckInStorage.getAchievements();
       setAchievements(achievementList);
+
+      // 加载当月复习数据
+      await loadReviewDataForMonth(currentMonth);
     } catch (error) {
       console.error('[CheckIn] loadData error:', error);
     }
@@ -95,6 +164,43 @@ export const CheckInScreen: React.FC = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  // 点击日期查看详情
+  const handleDayPress = async (date: string) => {
+    const checkIn = calendarData.get(date);
+    const review = reviewData.get(date);
+    
+    // 如果没有复习数据，获取该日期的复习详情
+    let reviews: { taskTitle: string; subject: string; nextReviewTime: string }[] = [];
+    if (!review) {
+      const reminders = await ReviewReminderStorage.getReminders();
+      reminders.forEach((reminder: ReviewReminder) => {
+        reminder.reviewTimes.forEach((point) => {
+          const reviewDate = dayjs(point.reviewAt).format('YYYY-MM-DD');
+          if (reviewDate === date && !point.isCompleted) {
+            reviews.push({
+              taskTitle: reminder.taskTitle,
+              subject: reminder.subject,
+              nextReviewTime: dayjs(point.reviewAt).format('HH:mm'),
+            });
+          }
+        });
+      });
+    } else {
+      reviews = review.tasks.map(t => ({
+        taskTitle: t.taskTitle,
+        subject: t.subject,
+        nextReviewTime: t.nextReviewTime,
+      }));
+    }
+
+    setSelectedDayData({
+      date,
+      checkIn,
+      reviews: reviews.length > 0 ? reviews : undefined,
+    });
+    setShowDayDetailModal(true);
+  };
 
   // 执行打卡
   const handleCheckIn = useCallback(async () => {
@@ -277,8 +383,13 @@ export const CheckInScreen: React.FC = () => {
         <ThemedText style={styles.sectionHeader}>📅 {t('checkIn.calendar')}</ThemedText>
         <Calendar
           currentMonth={currentMonth}
-          onMonthChange={setCurrentMonth}
+          onMonthChange={(date) => {
+            setCurrentMonth(date);
+            loadReviewDataForMonth(date);
+          }}
           calendarData={calendarData}
+          reviewData={reviewData}
+          onDayPress={handleDayPress}
         />
 
         <Pressable
@@ -331,6 +442,62 @@ export const CheckInScreen: React.FC = () => {
           </View>
         </View>
       )}
+
+      {/* 日期详情弹窗 */}
+      <Modal
+        visible={showDayDetailModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowDayDetailModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.dayDetailModal, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.dayDetailHeader}>
+              <View>
+                <ThemedText style={styles.dayDetailTitle}>日期详情</ThemedText>
+                <ThemedText style={styles.dayDetailDate}>
+                  {selectedDayData && dayjs(selectedDayData.date).format('YYYY年MM月DD日')}
+                </ThemedText>
+              </View>
+              <TouchableOpacity onPress={() => setShowDayDetailModal(false)}>
+                <Text style={styles.closeButton}>×</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {/* 复习提醒 */}
+              {selectedDayData?.reviews && selectedDayData.reviews.length > 0 ? (
+                <View style={styles.dayDetailSection}>
+                  <View style={styles.dayDetailSectionHeader}>
+                    <ThemedText style={styles.dayDetailSectionTitle}>
+                      🧠 复习提醒 ({selectedDayData.reviews.length}个任务)
+                    </ThemedText>
+                  </View>
+                  {selectedDayData.reviews.map((review, index) => (
+                    <View key={index} style={styles.reviewItem}>
+                      <View style={styles.reviewItemHeader}>
+                        <ThemedText style={styles.reviewTaskTitle} numberOfLines={2}>
+                          {review.taskTitle}
+                        </ThemedText>
+                        <ThemedText style={styles.reviewTime}>
+                          {review.nextReviewTime}
+                        </ThemedText>
+                      </View>
+                      <ThemedText style={styles.reviewSubject}>
+                        科目：{review.subject}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <ThemedText style={styles.noDataText}>
+                  暂无复习提醒
+                </ThemedText>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 };
@@ -345,6 +512,11 @@ const styles = StyleSheet.create({
   titleBar: {
     paddingHorizontal: 20,
     paddingVertical: 12,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
   },
   title: {
     fontSize: 24,
@@ -545,5 +717,73 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  // 日期详情弹窗样式
+  dayDetailModal: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '70%',
+  },
+  dayDetailHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  dayDetailTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  dayDetailDate: {
+    fontSize: 14,
+    opacity: 0.7,
+    marginTop: 4,
+  },
+  closeButton: {
+    fontSize: 28,
+    opacity: 0.6,
+  },
+  dayDetailSection: {
+    marginBottom: 20,
+  },
+  dayDetailSectionHeader: {
+    marginBottom: 12,
+  },
+  dayDetailSectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  reviewItem: {
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+  },
+  reviewItemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  reviewTaskTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    flex: 1,
+  },
+  reviewTime: {
+    fontSize: 13,
+    color: '#00CEC9',
+    fontWeight: '500',
+  },
+  reviewSubject: {
+    fontSize: 13,
+    opacity: 0.7,
+  },
+  noDataText: {
+    fontSize: 14,
+    opacity: 0.6,
+    textAlign: 'center',
+    paddingVertical: 20,
   },
 });
