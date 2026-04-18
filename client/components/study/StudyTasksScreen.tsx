@@ -13,7 +13,16 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { useTranslation } from '@/i18n';
-import { StudyTask, DEFAULT_SUBJECTS, ReviewMode } from '@/types/studyTask';
+import {
+  StudyTask,
+  DEFAULT_SUBJECTS,
+  ReviewMode,
+  PlanPeriod,
+  PLAN_PERIOD_CONFIG,
+  PLAN_PERIOD_ORDER,
+  getPeriodTitle,
+  isTaskInPeriod,
+} from '@/types/studyTask';
 import { TaskStorage } from '@/utils/taskStorage';
 import { CheckInStorage } from '@/utils/checkInStorage';
 import { TaskCard } from './TaskCard';
@@ -50,13 +59,15 @@ export const StudyTasksScreen: React.FC = () => {
     loadTasks();
   }, []);
 
-  // 获取今天的日期字符串
-  const today = dayjs().format('YYYY-MM-DD');
-
-  // 按状态分组任务
-  const { planTasks, todayCompletedTasks } = useMemo(() => {
-    const plan: StudyTask[] = [];
-    const completed: StudyTask[] = [];
+  // 按周期分组任务
+  const periodTasks = useMemo(() => {
+    // 初始化每个周期的数据
+    const result: Record<PlanPeriod, { pending: StudyTask[]; completed: StudyTask[] }> = {
+      daily: { pending: [], completed: [] },
+      weekly: { pending: [], completed: [] },
+      monthly: { pending: [], completed: [] },
+      yearly: { pending: [], completed: [] },
+    };
 
     tasks.forEach((task) => {
       // 根据学科筛选
@@ -64,32 +75,36 @@ export const StudyTasksScreen: React.FC = () => {
         return;
       }
 
-      // 判断是否是今天完成的任务
-      if (task.status === 'completed' && task.completedAt) {
-        const completedDate = dayjs(task.completedAt).format('YYYY-MM-DD');
-        if (completedDate === today) {
-          completed.push(task);
+      const period = task.planPeriod || 'daily';
+      
+      if (task.status === 'completed') {
+        // 已完成任务
+        if (isTaskInPeriod(task, period, new Date())) {
+          result[period].completed.push(task);
         }
-      } else if (task.status !== 'completed') {
-        // 计划要做的事：未完成的任务
-        plan.push(task);
+      } else {
+        // 未完成任务（检查是否在当前周期内）
+        if (isTaskInPeriod(task, period, new Date())) {
+          result[period].pending.push(task);
+        }
       }
     });
 
-    // 计划任务按优先级排序：进行中 > 待开始 > 已完成
-    const sortedPlan = plan.sort((a, b) => {
-      if (a.status === 'in_progress' && b.status !== 'in_progress') return -1;
-      if (b.status === 'in_progress' && a.status !== 'in_progress') return 1;
-      if (a.status === 'pending' && b.status === 'completed') return -1;
-      if (b.status === 'pending' && a.status === 'completed') return 1;
-      return 0;
+    // 对每个周期的任务进行排序
+    Object.keys(result).forEach((period) => {
+      const p = period as PlanPeriod;
+      result[p].pending.sort((a, b) => {
+        if (a.status === 'in_progress' && b.status !== 'in_progress') return -1;
+        if (b.status === 'in_progress' && a.status !== 'in_progress') return 1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+      result[p].completed.sort((a, b) => {
+        return new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime();
+      });
     });
 
-    return {
-      planTasks: sortedPlan,
-      todayCompletedTasks: completed,
-    };
-  }, [tasks, filterSubject, today]);
+    return result;
+  }, [tasks, filterSubject]);
 
   // 处理任务状态变更
   const handleStatusChange = async (
@@ -141,6 +156,8 @@ export const StudyTasksScreen: React.FC = () => {
     studyContent?: string;
     reviewMode: ReviewMode;
     customReviewCycles?: number[];
+    planPeriod: PlanPeriod;
+    dueDate?: Date;
   }) => {
     await TaskStorage.addTask(taskData);
     loadTasks();
@@ -159,6 +176,7 @@ export const StudyTasksScreen: React.FC = () => {
           estimatedTime: task.estimatedTime,
           isDaily: task.isDaily,
           reviewMode: 'ebbinghaus',
+          planPeriod: 'daily',
         });
         addedCount++;
       }
@@ -210,73 +228,87 @@ export const StudyTasksScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 今日已完成部分 */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={[styles.sectionBadge, { backgroundColor: '#00b89420' }]}>
-              <ThemedText style={[styles.sectionBadgeText, { color: '#00b894' }]}>
-                ✓
-              </ThemedText>
+        {/* 按周期分组显示任务 */}
+        {PLAN_PERIOD_ORDER.map((period) => {
+          const config = PLAN_PERIOD_CONFIG[period];
+          const periodData = periodTasks[period];
+          const totalPending = periodData.pending.length;
+          const totalCompleted = periodData.completed.length;
+          
+          // 如果当前周期没有任何任务，跳过显示
+          if (totalPending === 0 && totalCompleted === 0) {
+            return null;
+          }
+          
+          return (
+            <View key={period} style={styles.periodSection}>
+              {/* 周期标题 */}
+              <View style={styles.periodHeader}>
+                <View style={[styles.periodBadge, { backgroundColor: config.color + '20' }]}>
+                  <ThemedText style={[styles.periodIcon, { color: config.color }]}>
+                    {config.icon}
+                  </ThemedText>
+                </View>
+                <ThemedText style={[styles.periodTitle, { color: config.color }]}>
+                  {getPeriodTitle(period)}
+                </ThemedText>
+                <View style={[styles.periodCountBadge, { backgroundColor: config.color + '15' }]}>
+                  <ThemedText style={[styles.periodCount, { color: config.color }]}>
+                    {totalPending > 0 ? `${totalPending}待完成` : ''}
+                    {totalPending > 0 && totalCompleted > 0 && ' / '}
+                    {totalCompleted > 0 && `${totalCompleted}已完成`}
+                  </ThemedText>
+                </View>
+              </View>
+
+              {/* 待完成任务 */}
+              {totalPending > 0 ? (
+                periodData.pending.map((item) => (
+                  <TaskCard
+                    key={item.id}
+                    task={item}
+                    onStatusChange={(status) => handleStatusChange(item.id, status)}
+                    onDelete={() => handleDirectDelete(item.id)}
+                  />
+                ))
+              ) : (
+                <View style={[styles.emptySection, { backgroundColor: config.color + '10' }]}>
+                  <ThemedText style={[styles.emptySectionText, { color: config.color }]}>
+                    该周期任务已全部完成！✓
+                  </ThemedText>
+                </View>
+              )}
+
+              {/* 已完成任务（折叠显示） */}
+              {totalCompleted > 0 && (
+                <View style={styles.completedSection}>
+                  <ThemedText style={[styles.completedLabel, { color: '#00b894' }]}>
+                    已完成 ({totalCompleted})
+                  </ThemedText>
+                  {periodData.completed.map((item) => (
+                    <TaskCard
+                      key={item.id}
+                      task={item}
+                      onStatusChange={(status) => handleStatusChange(item.id, status)}
+                      onDelete={() => handleDirectDelete(item.id)}
+                    />
+                  ))}
+                </View>
+              )}
             </View>
-            <ThemedText style={styles.sectionTitle}>今天已完成</ThemedText>
-            <View style={[styles.sectionCountBadge, { backgroundColor: '#00b89415' }]}>
-              <ThemedText style={[styles.sectionCount, { color: '#00b894' }]}>
-                {todayCompletedTasks.length}
-              </ThemedText>
-            </View>
+          );
+        })}
+
+        {/* 全局空状态 */}
+        {PLAN_PERIOD_ORDER.every((p) => periodTasks[p].pending.length === 0 && periodTasks[p].completed.length === 0) && (
+          <View style={styles.globalEmptyState}>
+            <ThemedText style={styles.globalEmptyIcon}>📝</ThemedText>
+            <ThemedText style={styles.globalEmptyTitle}>还没有学习计划</ThemedText>
+            <ThemedText style={styles.globalEmptySubtitle}>
+              点击下方 + 按钮添加任务，或使用 AI 助手生成计划
+            </ThemedText>
           </View>
-
-          {todayCompletedTasks.length > 0 ? (
-            todayCompletedTasks.map((item) => (
-              <TaskCard
-                key={item.id}
-                task={item}
-                onStatusChange={(status) => handleStatusChange(item.id, status)}
-                onDelete={() => handleDirectDelete(item.id)}
-              />
-            ))
-          ) : (
-            <View style={[styles.emptySection, { backgroundColor: theme.cardBackground }]}>
-              <ThemedText style={styles.emptySectionText}>
-                今天还没有完成任务，加油！
-              </ThemedText>
-            </View>
-          )}
-        </View>
-
-        {/* 计划要做的事部分 */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={[styles.sectionBadge, { backgroundColor: theme.primary + '20' }]}>
-              <ThemedText style={[styles.sectionBadgeText, { color: theme.primary }]}>
-                📋
-              </ThemedText>
-            </View>
-            <ThemedText style={styles.sectionTitle}>计划要做的事</ThemedText>
-            <View style={[styles.sectionCountBadge, { backgroundColor: theme.primary + '15' }]}>
-              <ThemedText style={[styles.sectionCount, { color: theme.primary }]}>
-                {planTasks.length}
-              </ThemedText>
-            </View>
-          </View>
-
-          {planTasks.length > 0 ? (
-            planTasks.map((item) => (
-              <TaskCard
-                key={item.id}
-                task={item}
-                onStatusChange={(status) => handleStatusChange(item.id, status)}
-                onDelete={() => handleDirectDelete(item.id)}
-              />
-            ))
-          ) : (
-            <View style={[styles.emptySection, { backgroundColor: theme.cardBackground }]}>
-              <ThemedText style={styles.emptySectionText}>
-                太棒了！计划已全部完成！
-              </ThemedText>
-            </View>
-          )}
-        </View>
+        )}
       </ScrollView>
 
       {/* 底部操作按钮组 */}
@@ -401,6 +433,73 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 24,
+  },
+  // 周期分组样式
+  periodSection: {
+    marginBottom: 24,
+  },
+  periodHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    gap: 10,
+  },
+  periodBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  periodIcon: {
+    fontSize: 18,
+  },
+  periodTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  periodCountBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginLeft: 'auto',
+  },
+  periodCount: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  completedSection: {
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  completedLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  // 全局空状态
+  globalEmptyState: {
+    alignItems: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 40,
+  },
+  globalEmptyIcon: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
+  globalEmptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  globalEmptySubtitle: {
+    fontSize: 14,
+    opacity: 0.6,
+    textAlign: 'center',
   },
   sectionHeader: {
     flexDirection: 'row',
