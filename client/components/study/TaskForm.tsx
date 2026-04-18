@@ -20,6 +20,9 @@ import {
   CUSTOM_REVIEW_OPTIONS,
   REVIEW_MODE_CONFIG,
   formatMinutesToLabel,
+  TimeUnit,
+  TIME_UNIT_CONFIG,
+  convertToMinutes,
 } from '@/types/studyTask';
 
 interface TaskFormProps {
@@ -70,6 +73,9 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   const [customCycles, setCustomCycles] = useState<number[]>(
     initialData?.customReviewCycles || [30, 1440, 4320] // 默认：30分钟、1天、3天
   );
+  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [customValue, setCustomValue] = useState(1);
+  const [customUnit, setCustomUnit] = useState<TimeUnit>('days');
 
   // 切换自定义复习周期
   const toggleCustomCycle = (value: number) => {
@@ -81,6 +87,23 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     } else {
       setCustomCycles([...customCycles, value].sort((a, b) => a - b));
     }
+  };
+
+  // 添加自定义周期
+  const handleAddCustomCycle = () => {
+    const minutes = convertToMinutes(customValue, customUnit);
+    if (!customCycles.includes(minutes)) {
+      setCustomCycles([...customCycles, minutes].sort((a, b) => a - b));
+    }
+    setShowCustomModal(false);
+    setCustomValue(1);
+    setCustomUnit('days');
+  };
+
+  // 获取自定义周期的预览文本
+  const getCustomCyclePreview = () => {
+    const minutes = convertToMinutes(customValue, customUnit);
+    return formatMinutesToLabel(minutes);
   };
 
   const handleSubmit = () => {
@@ -422,6 +445,28 @@ export const TaskForm: React.FC<TaskFormProps> = ({
                         </TouchableOpacity>
                       );
                     })}
+                    {/* 其它自定义选项 */}
+                    <TouchableOpacity
+                      style={[
+                        styles.cycleChip,
+                        styles.customCycleChip,
+                        {
+                          backgroundColor: theme.background,
+                          borderColor: REVIEW_MODE_CONFIG.custom.color,
+                          borderStyle: 'dashed',
+                        },
+                      ]}
+                      onPress={() => setShowCustomModal(true)}
+                    >
+                      <Text
+                        style={[
+                          styles.cycleChipText,
+                          { color: REVIEW_MODE_CONFIG.custom.color },
+                        ]}
+                      >
+                        + 其它
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                   {customCycles.length > 0 && (
                     <View style={[styles.selectedCyclesBox, { backgroundColor: theme.background }]}>
@@ -451,6 +496,82 @@ export const TaskForm: React.FC<TaskFormProps> = ({
           >
             <ThemedText style={styles.submitText}>创建任务</ThemedText>
           </TouchableOpacity>
+
+          {/* 自定义周期输入 Modal */}
+          <Modal
+            visible={showCustomModal}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowCustomModal(false)}
+          >
+            <View style={styles.customModalOverlay}>
+              <View style={[styles.customModalContent, { backgroundColor: theme.cardBackground }]}>
+                <View style={styles.customModalHeader}>
+                  <ThemedText style={styles.customModalTitle}>自定义复习周期</ThemedText>
+                  <TouchableOpacity onPress={() => setShowCustomModal(false)}>
+                    <ThemedText style={styles.closeButton}>×</ThemedText>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.customModalBody}>
+                  <Text style={[styles.customModalLabel, { color: theme.secondaryText }]}>
+                    设置复习间隔时间
+                  </Text>
+
+                  <View style={styles.pickerRow}>
+                    {/* 数字选择 */}
+                    <View style={[styles.pickerBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Picker
+                        selectedValue={customValue}
+                        onValueChange={(val) => setCustomValue(val as number)}
+                        style={{ color: theme.text }}
+                        dropdownIconColor={theme.text}
+                      >
+                        {Array.from({ length: 30 }, (_, i) => i + 1).map((num) => (
+                          <Picker.Item key={num} label={num.toString()} value={num} />
+                        ))}
+                      </Picker>
+                    </View>
+
+                    {/* 单位选择 */}
+                    <View style={[styles.pickerBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Picker
+                        selectedValue={customUnit}
+                        onValueChange={(val) => setCustomUnit(val as TimeUnit)}
+                        style={{ color: theme.text }}
+                        dropdownIconColor={theme.text}
+                      >
+                        {(Object.keys(TIME_UNIT_CONFIG) as TimeUnit[]).map((unit) => (
+                          <Picker.Item
+                            key={unit}
+                            label={TIME_UNIT_CONFIG[unit].label}
+                            value={unit}
+                          />
+                        ))}
+                      </Picker>
+                    </View>
+                  </View>
+
+                  {/* 预览 */}
+                  <View style={[styles.customPreviewBox, { backgroundColor: REVIEW_MODE_CONFIG.custom.color + '15' }]}>
+                    <Text style={[styles.customPreviewText, { color: REVIEW_MODE_CONFIG.custom.color }]}>
+                      预览：{getCustomCyclePreview()}
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[
+                    styles.customModalButton,
+                    { backgroundColor: REVIEW_MODE_CONFIG.custom.color },
+                  ]}
+                  onPress={handleAddCustomCycle}
+                >
+                  <Text style={styles.customModalButtonText}>添加此周期</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
         </View>
       </View>
     </Modal>
@@ -644,5 +765,70 @@ const styles = StyleSheet.create({
   selectedCyclesText: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  // 自定义周期 chip 样式
+  customCycleChip: {
+    borderStyle: 'dashed',
+  },
+  // 自定义 Modal 样式
+  customModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  customModalContent: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 20,
+    padding: 24,
+  },
+  customModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  customModalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  customModalBody: {
+    marginBottom: 20,
+  },
+  customModalLabel: {
+    fontSize: 14,
+    marginBottom: 12,
+  },
+  pickerRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  pickerBox: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  customPreviewBox: {
+    padding: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  customPreviewText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  customModalButton: {
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  customModalButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
