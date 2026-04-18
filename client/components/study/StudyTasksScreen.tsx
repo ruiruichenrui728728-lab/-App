@@ -15,6 +15,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useTranslation } from '@/i18n';
 import {
   StudyTask,
+  Subject,
   DEFAULT_SUBJECTS,
   ReviewMode,
   PlanPeriod,
@@ -44,19 +45,26 @@ export const StudyTasksScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
 
   const [tasks, setTasks] = useState<StudyTask[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>(DEFAULT_SUBJECTS);
   const [showAddModal, setShowAddModal] = useState(false);
   const [filterSubject, setFilterSubject] = useState<string>(''); // 空字符串代表全部
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAIAgent, setShowAIAgent] = useState(false);
 
-  // 加载任务
+  // 加载任务和科目
   const loadTasks = async () => {
     const loadedTasks = await TaskStorage.getTasks();
     setTasks(loadedTasks);
   };
 
+  const loadSubjects = async () => {
+    const loadedSubjects = await TaskStorage.getSubjects();
+    setSubjects(loadedSubjects);
+  };
+
   useEffect(() => {
     loadTasks();
+    loadSubjects();
   }, []);
 
   // 按周期分组任务
@@ -192,10 +200,10 @@ export const StudyTasksScreen: React.FC = () => {
     }
   };
 
-  // 科目选项
+  // 科目选项（从动态加载的科目列表获取）
   const subjectOptions = [
     { label: '全部学科', value: '' },
-    ...DEFAULT_SUBJECTS.map((s) => ({ label: s.name, value: s.name })),
+    ...subjects.map((s) => ({ label: s.name, value: s.name })),
   ];
 
   // 获取当前选中的学科名称
@@ -337,6 +345,7 @@ export const StudyTasksScreen: React.FC = () => {
         visible={showAddModal}
         onClose={() => setShowAddModal(false)}
         onSubmit={handleAddTask}
+        onSubjectsChange={loadSubjects}
       />
 
       {/* AI 助手弹窗 */}
