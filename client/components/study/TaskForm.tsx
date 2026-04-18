@@ -24,6 +24,9 @@ import {
   TIME_UNIT_CONFIG,
   convertToMinutes,
   Subject,
+  PlanPeriod,
+  PLAN_PERIOD_CONFIG,
+  getDefaultDueDate,
 } from '@/types/studyTask';
 import { TaskStorage } from '@/utils/taskStorage';
 import { SubjectManager } from './SubjectManager';
@@ -40,6 +43,8 @@ interface TaskFormProps {
     studyContent?: string;
     reviewMode: ReviewMode;
     customReviewCycles?: number[];
+    planPeriod: PlanPeriod;
+    dueDate?: Date;
   }) => void;
   initialData?: Partial<{
     title: string;
@@ -50,6 +55,8 @@ interface TaskFormProps {
     studyContent?: string;
     reviewMode: ReviewMode;
     customReviewCycles?: number[];
+    planPeriod: PlanPeriod;
+    dueDate?: Date;
   }>;
 }
 
@@ -77,6 +84,9 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   );
   const [customCycles, setCustomCycles] = useState<number[]>(
     initialData?.customReviewCycles || [30, 1440, 4320] // 默认：30分钟、1天、3天
+  );
+  const [planPeriod, setPlanPeriod] = useState<PlanPeriod>(
+    initialData?.planPeriod || 'daily'
   );
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [customValue, setCustomValue] = useState(1);
@@ -131,6 +141,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   const handleSubmit = () => {
     if (!title.trim()) return;
     
+    const dueDate = getDefaultDueDate(planPeriod);
+    
     onSubmit({
       title: title.trim(),
       subject,
@@ -140,6 +152,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
       studyContent: studyContent.trim() || undefined,
       reviewMode,
       customReviewCycles: reviewMode === 'custom' ? customCycles : undefined,
+      planPeriod,
+      dueDate,
     });
 
     // 重置表单
@@ -151,6 +165,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     setStudyContent('');
     setReviewMode('ebbinghaus');
     setCustomCycles([30, 1440, 4320]);
+    setPlanPeriod('daily');
     onClose();
   };
 
@@ -312,31 +327,39 @@ export const TaskForm: React.FC<TaskFormProps> = ({
               />
             </View>
 
-            {/* 每日任务开关 */}
-            <TouchableOpacity
-              style={styles.switchRow}
-              onPress={() => setIsDaily(!isDaily)}
-              activeOpacity={0.7}
-            >
-              <ThemedText style={styles.switchLabel}>设为每日任务</ThemedText>
-              <View
-                style={[
-                  styles.switch,
-                  {
-                    backgroundColor: isDaily ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.switchThumb,
-                    {
-                      transform: [{ translateX: isDaily ? 20 : 0 }],
-                    },
-                  ]}
-                />
+            {/* 计划周期选择 */}
+            <View style={styles.inputGroup}>
+              <ThemedText style={styles.label}>计划周期</ThemedText>
+              <View style={styles.periodSelector}>
+                {(Object.keys(PLAN_PERIOD_CONFIG) as PlanPeriod[]).map((period) => {
+                  const config = PLAN_PERIOD_CONFIG[period];
+                  const isSelected = planPeriod === period;
+                  return (
+                    <TouchableOpacity
+                      key={period}
+                      style={[
+                        styles.periodButton,
+                        {
+                          backgroundColor: isSelected ? config.color + '20' : theme.background,
+                          borderColor: isSelected ? config.color : theme.border,
+                        },
+                      ]}
+                      onPress={() => setPlanPeriod(period)}
+                    >
+                      <Text style={styles.periodIcon}>{config.icon}</Text>
+                      <ThemedText
+                        style={[
+                          styles.periodLabel,
+                          { color: isSelected ? config.color : theme.text },
+                        ]}
+                      >
+                        {config.label.replace('计划', '')}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            </TouchableOpacity>
+            </View>
 
             {/* 复习模式选择 */}
             <View style={styles.inputGroup}>
@@ -704,6 +727,26 @@ const styles = StyleSheet.create({
   timeText: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  // 计划周期选择样式
+  periodSelector: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  periodButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  periodIcon: {
+    fontSize: 20,
+    marginBottom: 4,
+  },
+  periodLabel: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   switchRow: {
     flexDirection: 'row',
