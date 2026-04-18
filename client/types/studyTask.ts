@@ -309,3 +309,82 @@ export function getDefaultDueDate(period: PlanPeriod, baseDate: Date = new Date(
   const bounds = getPeriodBounds(period, baseDate);
   return bounds.end;
 }
+
+// ============ 微习惯相关类型 ============
+
+// 微习惯颜色选项
+export const MICRO_HABIT_COLORS = [
+  '#74b9ff', // 蓝色
+  '#a29bfe', // 紫色
+  '#ffeaa7', // 黄色
+  '#81ecec', // 青色
+  '#fab1a0', // 桃色
+  '#55efc4', // 绿色
+  '#fd79a8', // 粉色
+  '#fdcb6e', // 橙色
+  '#6c5ce7', // 深紫
+  '#ff7675', // 红色
+  '#00b894', // 深绿
+  '#b2bec3', // 灰色
+];
+
+// 微习惯分类
+export const MICRO_HABIT_CATEGORIES = [
+  { id: 'health', name: '健康', icon: '💪' },
+  { id: 'study', name: '学习', icon: '📚' },
+  { id: 'life', name: '生活', icon: '🏠' },
+  { id: 'hobby', name: '爱好', icon: '🎨' },
+  { id: 'work', name: '工作', icon: '💼' },
+  { id: 'social', name: '社交', icon: '👥' },
+];
+
+// 微习惯
+export interface MicroHabit {
+  id: string;
+  name: string;           // 习惯名称
+  color: string;          // 颜色
+  category: string;       // 分类ID
+  createdAt: Date;
+  completedDates: string[]; // 已打卡的日期列表 YYYY-MM-DD
+}
+
+// 计算当前周期（10天为一个周期）
+export function calculateMicroHabitCycle(createdAt: Date): number {
+  const start = new Date(createdAt);
+  start.setHours(0, 0, 0, 0);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  
+  const diffDays = Math.floor((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.floor(diffDays / 10) + 1;
+}
+
+// 计算微习惯在当前10天周期内的进度
+export function calculateMicroHabitCycleProgress(habit: MicroHabit): { current: number; total: number; completed: number } {
+  const currentCycle = calculateMicroHabitCycle(habit.createdAt);
+  const cycleStart = new Date(habit.createdAt);
+  cycleStart.setHours(0, 0, 0, 0);
+  cycleStart.setDate(cycleStart.getDate() + (currentCycle - 1) * 10);
+  
+  let completedInCycle = 0;
+  for (let i = 0; i < 10; i++) {
+    const checkDate = new Date(cycleStart);
+    checkDate.setDate(checkDate.getDate() + i);
+    const dateStr = checkDate.toISOString().split('T')[0];
+    if (habit.completedDates.includes(dateStr)) {
+      completedInCycle++;
+    }
+  }
+  
+  // 计算今天是周期内第几天
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const daysSinceCycleStart = Math.floor((now.getTime() - cycleStart.getTime()) / (1000 * 60 * 60 * 24));
+  const currentDay = Math.min(daysSinceCycleStart + 1, 10);
+  
+  return {
+    current: currentCycle,
+    total: 36, // 一年36个十天
+    completed: completedInCycle,
+  };
+}
