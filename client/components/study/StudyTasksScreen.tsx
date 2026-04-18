@@ -50,6 +50,8 @@ export const StudyTasksScreen: React.FC = () => {
   const [filterSubject, setFilterSubject] = useState<string>(''); // 空字符串代表全部
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAIAgent, setShowAIAgent] = useState(false);
+  const [filterPeriod, setFilterPeriod] = useState<PlanPeriod | ''>(''); // 空字符串代表全部周期
+  const [showPeriodModal, setShowPeriodModal] = useState(false);
 
   // 加载任务和科目
   const loadTasks = async () => {
@@ -85,6 +87,11 @@ export const StudyTasksScreen: React.FC = () => {
 
       const period = task.planPeriod || 'daily';
       
+      // 根据周期筛选
+      if (filterPeriod && period !== filterPeriod) {
+        return;
+      }
+      
       if (task.status === 'completed') {
         // 已完成任务
         if (isTaskInPeriod(task, period, new Date())) {
@@ -112,7 +119,7 @@ export const StudyTasksScreen: React.FC = () => {
     });
 
     return result;
-  }, [tasks, filterSubject]);
+  }, [tasks, filterSubject, filterPeriod]);
 
   // 处理任务状态变更
   const handleStatusChange = async (
@@ -206,8 +213,20 @@ export const StudyTasksScreen: React.FC = () => {
     ...subjects.map((s) => ({ label: s.name, value: s.name })),
   ];
 
+  // 周期选项
+  const periodOptions = [
+    { label: '全部计划', value: '' },
+    { label: '日计划', value: 'daily' },
+    { label: '周计划', value: 'weekly' },
+    { label: '月计划', value: 'monthly' },
+    { label: '年计划', value: 'yearly' },
+  ];
+
   // 获取当前选中的学科名称
   const selectedSubjectName = subjectOptions.find((s) => s.value === filterSubject)?.label || '全部学科';
+  
+  // 获取当前选中的周期名称
+  const selectedPeriodName = periodOptions.find((p) => p.value === filterPeriod)?.label || '全部计划';
 
   // 渲染空状态
   const renderEmptyState = (message: string) => (
@@ -221,14 +240,24 @@ export const StudyTasksScreen: React.FC = () => {
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.titleBar}>
         <ThemedText style={styles.title}>{t('study.title')}</ThemedText>
-        {/* 学科筛选按钮 */}
-        <TouchableOpacity
-          style={[styles.filterButton, { backgroundColor: theme.cardBackground }]}
-          onPress={() => setShowFilterModal(true)}
-        >
-          <ThemedText style={styles.filterButtonText}>{selectedSubjectName}</ThemedText>
-          <ThemedText style={styles.filterIcon}>▼</ThemedText>
-        </TouchableOpacity>
+        <View style={styles.filterRow}>
+          {/* 周期筛选按钮 */}
+          <TouchableOpacity
+            style={[styles.filterButton, { backgroundColor: theme.cardBackground }]}
+            onPress={() => setShowPeriodModal(true)}
+          >
+            <ThemedText style={styles.filterButtonText}>{selectedPeriodName}</ThemedText>
+            <ThemedText style={styles.filterIcon}>▼</ThemedText>
+          </TouchableOpacity>
+          {/* 学科筛选按钮 */}
+          <TouchableOpacity
+            style={[styles.filterButton, { backgroundColor: theme.cardBackground }]}
+            onPress={() => setShowFilterModal(true)}
+          >
+            <ThemedText style={styles.filterButtonText}>{selectedSubjectName}</ThemedText>
+            <ThemedText style={styles.filterIcon}>▼</ThemedText>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView
@@ -400,6 +429,52 @@ export const StudyTasksScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* 周期筛选弹窗 */}
+      <Modal
+        visible={showPeriodModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPeriodModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowPeriodModal(false)}
+        >
+          <View style={[styles.pickerModal, { backgroundColor: theme.cardBackground }]}>
+            <ThemedText style={styles.pickerTitle}>选择计划周期</ThemedText>
+            <FlatList
+              data={periodOptions}
+              keyExtractor={(item) => item.value}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[
+                    styles.pickerItem,
+                    filterPeriod === item.value && { backgroundColor: theme.primary + '20' },
+                  ]}
+                  onPress={() => {
+                    setFilterPeriod(item.value as PlanPeriod | '');
+                    setShowPeriodModal(false);
+                  }}
+                >
+                  <ThemedText
+                    style={[
+                      styles.pickerItemText,
+                      filterPeriod === item.value && { color: theme.primary },
+                    ]}
+                  >
+                    {item.label}
+                  </ThemedText>
+                  {filterPeriod === item.value && (
+                    <ThemedText style={[styles.checkMark, { color: theme.primary }]}>✓</ThemedText>
+                  )}
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </ThemedView>
   );
 };
@@ -414,6 +489,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 12,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
   title: {
     fontSize: 24,
