@@ -199,4 +199,32 @@ export class TaskStorage {
       await StorageAdapter.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjects));
     }
   }
+
+  // 更新科目
+  static async updateSubject(subjectId: string, updates: Partial<Subject>): Promise<void> {
+    const subjects = await this.getSubjects();
+    const index = subjects.findIndex((s) => s.id === subjectId);
+    if (index !== -1) {
+      subjects[index] = { ...subjects[index], ...updates };
+      await StorageAdapter.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjects));
+    }
+  }
+
+  // 删除科目
+  static async deleteSubject(subjectId: string): Promise<void> {
+    const subjects = await this.getSubjects();
+    // 不允许删除默认科目
+    const subject = subjects.find((s) => s.id === subjectId);
+    if (subject && parseInt(subjectId) <= 10) {
+      console.warn('Cannot delete default subject');
+      return;
+    }
+    const filtered = subjects.filter((s) => s.id !== subjectId);
+    await StorageAdapter.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(filtered));
+  }
+
+  // 重置为默认科目
+  static async resetSubjects(): Promise<void> {
+    await StorageAdapter.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(DEFAULT_SUBJECTS));
+  }
 }
