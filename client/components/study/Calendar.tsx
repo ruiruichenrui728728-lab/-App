@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Text } from 'react-native';
 import { ThemedText } from '@/components/ThemedText';
 import { useTheme } from '@/hooks/useTheme';
 import dayjs from 'dayjs';
@@ -157,58 +157,77 @@ export const Calendar: React.FC<CalendarProps> = ({
 
       {/* 日期网格 */}
       <View style={styles.daysGrid}>
-        {calendarDays.map((day, index) => (
-          <TouchableOpacity
-            key={index}
-            style={[
-              styles.dayCell,
-              day.isToday && styles.todayCell,
-              day.isToday && { borderColor: theme.primary },
-            ]}
-            onPress={() => onDayPress?.(day.date)}
-            disabled={!day.isCurrentMonth}
-          >
-            <View style={styles.dayContent}>
-              {/* 填充背景（底部灰色） */}
-              <View style={[styles.fillBackground, { backgroundColor: theme.background }]}>
-                {/* 完成率填充（从底部向上填充） */}
-                {day.checkInComplete !== undefined && day.checkInComplete > 0 && (
-                  <View
-                    style={[
-                      styles.fillProgress,
-                      {
-                        backgroundColor: day.checkInComplete === 1
-                          ? '#00b894'
-                          : day.checkInComplete >= 0.5
-                            ? '#f39c12'
-                            : '#fdcb6e',
-                        height: `${Math.round(day.checkInComplete * 100)}%`,
-                      },
-                    ]}
-                  />
+        {calendarDays.map((day, index) => {
+          // 计算完成率百分比显示
+          const showPercentage = day.checkInComplete !== undefined && day.checkInComplete > 0 && day.checkInComplete < 1;
+          return (
+            <TouchableOpacity
+              key={index}
+              style={[
+                styles.dayCell,
+                day.isToday && styles.todayCell,
+                day.isToday && { borderColor: theme.primary },
+              ]}
+              onPress={() => onDayPress?.(day.date)}
+              disabled={!day.isCurrentMonth}
+            >
+              {/* 外层容器 */}
+              <View style={styles.dayContent}>
+                {/* 背景层 */}
+                <View style={[styles.progressBackground, { backgroundColor: theme.background }]}>
+                  {/* 完成率填充层（从下往上） */}
+                  {day.checkInComplete !== undefined && day.checkInComplete > 0 && (
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          backgroundColor: day.checkInComplete === 1
+                            ? '#00b894'
+                            : day.checkInComplete >= 0.5
+                              ? '#f39c12'
+                              : '#fdcb6e',
+                          height: `${Math.round(day.checkInComplete * 100)}%`,
+                        },
+                      ]}
+                    />
+                  )}
+                  {/* 百分比文字 */}
+                  {showPercentage && (
+                    <View style={styles.percentContainer}>
+                      <Text style={[styles.percentText, { color: day.checkInComplete >= 0.5 ? '#fff' : '#333' }]}>
+                        {Math.round(day.checkInComplete * 100)}%
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                {/* 日期数字（100%完成时显示在顶部） */}
+                <Text
+                  style={[
+                    styles.dayText,
+                    !day.isCurrentMonth && styles.otherMonthText,
+                    day.isToday && styles.todayText,
+                    day.checkInComplete === 1 && styles.completedText,
+                    day.checkInComplete && day.checkInComplete > 0 && day.checkInComplete < 1 && styles.inProgressText,
+                  ]}
+                >
+                  {day.day}
+                </Text>
+                {/* 100%完成标记 */}
+                {day.checkInComplete === 1 && (
+                  <View style={styles.checkMarkContainer}>
+                    <Text style={styles.checkMark}>✓</Text>
+                  </View>
                 )}
               </View>
-              {/* 日期文字 */}
-              <ThemedText
-                style={[
-                  styles.dayText,
-                  !day.isCurrentMonth && styles.otherMonthText,
-                  day.isToday && styles.todayText,
-                  day.checkInComplete === 1 && styles.completedText,
-                  day.checkInComplete && day.checkInComplete > 0 && styles.inProgressText,
-                ]}
-              >
-                {day.day}
-              </ThemedText>
-            </View>
-            {/* 复习提醒指示器 */}
-            {day.hasReview && day.reviewCount && day.reviewCount > 0 && (
-              <View style={styles.reviewBadge}>
-                <ThemedText style={styles.reviewBadgeText}>{day.reviewCount}</ThemedText>
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
+              {/* 复习提醒指示器 */}
+              {day.hasReview && day.reviewCount && day.reviewCount > 0 && (
+                <View style={styles.reviewBadge}>
+                  <ThemedText style={styles.reviewBadgeText}>{day.reviewCount}</ThemedText>
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* 图例 */}
@@ -283,67 +302,75 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    padding: 2,
   },
   todayCell: {
     borderWidth: 2,
+    borderRadius: 10,
   },
   dayContent: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: '100%',
+    height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    overflow: 'hidden',
   },
-  fillBackground: {
+  progressBackground: {
     position: 'absolute',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: '100%',
+    height: '100%',
+    borderRadius: 8,
     overflow: 'hidden',
+    justifyContent: 'flex-end',
   },
-  fillProgress: {
+  progressFill: {
+    width: '100%',
+    borderRadius: 8,
+  },
+  percentContainer: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderRadius: 0,
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  percentText: {
+    fontSize: 10,
+    fontWeight: 'bold',
   },
   dayText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
     zIndex: 1,
   },
   otherMonthText: {
     opacity: 0.3,
   },
   todayText: {
-    fontWeight: '700',
+    fontWeight: '800',
   },
   completedText: {
     color: '#fff',
+    fontWeight: 'bold',
   },
   inProgressText: {
     color: '#333',
+    fontWeight: 'bold',
   },
-  checkBadge: {
+  checkMarkContainer: {
     position: 'absolute',
     top: 2,
     right: 2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: '#00b894',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  checkIcon: {
-    fontSize: 9,
+  checkMark: {
     color: '#fff',
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: 'bold',
   },
   // 复习提醒指示器
   reviewBadge: {
