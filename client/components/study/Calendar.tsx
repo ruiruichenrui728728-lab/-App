@@ -131,15 +131,6 @@ export const Calendar: React.FC<CalendarProps> = ({
     onMonthChange(dayjs(currentMonth).add(1, 'month').toDate());
   };
 
-  const getCheckInColor = (day: CalendarDay): string => {
-    // 优先显示复习提醒的颜色
-    if (day.hasReview) return EBBINGHAUS_COLORS.review + '30';
-    if (!day.hasCheckIn) return 'transparent';
-    if (day.checkInComplete === 1) return '#00b894'; // 完全完成
-    if (day.checkInComplete && day.checkInComplete > 0) return '#fdcb6e'; // 部分完成
-    return theme.primary + '40'; // 有记录但无完成
-  };
-
   return (
     <View style={[styles.container, { backgroundColor: theme.cardBackground }]}>
       {/* 月份导航 */}
@@ -177,28 +168,39 @@ export const Calendar: React.FC<CalendarProps> = ({
             onPress={() => onDayPress?.(day.date)}
             disabled={!day.isCurrentMonth}
           >
-            <View
-              style={[
-                styles.checkInIndicator,
-                { backgroundColor: getCheckInColor(day) },
-              ]}
-            >
+            <View style={styles.dayContent}>
+              {/* 填充背景（底部灰色） */}
+              <View style={[styles.fillBackground, { backgroundColor: theme.background }]}>
+                {/* 完成率填充（从底部向上填充） */}
+                {day.checkInComplete !== undefined && day.checkInComplete > 0 && (
+                  <View
+                    style={[
+                      styles.fillProgress,
+                      {
+                        backgroundColor: day.checkInComplete === 1
+                          ? '#00b894'
+                          : day.checkInComplete >= 0.5
+                            ? '#f39c12'
+                            : '#fdcb6e',
+                        height: `${Math.round(day.checkInComplete * 100)}%`,
+                      },
+                    ]}
+                  />
+                )}
+              </View>
+              {/* 日期文字 */}
               <ThemedText
                 style={[
                   styles.dayText,
                   !day.isCurrentMonth && styles.otherMonthText,
                   day.isToday && styles.todayText,
-                  day.hasCheckIn && day.checkInComplete === 1 && styles.completedText,
+                  day.checkInComplete === 1 && styles.completedText,
+                  day.checkInComplete && day.checkInComplete > 0 && styles.inProgressText,
                 ]}
               >
                 {day.day}
               </ThemedText>
             </View>
-            {day.hasCheckIn && day.checkInComplete === 1 && (
-              <View style={styles.checkBadge}>
-                <ThemedText style={styles.checkIcon}>✓</ThemedText>
-              </View>
-            )}
             {/* 复习提醒指示器 */}
             {day.hasReview && day.reviewCount && day.reviewCount > 0 && (
               <View style={styles.reviewBadge}>
@@ -213,19 +215,19 @@ export const Calendar: React.FC<CalendarProps> = ({
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#00b894' }]} />
-          <ThemedText style={styles.legendText}>全部完成</ThemedText>
+          <ThemedText style={styles.legendText}>100%</ThemedText>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: '#f39c12' }]} />
+          <ThemedText style={styles.legendText}>≥50%</ThemedText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#fdcb6e' }]} />
-          <ThemedText style={styles.legendText}>部分完成</ThemedText>
+          <ThemedText style={styles.legendText}><50%</ThemedText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: EBBINGHAUS_COLORS.review + '60' }]} />
-          <ThemedText style={styles.legendText}>复习日</ThemedText>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: theme.primary + '40' }]} />
-          <ThemedText style={styles.legendText}>已打卡</ThemedText>
+          <ThemedText style={styles.legendText}>复习</ThemedText>
         </View>
       </View>
     </View>
@@ -288,16 +290,32 @@ const styles = StyleSheet.create({
   todayCell: {
     borderWidth: 2,
   },
-  checkInIndicator: {
+  dayContent: {
     width: 36,
     height: 36,
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  fillBackground: {
+    position: 'absolute',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  fillProgress: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderRadius: 0,
   },
   dayText: {
     fontSize: 14,
     fontWeight: '500',
+    zIndex: 1,
   },
   otherMonthText: {
     opacity: 0.3,
@@ -307,6 +325,9 @@ const styles = StyleSheet.create({
   },
   completedText: {
     color: '#fff',
+  },
+  inProgressText: {
+    color: '#333',
   },
   checkBadge: {
     position: 'absolute',
