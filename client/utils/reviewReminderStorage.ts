@@ -3,6 +3,8 @@ import {
   ReviewReminder,
   ReviewTimePoint,
   calculateReviewTimes,
+  calculateCustomReviewTimes,
+  ReviewMode,
 } from '@/types/studyTask';
 
 const REVIEW_REMINDERS_KEY = '@review_reminders';
@@ -46,7 +48,9 @@ export class ReviewReminderStorage {
     taskId: string,
     taskTitle: string,
     subject: string,
-    completedAt: Date
+    completedAt: Date,
+    reviewMode: ReviewMode = 'ebbinghaus',
+    customCycles?: number[]
   ): Promise<ReviewReminder> {
     const reminders = await this.getReminders();
 
@@ -56,7 +60,15 @@ export class ReviewReminderStorage {
       return existing;
     }
 
-    const reviewTimes = calculateReviewTimes(completedAt);
+    // 根据复习模式计算复习时间点
+    let reviewTimes: ReviewTimePoint[];
+    if (reviewMode === 'custom' && customCycles && customCycles.length > 0) {
+      reviewTimes = calculateCustomReviewTimes(completedAt, customCycles);
+    } else {
+      // 默认使用艾宾浩斯记忆曲线
+      reviewTimes = calculateReviewTimes(completedAt);
+    }
+
     const nextReviewAt = reviewTimes[0]?.reviewAt || completedAt;
 
     const newReminder: ReviewReminder = {
