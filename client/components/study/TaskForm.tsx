@@ -7,11 +7,20 @@ import {
   Modal,
   ScrollView,
   Platform,
+  Text,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { ThemedText } from '@/components/ThemedText';
 import { useTheme } from '@/hooks/useTheme';
-import { DEFAULT_SUBJECTS, DIFFICULTY_CONFIG, StudyTask } from '@/types/studyTask';
+import {
+  DEFAULT_SUBJECTS,
+  DIFFICULTY_CONFIG,
+  StudyTask,
+  ReviewMode,
+  CUSTOM_REVIEW_OPTIONS,
+  REVIEW_MODE_CONFIG,
+  formatMinutesToLabel,
+} from '@/types/studyTask';
 
 interface TaskFormProps {
   visible: boolean;
@@ -23,6 +32,8 @@ interface TaskFormProps {
     estimatedTime: number;
     isDaily: boolean;
     studyContent?: string;
+    reviewMode: ReviewMode;
+    customReviewCycles?: number[];
   }) => void;
   initialData?: Partial<{
     title: string;
@@ -31,6 +42,8 @@ interface TaskFormProps {
     estimatedTime: number;
     isDaily: boolean;
     studyContent?: string;
+    reviewMode: ReviewMode;
+    customReviewCycles?: number[];
   }>;
 }
 
@@ -51,6 +64,24 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   );
   const [isDaily, setIsDaily] = useState(initialData?.isDaily || false);
   const [studyContent, setStudyContent] = useState(initialData?.studyContent || '');
+  const [reviewMode, setReviewMode] = useState<ReviewMode>(
+    initialData?.reviewMode || 'ebbinghaus'
+  );
+  const [customCycles, setCustomCycles] = useState<number[]>(
+    initialData?.customReviewCycles || [30, 1440, 4320] // 默认：30分钟、1天、3天
+  );
+
+  // 切换自定义复习周期
+  const toggleCustomCycle = (value: number) => {
+    if (customCycles.includes(value)) {
+      // 至少保留一个周期
+      if (customCycles.length > 1) {
+        setCustomCycles(customCycles.filter((c) => c !== value));
+      }
+    } else {
+      setCustomCycles([...customCycles, value].sort((a, b) => a - b));
+    }
+  };
 
   const handleSubmit = () => {
     if (!title.trim()) return;
@@ -62,6 +93,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
       estimatedTime: parseInt(estimatedTime, 10) || 30,
       isDaily,
       studyContent: studyContent.trim() || undefined,
+      reviewMode,
+      customReviewCycles: reviewMode === 'custom' ? customCycles : undefined,
     });
 
     // 重置表单
@@ -71,6 +104,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
     setEstimatedTime('30');
     setIsDaily(false);
     setStudyContent('');
+    setReviewMode('ebbinghaus');
+    setCustomCycles([30, 1440, 4320]);
     onClose();
   };
 
@@ -252,6 +287,155 @@ export const TaskForm: React.FC<TaskFormProps> = ({
                 />
               </View>
             </TouchableOpacity>
+
+            {/* 复习模式选择 */}
+            <View style={styles.inputGroup}>
+              <ThemedText style={styles.label}>复习提醒模式</ThemedText>
+              <View style={styles.reviewModeContainer}>
+                {/* 艾宾浩斯记忆曲线 */}
+                <TouchableOpacity
+                  style={[
+                    styles.reviewModeButton,
+                    {
+                      backgroundColor:
+                        reviewMode === 'ebbinghaus'
+                          ? REVIEW_MODE_CONFIG.ebbinghaus.color + '20'
+                          : theme.background,
+                      borderColor:
+                        reviewMode === 'ebbinghaus'
+                          ? REVIEW_MODE_CONFIG.ebbinghaus.color
+                          : theme.border,
+                    },
+                  ]}
+                  onPress={() => setReviewMode('ebbinghaus')}
+                >
+                  <Text style={styles.reviewModeIcon}>
+                    {REVIEW_MODE_CONFIG.ebbinghaus.icon}
+                  </Text>
+                  <View style={styles.reviewModeTextContainer}>
+                    <Text
+                      style={[
+                        styles.reviewModeLabel,
+                        {
+                          color:
+                            reviewMode === 'ebbinghaus'
+                              ? REVIEW_MODE_CONFIG.ebbinghaus.color
+                              : theme.text,
+                        },
+                      ]}
+                    >
+                      {REVIEW_MODE_CONFIG.ebbinghaus.label}
+                    </Text>
+                    <Text style={[styles.reviewModeDesc, { color: theme.secondaryText }]}>
+                      科学复习周期
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                {/* 自定义周期 */}
+                <TouchableOpacity
+                  style={[
+                    styles.reviewModeButton,
+                    {
+                      backgroundColor:
+                        reviewMode === 'custom'
+                          ? REVIEW_MODE_CONFIG.custom.color + '20'
+                          : theme.background,
+                      borderColor:
+                        reviewMode === 'custom'
+                          ? REVIEW_MODE_CONFIG.custom.color
+                          : theme.border,
+                    },
+                  ]}
+                  onPress={() => setReviewMode('custom')}
+                >
+                  <Text style={styles.reviewModeIcon}>
+                    {REVIEW_MODE_CONFIG.custom.icon}
+                  </Text>
+                  <View style={styles.reviewModeTextContainer}>
+                    <Text
+                      style={[
+                        styles.reviewModeLabel,
+                        {
+                          color:
+                            reviewMode === 'custom'
+                              ? REVIEW_MODE_CONFIG.custom.color
+                              : theme.text,
+                        },
+                      ]}
+                    >
+                      {REVIEW_MODE_CONFIG.custom.label}
+                    </Text>
+                    <Text style={[styles.reviewModeDesc, { color: theme.secondaryText }]}>
+                      自由选择周期
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+
+              {/* 艾宾浩斯说明 */}
+              {reviewMode === 'ebbinghaus' && (
+                <View style={[styles.reviewInfoBox, { backgroundColor: REVIEW_MODE_CONFIG.ebbinghaus.color + '10' }]}>
+                  <Text style={[styles.reviewInfoText, { color: REVIEW_MODE_CONFIG.ebbinghaus.color }]}>
+                    20分钟 → 1小时 → 8小时 → 1天 → 2天 → 6天 → 31天
+                  </Text>
+                </View>
+              )}
+
+              {/* 自定义周期选择器 */}
+              {reviewMode === 'custom' && (
+                <View style={styles.customCycleContainer}>
+                  <Text style={[styles.customCycleTitle, { color: theme.secondaryText }]}>
+                    选择复习时间点（可多选）：
+                  </Text>
+                  <View style={styles.cycleGrid}>
+                    {CUSTOM_REVIEW_OPTIONS.map((option) => {
+                      const isSelected = customCycles.includes(option.value);
+                      return (
+                        <TouchableOpacity
+                          key={option.value}
+                          style={[
+                            styles.cycleChip,
+                            {
+                              backgroundColor: isSelected
+                                ? REVIEW_MODE_CONFIG.custom.color + '30'
+                                : theme.background,
+                              borderColor: isSelected
+                                ? REVIEW_MODE_CONFIG.custom.color
+                                : theme.border,
+                            },
+                          ]}
+                          onPress={() => toggleCustomCycle(option.value)}
+                        >
+                          <Text
+                            style={[
+                              styles.cycleChipText,
+                              {
+                                color: isSelected
+                                  ? REVIEW_MODE_CONFIG.custom.color
+                                  : theme.text,
+                              },
+                            ]}
+                          >
+                            {option.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  {customCycles.length > 0 && (
+                    <View style={[styles.selectedCyclesBox, { backgroundColor: theme.background }]}>
+                      <Text style={[styles.selectedCyclesLabel, { color: theme.secondaryText }]}>
+                        已选择：
+                      </Text>
+                      <Text style={[styles.selectedCyclesText, { color: REVIEW_MODE_CONFIG.custom.color }]}>
+                        {customCycles.map((c) => formatMinutesToLabel(c)).join(' → ')}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </View>
           </ScrollView>
 
           {/* 提交按钮 */}
@@ -386,5 +570,79 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  // 复习模式选择样式
+  reviewModeContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  reviewModeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  reviewModeIcon: {
+    fontSize: 24,
+    marginRight: 8,
+  },
+  reviewModeTextContainer: {
+    flex: 1,
+  },
+  reviewModeLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  reviewModeDesc: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  reviewInfoBox: {
+    padding: 10,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  reviewInfoText: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  // 自定义周期选择样式
+  customCycleContainer: {
+    marginTop: 8,
+  },
+  customCycleTitle: {
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  cycleGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  cycleChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  cycleChipText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  selectedCyclesBox: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 8,
+  },
+  selectedCyclesLabel: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  selectedCyclesText: {
+    fontSize: 13,
+    fontWeight: '500',
   },
 });
