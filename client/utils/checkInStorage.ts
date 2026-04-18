@@ -199,4 +199,100 @@ export class CheckInStorage {
       return ACHIEVEMENTS.map((a) => ({ ...a, unlocked: false }));
     }
   }
+
+  // 自动同步打卡记录（当任务状态变化时调用）
+  static async syncCheckInWithTasks(completedTaskIds: string[]): Promise<{ isFirstCheckIn: boolean; consecutiveDays: number }> {
+    const records = await this.getRecords();
+    const today = dayjs().format('YYYY-MM-DD');
+    const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
+    
+    // 检查今天是否已有打卡记录
+    const existingToday = records.find((r) => r.date === today);
+    
+    // 获取今天已有的打卡任务ID
+    const existingTodayTaskIds = existingToday ? new Set(existingToday.completedTasks) : new Set<string>();
+    
+    // 找出新增完成的任务
+    const newCompletedTasks = completedTaskIds.filter(id => !existingTodayTaskIds.has(id));
+    
+    let isFirstCheckIn = !existingToday;
+    
+    if (newCompletedTasks.length > 0 || !existingToday) {
+      // 更新或创建今天的打卡记录
+      const record: CheckInRecord = existingToday ? { ...existingToday } : {
+        id: Date.now().toString(),
+        date: today,
+        completedTaskCount: 0,
+        totalTaskCount: 0,
+        completedTasks: [],
+        checkInTime: new Date(),
+      };
+      
+      // 添加新完成的任务
+      newCompletedTasks.forEach(taskId => {
+        if (!record.completedTasks.includes(taskId)) {
+          record.completedTasks.push(taskId);
+          record.completedTaskCount += 1;
+          record.totalTaskCount += 1;
+        }
+      });
+      
+      // 更新记录
+      if (existingToday) {
+        const index = records.findIndex((r) => r.date === today);
+        records[index] = record;
+      } else {
+        records.push(record);
+      }
+      
+      await this.saveRecords(records);
+      await this.checkAndUnlockAchievements(record.completedTaskCount);
+    }
+    
+    const consecutiveDays = await this.getConsecutiveDays();
+    return { isFirstCheckIn, consecutiveDays };
+  }
+
+  // 获取连续打卡的详细信息
+  static async getConsecutiveDaysDetail(): Promise<{
+    consecutiveDays: number;
+    lastCheckInDate: string | null;
+    isStreakActive: boolean;
+    encouragement: string;
+  }> {
+    const records = await this.getRecords();
+    const consecutiveDays = await this.getConsecutiveDays();
+    const today = dayjs();
+    const yesterday = dayjs().subtract(1, 'day');
+    
+    // 获取最近一次打卡日期
+    const sortedDates = records.map(r => r.date).sort((a, b) => dayjs(b).valueOf() - dayjs(a).valueOf());
+    const lastCheckInDate = sortedDates[0] || null;
+    
+    // 检查 streak 是否活跃（今天或昨天有打卡）
+    const todayStr = today.format('YYYY-MM-DD');
+    const yesterdayStr = yesterday.format('YYYY-MM-DD');
+    const isStreakActive = lastCheckInDate === todayStr || lastCheckInDate === yesterdayStr;
+    
+    // 根据连续天数生成鼓励语
+    let encouragement = '';
+    if (consecutiveDays === 0) {
+      encouragement = '开始你的学习之旅吧！';
+    } else if (consecutiveDays === 1) {
+      encouragement = '太棒了！坚持就是胜利，明天继续加油！';
+    } else if (consecutiveDays < 7) {
+      encouragement = `已经连续 ${consecutiveDays} 天了！继续保持！`;
+    } else if (consecutiveDays < 30) {
+      encouragement = `太厉害了！连续 ${consecutiveDays} 天学习达人！`;
+    } else {
+      encouragement = `难以置信！连续 ${consecutiveDays} 天！你是真正的学霸！`;
+    }
+    
+    return {
+      consecutiveDays,
+      lastCheckInDate,
+      isStreakActive,
+      encouragement,
+    };
+  }
 }
