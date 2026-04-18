@@ -11,12 +11,17 @@ interface CalendarDay {
   isToday: boolean;
   hasCheckIn: boolean;
   checkInComplete?: number; // 0-1 完成率
+  // 新增：复习提醒数据
+  reviewCount?: number; // 该天需要复习的任务数量
+  hasReview?: boolean; // 是否有复习任务
 }
 
 interface CalendarProps {
   currentMonth: Date;
   onMonthChange: (date: Date) => void;
   calendarData: Map<string, { completedTaskCount: number; totalTaskCount: number }>;
+  // 新增：复习提醒数据
+  reviewData?: Map<string, { count: number; tasks: { taskTitle: string; subject: string }[] }>;
   onDayPress?: (date: string) => void;
 }
 
@@ -24,9 +29,16 @@ export const Calendar: React.FC<CalendarProps> = ({
   currentMonth,
   onMonthChange,
   calendarData,
+  reviewData,
   onDayPress,
 }) => {
   const { theme } = useTheme();
+
+  // 艾宾浩斯曲线颜色
+  const EBBINGHAUS_COLORS = {
+    primary: '#6C5CE7',
+    review: '#00CEC9',
+  };
 
   // 获取日历数据
   const getCalendarDays = (): CalendarDay[] => {
@@ -44,6 +56,7 @@ export const Calendar: React.FC<CalendarProps> = ({
     for (let i = startDay - 1; i >= 0; i--) {
       const date = prevMonth.date(daysInPrevMonth - i).format('YYYY-MM-DD');
       const record = calendarData.get(date);
+      const review = reviewData?.get(date);
       days.push({
         date,
         day: daysInPrevMonth - i,
@@ -55,6 +68,8 @@ export const Calendar: React.FC<CalendarProps> = ({
             ? record.completedTaskCount / record.totalTaskCount
             : 0
           : undefined,
+        reviewCount: review?.count,
+        hasReview: !!review && review.count > 0,
       });
     }
 
@@ -62,6 +77,7 @@ export const Calendar: React.FC<CalendarProps> = ({
     for (let i = 1; i <= daysInMonth; i++) {
       const date = startOfMonth.date(i).format('YYYY-MM-DD');
       const record = calendarData.get(date);
+      const review = reviewData?.get(date);
       days.push({
         date,
         day: i,
@@ -73,6 +89,8 @@ export const Calendar: React.FC<CalendarProps> = ({
             ? record.completedTaskCount / record.totalTaskCount
             : 0
           : undefined,
+        reviewCount: review?.count,
+        hasReview: !!review && review.count > 0,
       });
     }
 
@@ -82,6 +100,7 @@ export const Calendar: React.FC<CalendarProps> = ({
     for (let i = 1; i <= remainingDays; i++) {
       const date = nextMonth.date(i).format('YYYY-MM-DD');
       const record = calendarData.get(date);
+      const review = reviewData?.get(date);
       days.push({
         date,
         day: i,
@@ -93,6 +112,8 @@ export const Calendar: React.FC<CalendarProps> = ({
             ? record.completedTaskCount / record.totalTaskCount
             : 0
           : undefined,
+        reviewCount: review?.count,
+        hasReview: !!review && review.count > 0,
       });
     }
 
@@ -111,6 +132,8 @@ export const Calendar: React.FC<CalendarProps> = ({
   };
 
   const getCheckInColor = (day: CalendarDay): string => {
+    // 优先显示复习提醒的颜色
+    if (day.hasReview) return EBBINGHAUS_COLORS.review + '30';
     if (!day.hasCheckIn) return 'transparent';
     if (day.checkInComplete === 1) return '#00b894'; // 完全完成
     if (day.checkInComplete && day.checkInComplete > 0) return '#fdcb6e'; // 部分完成
@@ -176,6 +199,12 @@ export const Calendar: React.FC<CalendarProps> = ({
                 <ThemedText style={styles.checkIcon}>✓</ThemedText>
               </View>
             )}
+            {/* 复习提醒指示器 */}
+            {day.hasReview && day.reviewCount && day.reviewCount > 0 && (
+              <View style={styles.reviewBadge}>
+                <ThemedText style={styles.reviewBadgeText}>{day.reviewCount}</ThemedText>
+              </View>
+            )}
           </TouchableOpacity>
         ))}
       </View>
@@ -189,6 +218,10 @@ export const Calendar: React.FC<CalendarProps> = ({
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#fdcb6e' }]} />
           <ThemedText style={styles.legendText}>部分完成</ThemedText>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: EBBINGHAUS_COLORS.review + '60' }]} />
+          <ThemedText style={styles.legendText}>复习日</ThemedText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: theme.primary + '40' }]} />
@@ -288,6 +321,24 @@ const styles = StyleSheet.create({
   },
   checkIcon: {
     fontSize: 9,
+    color: '#fff',
+    fontWeight: '700',
+  },
+  // 复习提醒指示器
+  reviewBadge: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#00CEC9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  reviewBadgeText: {
+    fontSize: 10,
     color: '#fff',
     fontWeight: '700',
   },
