@@ -7,6 +7,7 @@ import photoRouter from "./routes/photo";
 import configRouter from "./routes/config";
 import recordsRouter from "./routes/records";
 import authRouter from "./routes/auth";
+import aiRouter from "./routes/ai";
 
 const app = express();
 const port = process.env.PORT || 9091;
@@ -37,6 +38,7 @@ app.use('/api/v1/config', configRouter);
 app.use('/api/v1/meeting', meetingRouter);
 app.use('/api/v1/photo', photoRouter);
 app.use('/api/v1/records', recordsRouter);
+app.use('/api/v1/ai', aiRouter);
 
 app.listen(port, () => {
   console.log(`Server listening at http://localhost:${port}/`);
