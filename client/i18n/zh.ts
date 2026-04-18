@@ -20,7 +20,7 @@ export const zh = {
     me: '我的',
   },
   study: {
-    title: '学习任务清单',
+    title: 'Daily Overview',
     addTask: '添加任务',
     emptyTitle: '暂无任务',
     emptySubtitle: '点击右下角添加学习任务吧',
