@@ -8,6 +8,7 @@ import {
   ScrollView,
   Text,
   Alert,
+  Pressable,
 } from 'react-native';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
@@ -193,17 +194,19 @@ export const MicroHabitManager: React.FC<MicroHabitManagerProps> = ({
           setShowAddModal(false);
           resetForm();
         }}>
-          <TouchableOpacity
+          <Pressable
             style={styles.modalOverlay}
-            activeOpacity={1}
-            onPress={() => {
-              setShowAddModal(false);
-              resetForm();
+            onPress={(e) => {
+              // 阻止事件冒泡到外部
+              if (e.target === e.currentTarget) {
+                setShowAddModal(false);
+                resetForm();
+              }
             }}
           >
-            <View
+            <Pressable
               style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}
-              onStartShouldSetResponder={() => true}
+              onClick={(e) => e.stopPropagation()}
             >
               <ThemedText style={styles.modalTitle}>
                 {editingHabit ? '编辑习惯' : '添加新习惯'}
@@ -292,8 +295,8 @@ export const MicroHabitManager: React.FC<MicroHabitManagerProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
-            </View>
-          </TouchableOpacity>
+            </Pressable>
+          </Pressable>
         </Modal>
       </ThemedView>
     </Modal>
