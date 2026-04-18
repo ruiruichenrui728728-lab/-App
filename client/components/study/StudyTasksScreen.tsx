@@ -289,49 +289,62 @@ export const StudyTasksScreen: React.FC = () => {
                 <ThemedText style={[styles.periodTitle, { color: config.color }]}>
                   {getPeriodTitle(period)}
                 </ThemedText>
-                <View style={[styles.periodCountBadge, { backgroundColor: config.color + '15' }]}>
-                  <ThemedText style={[styles.periodCount, { color: config.color }]}>
-                    {totalPending > 0 ? `${totalPending} TO DO` : ''}
-                    {totalPending > 0 && totalCompleted > 0 && ' / '}
-                    {totalCompleted > 0 && `${totalCompleted} DONE`}
-                  </ThemedText>
-                </View>
               </View>
 
-              {/* 待完成任务 */}
-              {totalPending > 0 ? (
-                periodData.pending.map((item) => (
-                  <TaskCard
-                    key={item.id}
-                    task={item}
-                    onStatusChange={(status) => handleStatusChange(item.id, status)}
-                    onDelete={() => handleDirectDelete(item.id)}
-                  />
-                ))
-              ) : (
-                <View style={[styles.emptySection, { backgroundColor: config.color + '10' }]}>
-                  <ThemedText style={[styles.emptySectionText, { color: config.color }]}>
-                    该周期任务已全部完成！✓
-                  </ThemedText>
+              {/* TO DO 和 DONE 并排显示 */}
+              <View style={styles.taskColumnsContainer}>
+                {/* TO DO 列 */}
+                <View style={[styles.taskColumn, { backgroundColor: config.color + '08' }]}>
+                  <View style={[styles.columnHeader, { backgroundColor: config.color + '20' }]}>
+                    <ThemedText style={[styles.columnTitle, { color: config.color }]}>
+                      TO DO {totalPending > 0 && `(${totalPending})`}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.columnContent}>
+                    {totalPending > 0 ? (
+                      periodData.pending.map((item) => (
+                        <TaskCard
+                          key={item.id}
+                          task={item}
+                          onStatusChange={(status) => handleStatusChange(item.id, status)}
+                        />
+                      ))
+                    ) : (
+                      <View style={styles.columnEmpty}>
+                        <ThemedText style={[styles.columnEmptyText, { color: config.color }]}>
+                          ✓ 全部完成
+                        </ThemedText>
+                      </View>
+                    )}
+                  </View>
                 </View>
-              )}
 
-              {/* 已完成任务（折叠显示） */}
-              {totalCompleted > 0 && (
-                <View style={styles.completedSection}>
-                  <ThemedText style={[styles.completedLabel, { color: '#00b894' }]}>
-                    DONE ({totalCompleted})
-                  </ThemedText>
-                  {periodData.completed.map((item) => (
-                    <TaskCard
-                      key={item.id}
-                      task={item}
-                      onStatusChange={(status) => handleStatusChange(item.id, status)}
-                      onDelete={() => handleDirectDelete(item.id)}
-                    />
-                  ))}
+                {/* DONE 列 */}
+                <View style={[styles.taskColumn, { backgroundColor: '#00b89408' }]}>
+                  <View style={[styles.columnHeader, { backgroundColor: '#00b89420' }]}>
+                    <ThemedText style={[styles.columnTitle, { color: '#00b894' }]}>
+                      DONE {totalCompleted > 0 && `(${totalCompleted})`}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.columnContent}>
+                    {totalCompleted > 0 ? (
+                      periodData.completed.map((item) => (
+                        <TaskCard
+                          key={item.id}
+                          task={item}
+                          onStatusChange={(status) => handleStatusChange(item.id, status)}
+                        />
+                      ))
+                    ) : (
+                      <View style={styles.columnEmpty}>
+                        <ThemedText style={[styles.columnEmptyText, { color: '#00b894' }]}>
+                          暂无完成
+                        </ThemedText>
+                      </View>
+                    )}
+                  </View>
                 </View>
-              )}
+              </View>
             </View>
           );
         })}
@@ -556,6 +569,40 @@ const styles = StyleSheet.create({
   periodCount: {
     fontSize: 12,
     fontWeight: '500',
+  },
+  // 双栏布局样式
+  taskColumnsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    gap: 12,
+  },
+  taskColumn: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+    minHeight: 150,
+  },
+  columnHeader: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  columnTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  columnContent: {
+    padding: 8,
+  },
+  columnEmpty: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 20,
+  },
+  columnEmptyText: {
+    fontSize: 13,
+    opacity: 0.7,
   },
   completedSection: {
     marginTop: 8,
