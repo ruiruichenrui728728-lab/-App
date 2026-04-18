@@ -135,6 +135,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         >
           <ThemedText style={styles.deleteText}>×</ThemedText>
         </TouchableOpacity>
+
+        {/* Done 邮戳标记 - 仅已完成任务显示 */}
+        {task.status === 'completed' && (
+          <View style={styles.doneStamp}>
+            <ThemedText style={styles.doneStampText}>Done</ThemedText>
+            <ThemedText style={styles.doneStampStar}>★</ThemedText>
+          </View>
+        )}
       </View>
 
       {/* 学习内容编辑弹窗 */}
@@ -303,6 +311,34 @@ const styles = StyleSheet.create({
     fontSize: 24,
     color: '#e17055',
     fontWeight: '300',
+  },
+  // Done 邮戳样式
+  doneStamp: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(180, 180, 180, 0.15)',
+    borderWidth: 2,
+    borderColor: 'rgba(180, 180, 180, 0.4)',
+    borderStyle: 'dashed',
+    justifyContent: 'center',
+    alignItems: 'center',
+    transform: [{ rotate: '-12deg' }],
+  },
+  doneStampText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(150, 150, 150, 0.8)',
+    letterSpacing: 1,
+  },
+  doneStampStar: {
+    position: 'absolute',
+    top: 4,
+    fontSize: 8,
+    color: 'rgba(180, 180, 180, 0.6)',
   },
   // Modal styles
   modalOverlay: {
