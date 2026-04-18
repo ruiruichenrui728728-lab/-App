@@ -53,6 +53,8 @@ export const ReviewRemindersScreen: React.FC = () => {
   const [filterTab, setFilterTab] = useState<'today' | 'upcoming' | 'completed'>('today');
   const [showAddReminderModal, setShowAddReminderModal] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [selectedScheduleReminder, setSelectedScheduleReminder] = useState<ReviewReminder | null>(null);
 
   // 加载数据
   const loadData = useCallback(async () => {
@@ -104,6 +106,32 @@ export const ReviewRemindersScreen: React.FC = () => {
     } else {
       Alert.alert('复习完成', '没关系，温故知新，下次记得更牢！', [{ text: '好的' }]);
     }
+  };
+
+  // 查看复习时间表
+  const handleViewSchedule = (reminder: ReviewReminder) => {
+    setSelectedScheduleReminder(reminder);
+    setShowScheduleModal(true);
+  };
+
+  // 格式化日期时间
+  const formatDateTime = (date: Date): string => {
+    return dayjs(date).format('MM月DD日 HH:mm');
+  };
+
+  // 获取相对日期描述
+  const getRelativeDateLabel = (date: Date): string => {
+    const now = new Date();
+    const today = dayjs(now).startOf('day');
+    const targetDay = dayjs(date).startOf('day');
+    const diffDays = targetDay.diff(today, 'day');
+
+    if (diffDays === 0) return '今天';
+    if (diffDays === 1) return '明天';
+    if (diffDays === 2) return '后天';
+    if (diffDays < 7) return `${diffDays}天后`;
+    if (diffDays < 30) return `${Math.floor(diffDays / 7)}周后`;
+    return `${Math.floor(diffDays / 30)}个月后`;
   };
 
   // 添加复习任务
@@ -218,10 +246,18 @@ export const ReviewRemindersScreen: React.FC = () => {
     return date.getTime() < new Date().getTime();
   };
 
+  // 判断是否是指定的复习日期（今天）
+  const isReviewDay = (date: Date): boolean => {
+    const today = dayjs().format('YYYY-MM-DD');
+    const reviewDay = dayjs(date).format('YYYY-MM-DD');
+    return today === reviewDay;
+  };
+
   // 渲染复习卡片
   const renderReminderCard = ({ item }: { item: ReviewReminder }) => {
     const urgent = isUrgent(item.nextReviewAt);
     const overdue = isOverdue(item.nextReviewAt);
+    const isToday = isReviewDay(item.nextReviewAt);
     const progress = ((item.totalReviews - item.successfulReviews) / item.totalReviews) * 100;
     const currentPoint = item.reviewTimes[item.currentReviewIndex];
 
@@ -247,6 +283,8 @@ export const ReviewRemindersScreen: React.FC = () => {
                   ? EBBINGHAUS_COLORS.warning + '20'
                   : urgent
                   ? EBBINGHAUS_COLORS.accent + '20'
+                  : isToday
+                  ? EBBINGHAUS_COLORS.success + '20'
                   : EBBINGHAUS_COLORS.secondary + '20',
               },
             ]}
@@ -259,11 +297,13 @@ export const ReviewRemindersScreen: React.FC = () => {
                     ? EBBINGHAUS_COLORS.warning
                     : urgent
                     ? EBBINGHAUS_COLORS.accent
+                    : isToday
+                    ? EBBINGHAUS_COLORS.success
                     : EBBINGHAUS_COLORS.secondary,
                 },
               ]}
             >
-              {overdue ? '!' : ''}{formatTimeDiff(item.nextReviewAt)}
+              {overdue ? '!' : ''}{isToday ? '今日复习' : formatTimeDiff(item.nextReviewAt)}
             </ThemedText>
           </View>
         </View>
@@ -318,20 +358,38 @@ export const ReviewRemindersScreen: React.FC = () => {
               >
                 <ThemedText style={styles.addContentBtnText}>添加笔记</ThemedText>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.scheduleBtn]}
+                onPress={() => handleViewSchedule(item)}
+              >
+                <ThemedText style={styles.scheduleBtnText}>复习时间表</ThemedText>
+              </TouchableOpacity>
             </>
           )}
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.forgotBtn]}
-            onPress={() => handleReviewComplete(item.id, false)}
-          >
-            <ThemedText style={styles.forgotBtnText}>有点忘了</ThemedText>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.rememberedBtn]}
-            onPress={() => handleReviewComplete(item.id, true)}
-          >
-            <ThemedText style={styles.rememberedBtnText}>记住了</ThemedText>
-          </TouchableOpacity>
+          
+          {/* 只有在指定的复习日期（今天）才能点击复习按钮 */}
+          {isToday ? (
+            <>
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.forgotBtn]}
+                onPress={() => handleReviewComplete(item.id, false)}
+              >
+                <ThemedText style={styles.forgotBtnText}>有点忘了</ThemedText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.rememberedBtn]}
+                onPress={() => handleReviewComplete(item.id, true)}
+              >
+                <ThemedText style={styles.rememberedBtnText}>记住了</ThemedText>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <View style={[styles.actionBtn, styles.waitingReviewBtn]}>
+              <ThemedText style={styles.waitingReviewText}>
+                {dayjs(item.nextReviewAt).format('MM/DD')} 可复习
+              </ThemedText>
+            </View>
+          )}
         </View>
       </View>
     );
@@ -600,14 +658,14 @@ export const ReviewRemindersScreen: React.FC = () => {
             
             <View style={styles.addContentActions}>
               <TouchableOpacity
-                style={[styles.addContentBtn, styles.addContentCancelBtn]}
+                style={[styles.modalContentBtn, styles.addContentCancelBtn]}
                 onPress={() => setShowAddContentModal(false)}
               >
                 <ThemedText style={styles.addContentCancelBtnText}>取消</ThemedText>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[
-                  styles.addContentBtn, 
+                  styles.modalContentBtn, 
                   styles.addContentSubmitBtn,
                   { backgroundColor: newContent.trim() ? EBBINGHAUS_COLORS.primary : '#ccc' }
                 ]}
@@ -616,6 +674,157 @@ export const ReviewRemindersScreen: React.FC = () => {
               >
                 <ThemedText style={styles.addContentSubmitBtnText}>保存</ThemedText>
               </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 复习时间表弹窗 */}
+      <Modal
+        visible={showScheduleModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowScheduleModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.scheduleModal, { backgroundColor: theme.cardBackground }]}>
+            <View style={styles.scheduleHeader}>
+              <View>
+                <ThemedText style={styles.scheduleTitle}>复习时间表</ThemedText>
+                {selectedScheduleReminder && (
+                  <ThemedText style={styles.scheduleSubtitle} numberOfLines={1}>
+                    {selectedScheduleReminder.taskTitle}
+                  </ThemedText>
+                )}
+              </View>
+              <TouchableOpacity onPress={() => setShowScheduleModal(false)}>
+                <ThemedText style={styles.closeButton}>×</ThemedText>
+              </TouchableOpacity>
+            </View>
+
+            {/* 艾宾浩斯曲线说明 */}
+            <View style={[styles.scheduleInfo, { backgroundColor: EBBINGHAUS_COLORS.primary + '10' }]}>
+              <ThemedText style={[styles.scheduleInfoText, { color: EBBINGHAUS_COLORS.primary }]}>
+                根据艾宾浩斯记忆曲线，科学安排复习时间，记得更牢固！
+              </ThemedText>
+            </View>
+
+            {/* 复习时间线 */}
+            <ScrollView style={styles.scheduleList}>
+              {selectedScheduleReminder?.reviewTimes.map((point, index) => {
+                const isCompleted = point.isCompleted;
+                const isCurrent = index === selectedScheduleReminder.currentReviewIndex;
+                const isPast = point.reviewAt.getTime() < new Date().getTime() && !isCompleted;
+
+                return (
+                  <View key={index} style={styles.scheduleItem}>
+                    {/* 时间线 */}
+                    <View style={styles.timelineContainer}>
+                      <View
+                        style={[
+                          styles.timelineDot,
+                          {
+                            backgroundColor: isCompleted
+                              ? EBBINGHAUS_COLORS.success
+                              : isCurrent
+                              ? EBBINGHAUS_COLORS.primary
+                              : isPast
+                              ? EBBINGHAUS_COLORS.warning
+                              : EBBINGHAUS_COLORS.secondary,
+                          },
+                        ]}
+                      >
+                        {isCompleted ? (
+                          <ThemedText style={styles.checkmark}>✓</ThemedText>
+                        ) : isCurrent ? (
+                          <ThemedText style={styles.currentDot}>●</ThemedText>
+                        ) : (
+                          <ThemedText style={styles.dotNumber}>{index + 1}</ThemedText>
+                        )}
+                      </View>
+                      {index < (selectedScheduleReminder?.reviewTimes.length || 0) - 1 && (
+                        <View
+                          style={[
+                            styles.timelineLine,
+                            {
+                              backgroundColor: isCompleted
+                                ? EBBINGHAUS_COLORS.success
+                                : theme.border,
+                            },
+                          ]}
+                        />
+                      )}
+                    </View>
+
+                    {/* 内容 */}
+                    <View style={[styles.scheduleContent, { backgroundColor: theme.background }]}>
+                      <View style={styles.scheduleRow}>
+                        <ThemedText style={styles.scheduleLabel}>
+                          第 {index + 1} 轮复习
+                        </ThemedText>
+                        {isCurrent && (
+                          <View style={[styles.currentBadge, { backgroundColor: EBBINGHAUS_COLORS.primary + '20' }]}>
+                            <ThemedText style={[styles.currentBadgeText, { color: EBBINGHAUS_COLORS.primary }]}>
+                              即将复习
+                            </ThemedText>
+                          </View>
+                        )}
+                        {isCompleted && (
+                          <View style={[styles.completedBadge, { backgroundColor: EBBINGHAUS_COLORS.success + '20' }]}>
+                            <ThemedText style={[styles.completedBadgeText, { color: EBBINGHAUS_COLORS.success }]}>
+                              已完成
+                            </ThemedText>
+                          </View>
+                        )}
+                      </View>
+                      <ThemedText style={styles.scheduleTimeLabel}>{point.label}</ThemedText>
+                      <ThemedText style={styles.scheduleDate}>
+                        {formatDateTime(point.reviewAt)}
+                        <ThemedText style={styles.relativeDate}> ({getRelativeDateLabel(point.reviewAt)})</ThemedText>
+                      </ThemedText>
+                      <View style={styles.retentionRow}>
+                        <ThemedText style={styles.retentionLabel}>预计记忆率：</ThemedText>
+                        <View style={styles.retentionBarContainer}>
+                          <View
+                            style={[
+                              styles.retentionBar,
+                              {
+                                width: `${point.retentionRate}%`,
+                                backgroundColor: point.retentionRate > 70
+                                  ? EBBINGHAUS_COLORS.success
+                                  : point.retentionRate > 40
+                                  ? EBBINGHAUS_COLORS.accent
+                                  : EBBINGHAUS_COLORS.warning,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <ThemedText
+                          style={[
+                            styles.retentionValue,
+                            {
+                              color: point.retentionRate > 70
+                                ? EBBINGHAUS_COLORS.success
+                                : point.retentionRate > 40
+                                ? EBBINGHAUS_COLORS.accent
+                                : EBBINGHAUS_COLORS.warning,
+                            },
+                          ]}
+                        >
+                          {point.retentionRate}%
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            {/* 底部说明 */}
+            <View style={[styles.scheduleFooter, { borderTopColor: theme.border }]}>
+              <ThemedText style={styles.footerText}>
+                💡 提示：每次复习后，记忆留存率会逐步提高，坚持完成所有复习轮次！
+              </ThemedText>
             </View>
           </View>
         </View>
@@ -793,6 +1002,16 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#fff',
   },
+  waitingReviewBtn: {
+    backgroundColor: 'rgba(0,0,0,0.08)',
+    flex: 1,
+  },
+  waitingReviewText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#999',
+    textAlign: 'center',
+  },
   addContentBtn: {
     backgroundColor: EBBINGHAUS_COLORS.primary,
   },
@@ -823,7 +1042,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  addContentBtn: {
+  modalContentBtn: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 8,
@@ -1015,5 +1234,169 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#fff',
     fontWeight: '600',
+  },
+  // 复习时间表弹窗样式
+  scheduleBtn: {
+    backgroundColor: EBBINGHAUS_COLORS.secondary + '20',
+  },
+  scheduleBtnText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: EBBINGHAUS_COLORS.secondary,
+  },
+  scheduleModal: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '85%',
+  },
+  scheduleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  scheduleTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  scheduleSubtitle: {
+    fontSize: 14,
+    opacity: 0.7,
+    maxWidth: 250,
+  },
+  scheduleInfo: {
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  scheduleInfoText: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  scheduleList: {
+    flex: 1,
+  },
+  scheduleItem: {
+    flexDirection: 'row',
+    marginBottom: 0,
+  },
+  timelineContainer: {
+    width: 40,
+    alignItems: 'center',
+  },
+  timelineDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkmark: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  currentDot: {
+    color: '#fff',
+    fontSize: 12,
+  },
+  dotNumber: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    minHeight: 60,
+    marginVertical: 4,
+  },
+  scheduleContent: {
+    flex: 1,
+    marginLeft: 12,
+    marginBottom: 16,
+    padding: 14,
+    borderRadius: 12,
+  },
+  scheduleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  scheduleLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  currentBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  currentBadgeText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  completedBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  completedBadgeText: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  scheduleTimeLabel: {
+    fontSize: 13,
+    opacity: 0.7,
+    marginBottom: 4,
+  },
+  scheduleDate: {
+    fontSize: 14,
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+  relativeDate: {
+    fontSize: 12,
+    opacity: 0.6,
+    fontWeight: '400',
+  },
+  retentionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  retentionLabel: {
+    fontSize: 12,
+    opacity: 0.7,
+  },
+  retentionBarContainer: {
+    flex: 1,
+    height: 6,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    borderRadius: 3,
+    marginHorizontal: 8,
+    overflow: 'hidden',
+  },
+  retentionBar: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  retentionValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    minWidth: 36,
+    textAlign: 'right',
+  },
+  scheduleFooter: {
+    paddingTop: 16,
+    borderTopWidth: 1,
+    marginTop: 8,
+  },
+  footerText: {
+    fontSize: 13,
+    opacity: 0.8,
+    textAlign: 'center',
   },
 });
