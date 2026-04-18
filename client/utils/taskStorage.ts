@@ -1,5 +1,12 @@
 import { StorageAdapter } from './storageAdapter';
-import { StudyTask, Subject, DEFAULT_SUBJECTS, ReviewMode } from '@/types/studyTask';
+import {
+  StudyTask,
+  Subject,
+  DEFAULT_SUBJECTS,
+  ReviewMode,
+  PlanPeriod,
+  getDefaultDueDate,
+} from '@/types/studyTask';
 import { ReviewReminderStorage } from './reviewReminderStorage';
 
 const TASKS_STORAGE_KEY = '@study_tasks';
@@ -17,6 +24,9 @@ export class TaskStorage {
           ...task,
           createdAt: new Date(task.createdAt),
           completedAt: task.completedAt ? new Date(task.completedAt) : undefined,
+          dueDate: task.dueDate ? new Date(task.dueDate) : undefined,
+          // 兼容旧数据：没有 planPeriod 的任务默认为日计划
+          planPeriod: task.planPeriod || 'daily',
         }));
       }
       return [];
@@ -45,6 +55,8 @@ export class TaskStorage {
     studyContent?: string;
     reviewMode: ReviewMode;
     customReviewCycles?: number[];
+    planPeriod: PlanPeriod;
+    dueDate?: Date;
   }): Promise<StudyTask> {
     const tasks = await this.getTasks();
     const newTask: StudyTask = {
@@ -56,6 +68,8 @@ export class TaskStorage {
       studyContent: task.studyContent,
       reviewMode: task.reviewMode,
       customReviewCycles: task.customReviewCycles,
+      planPeriod: task.planPeriod || 'daily',
+      dueDate: task.dueDate || getDefaultDueDate(task.planPeriod || 'daily'),
       id: Date.now().toString(),
       status: 'pending',
       createdAt: new Date(),
