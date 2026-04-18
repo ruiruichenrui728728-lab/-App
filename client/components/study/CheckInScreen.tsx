@@ -21,7 +21,10 @@ import { Calendar } from './Calendar';
 import { AchievementCard } from './AchievementCard';
 import { CheckInRecord, Achievement, WeeklySummary } from '@/types/checkIn';
 import { ReviewReminderStorage } from '@/utils/reviewReminderStorage';
-import { ReviewReminder } from '@/types/studyTask';
+import { ReviewReminder, MicroHabit } from '@/types/studyTask';
+import { MicroHabitStorage } from '@/utils/microHabitStorage';
+import { MicroHabitCard } from './MicroHabitCard';
+import { MicroHabitManager } from './MicroHabitManager';
 import dayjs from 'dayjs';
 
 // 激励话语表情
@@ -55,6 +58,11 @@ export const CheckInScreen: React.FC = () => {
     checkIn?: { completedTaskCount: number; totalTaskCount: number };
     reviews?: { taskTitle: string; subject: string; nextReviewTime: string }[];
   } | null>(null);
+
+  // 微习惯相关状态
+  const [microHabits, setMicroHabits] = useState<MicroHabit[]>([]);
+  const [showMicroHabitManager, setShowMicroHabitManager] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<MicroHabit | null>(null);
 
   // Web 环境的按钮引用
   const webButtonRef = useRef<HTMLButtonElement>(null);
@@ -154,11 +162,27 @@ export const CheckInScreen: React.FC = () => {
       const achievementList = await CheckInStorage.getAchievements();
       setAchievements(achievementList);
 
+      // 加载微习惯
+      const habits = await MicroHabitStorage.getHabits();
+      setMicroHabits(habits);
+
       // 加载当月复习数据
       await loadReviewDataForMonth(currentMonth);
     } catch (error) {
       console.error('[CheckIn] loadData error:', error);
     }
+  };
+
+  // 微习惯打卡
+  const handleMicroHabitCheckIn = async (habitId: string) => {
+    await MicroHabitStorage.checkIn(habitId);
+    const habits = await MicroHabitStorage.getHabits();
+    setMicroHabits(habits);
+  };
+
+  // 打开微习惯编辑
+  const handleEditMicroHabit = (habit: MicroHabit) => {
+    setEditingHabit(habit);
   };
 
   useEffect(() => {
@@ -380,6 +404,47 @@ export const CheckInScreen: React.FC = () => {
           </View>
         )}
 
+        {/* 微习惯养成打卡区域 */}
+        <View style={styles.microHabitHeader}>
+          <ThemedText style={styles.sectionHeader}>🌱 微习惯养成</ThemedText>
+          <TouchableOpacity
+            style={[styles.manageHabitBtn, { backgroundColor: theme.primary + '15' }]}
+            onPress={() => setShowMicroHabitManager(true)}
+          >
+            <Text style={[styles.manageHabitText, { color: theme.primary }]}>
+              管理习惯
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {microHabits.length === 0 ? (
+          <View style={[styles.emptyMicroHabit, { backgroundColor: theme.cardBackground }]}>
+            <Text style={styles.emptyHabitIcon}>🌱</Text>
+            <ThemedText style={styles.emptyHabitTitle}>还没有微习惯</ThemedText>
+            <ThemedText style={styles.emptyHabitSubtitle}>
+              培养小习惯，成就大未来
+            </ThemedText>
+            <ThemedText style={styles.emptyHabitDesc}>
+              每个习惯以10天为一个小周期，一年共有36个周期
+            </ThemedText>
+            <TouchableOpacity
+              style={[styles.addHabitBtn, { backgroundColor: theme.primary }]}
+              onPress={() => setShowMicroHabitManager(true)}
+            >
+              <Text style={styles.addHabitBtnText}>+ 添加第一个习惯</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          microHabits.map((habit) => (
+            <MicroHabitCard
+              key={habit.id}
+              habit={habit}
+              onCheckIn={handleMicroHabitCheckIn}
+              onManage={() => setShowMicroHabitManager(true)}
+            />
+          ))
+        )}
+
         <ThemedText style={styles.sectionHeader}>📅 {t('checkIn.calendar')}</ThemedText>
         <Calendar
           currentMonth={currentMonth}
@@ -498,6 +563,21 @@ export const CheckInScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* 微习惯管理弹窗 */}
+      <MicroHabitManager
+        visible={showMicroHabitManager}
+        onClose={() => {
+          setShowMicroHabitManager(false);
+          setEditingHabit(null);
+        }}
+        onHabitsChange={async () => {
+          const habits = await MicroHabitStorage.getHabits();
+          setMicroHabits(habits);
+        }}
+        editingHabit={editingHabit}
+        onEditHabit={setEditingHabit}
+      />
     </ThemedView>
   );
 };
@@ -635,6 +715,60 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginBottom: 8,
     marginTop: 8,
+  },
+  // 微习惯相关样式
+  microHabitHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginBottom: 8,
+    marginTop: 16,
+  },
+  manageHabitBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  manageHabitText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  emptyMicroHabit: {
+    marginHorizontal: 16,
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+  },
+  emptyHabitIcon: {
+    fontSize: 48,
+    marginBottom: 12,
+  },
+  emptyHabitTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  emptyHabitSubtitle: {
+    fontSize: 14,
+    opacity: 0.7,
+    marginBottom: 4,
+  },
+  emptyHabitDesc: {
+    fontSize: 12,
+    opacity: 0.5,
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  addHabitBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  addHabitBtnText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   achievementHeader: {
     flexDirection: 'row',
