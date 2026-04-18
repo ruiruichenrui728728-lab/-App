@@ -58,6 +58,7 @@ interface TaskFormProps {
     planPeriod: PlanPeriod;
     dueDate?: Date;
   }>;
+  onSubjectsChange?: () => void;
 }
 
 export const TaskForm: React.FC<TaskFormProps> = ({
@@ -65,6 +66,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   onClose,
   onSubmit,
   initialData,
+  onSubjectsChange,
 }) => {
   const { theme } = useTheme();
   const [subjects, setSubjects] = useState<Subject[]>(DEFAULT_SUBJECTS);
@@ -627,7 +629,10 @@ export const TaskForm: React.FC<TaskFormProps> = ({
           <SubjectManager
             visible={showSubjectManager}
             onClose={() => setShowSubjectManager(false)}
-            onSubjectsChange={loadSubjects}
+            onSubjectsChange={() => {
+              loadSubjects();
+              onSubjectsChange?.();
+            }}
           />
         </View>
       </View>
