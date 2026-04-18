@@ -20,7 +20,7 @@ export const en = {
     me: 'Profile',
   },
   study: {
-    title: 'Study Tasks',
+    title: 'Daily Overview',
     addTask: 'Add Task',
     emptyTitle: 'No Tasks',
     emptySubtitle: 'Tap + to add study tasks',
