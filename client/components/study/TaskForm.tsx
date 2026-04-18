@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   TextInput,
@@ -23,7 +23,10 @@ import {
   TimeUnit,
   TIME_UNIT_CONFIG,
   convertToMinutes,
+  Subject,
 } from '@/types/studyTask';
+import { TaskStorage } from '@/utils/taskStorage';
+import { SubjectManager } from './SubjectManager';
 
 interface TaskFormProps {
   visible: boolean;
@@ -57,6 +60,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   initialData,
 }) => {
   const { theme } = useTheme();
+  const [subjects, setSubjects] = useState<Subject[]>(DEFAULT_SUBJECTS);
+  const [showSubjectManager, setShowSubjectManager] = useState(false);
   const [title, setTitle] = useState(initialData?.title || '');
   const [subject, setSubject] = useState(initialData?.subject || DEFAULT_SUBJECTS[0].name);
   const [difficulty, setDifficulty] = useState<StudyTask['difficulty']>(
@@ -76,6 +81,23 @@ export const TaskForm: React.FC<TaskFormProps> = ({
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [customValue, setCustomValue] = useState(1);
   const [customUnit, setCustomUnit] = useState<TimeUnit>('days');
+
+  // 加载科目列表
+  useEffect(() => {
+    loadSubjects();
+  }, []);
+
+  const loadSubjects = async () => {
+    const list = await TaskStorage.getSubjects();
+    setSubjects(list);
+  };
+
+  // 确保当前选中的科目存在
+  useEffect(() => {
+    if (!subjects.find((s) => s.name === subject)) {
+      setSubject(subjects[0]?.name || DEFAULT_SUBJECTS[0].name);
+    }
+  }, [subjects]);
 
   // 切换自定义复习周期
   const toggleCustomCycle = (value: number) => {
@@ -172,15 +194,20 @@ export const TaskForm: React.FC<TaskFormProps> = ({
 
             {/* 科目选择 */}
             <View style={styles.inputGroup}>
-              <ThemedText style={styles.label}>科目</ThemedText>
+              <View style={styles.labelRow}>
+                <ThemedText style={styles.label}>科目</ThemedText>
+                <TouchableOpacity onPress={() => setShowSubjectManager(true)}>
+                  <Text style={[styles.manageLink, { color: theme.primary }]}>管理科目</Text>
+                </TouchableOpacity>
+              </View>
               <View style={[styles.pickerContainer, { backgroundColor: theme.background, borderColor: theme.border }]}>
                 <Picker
                   selectedValue={subject}
-                  onValueChange={setSubject}
+                  onValueChange={(val) => setSubject(val as string)}
                   style={{ color: theme.text }}
                   dropdownIconColor={theme.text}
                 >
-                  {DEFAULT_SUBJECTS.map((s) => (
+                  {subjects.map((s) => (
                     <Picker.Item key={s.id} label={s.name} value={s.name} />
                   ))}
                 </Picker>
@@ -572,6 +599,13 @@ export const TaskForm: React.FC<TaskFormProps> = ({
               </View>
             </View>
           </Modal>
+
+          {/* 科目管理 Modal */}
+          <SubjectManager
+            visible={showSubjectManager}
+            onClose={() => setShowSubjectManager(false)}
+            onSubjectsChange={loadSubjects}
+          />
         </View>
       </View>
     </Modal>
@@ -615,6 +649,16 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginBottom: 8,
     opacity: 0.8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  manageLink: {
+    fontSize: 13,
+    fontWeight: '500',
   },
   textInput: {
     borderWidth: 1,
