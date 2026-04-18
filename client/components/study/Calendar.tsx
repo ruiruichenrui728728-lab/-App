@@ -223,7 +223,7 @@ export const Calendar: React.FC<CalendarProps> = ({
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#fdcb6e' }]} />
-          <ThemedText style={styles.legendText}><50%</ThemedText>
+          <ThemedText style={styles.legendText}>{'<50%'}</ThemedText>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: EBBINGHAUS_COLORS.review + '60' }]} />
