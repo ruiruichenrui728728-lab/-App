@@ -79,12 +79,6 @@ export default function WelcomeScreen() {
 
   return (
     <View style={styles.container}>
-      {/* 顶部跳过按钮 */}
-      <TouchableOpacity style={styles.skipButton} onPress={() => router.push('/login-form')}>
-        <Text style={styles.skipText}>跳过</Text>
-        <FontAwesome6 name="chevron-right" size={14} color={COLORS.textLight} />
-      </TouchableOpacity>
-
       {/* 品牌标识 */}
       <View style={styles.brandContainer}>
         <View style={styles.logoContainer}>
@@ -141,18 +135,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.accent,
     paddingHorizontal: 24,
-  },
-  skipButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-    paddingVertical: 16,
-    paddingTop: 50,
-  },
-  skipText: {
-    fontSize: 15,
-    color: COLORS.textLight,
-    marginRight: 4,
   },
   brandContainer: {
     flexDirection: 'row',
