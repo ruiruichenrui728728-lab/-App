@@ -38,6 +38,10 @@ export const TaskCard: React.FC<TaskCardProps> = ({
     }
   };
 
+  // pending 状态使用特殊的图标表示可点击完成
+  const getPendingIcon = () => '✓';
+  const getPendingColor = () => theme.primary;
+
   const getStatusColor = (status: StudyTask['status']) => {
     switch (status) {
       case 'pending':
@@ -51,12 +55,25 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
   const cycleStatus = () => {
     if (task.status === 'pending') {
-      onStatusChange('in_progress');
+      // pending 状态：直接完成
+      onStatusChange('completed');
     } else if (task.status === 'in_progress') {
-      // 显示学习内容编辑弹窗
+      // in_progress 状态：显示学习内容编辑弹窗
       setShowContentModal(true);
     } else {
+      // completed 状态：取消完成，回到 pending
       onStatusChange('pending');
+    }
+  };
+
+  // 获取点击状态按钮时的提示文本
+  const getStatusHint = () => {
+    if (task.status === 'pending') {
+      return '点击完成';
+    } else if (task.status === 'in_progress') {
+      return '点击完成';
+    } else {
+      return '点击取消';
     }
   };
 
@@ -69,13 +86,29 @@ export const TaskCard: React.FC<TaskCardProps> = ({
     <>
       <View style={[styles.card, { backgroundColor: theme.cardBackground }]}>
         <TouchableOpacity
-          style={styles.statusButton}
+          style={[
+            styles.statusButton,
+            task.status === 'pending' && styles.pendingStatusButton,
+            task.status === 'pending' && { borderColor: theme.primary },
+          ]}
           onPress={cycleStatus}
           activeOpacity={0.7}
         >
-          <ThemedText style={[styles.statusIcon, { color: getStatusColor(task.status) }]}>
-            {getStatusIcon(task.status)}
+          <ThemedText
+            style={[
+              styles.statusIcon,
+              { color: getStatusColor(task.status) },
+              task.status === 'pending' && { color: theme.primary },
+            ]}
+          >
+            {task.status === 'pending' ? getPendingIcon() : getStatusIcon(task.status)}
           </ThemedText>
+          {/* 悬停提示 */}
+          {task.status === 'pending' && (
+            <View style={[styles.tapHint, { backgroundColor: theme.primary }]}>
+              <ThemedText style={styles.tapHintText}>完成</ThemedText>
+            </View>
+          )}
         </TouchableOpacity>
 
         <View style={styles.content}>
@@ -217,6 +250,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     padding: 16,
+    paddingBottom: 20,
     marginHorizontal: 16,
     marginVertical: 6,
     borderRadius: 12,
@@ -227,13 +261,33 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statusButton: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: 4,
+  },
+  pendingStatusButton: {
+    borderWidth: 2,
+    backgroundColor: 'transparent',
   },
   statusIcon: {
-    fontSize: 24,
+    fontSize: 22,
+  },
+  tapHint: {
+    position: 'absolute',
+    bottom: -28,
+    left: '50%',
+    marginLeft: -24,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  tapHintText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '600',
   },
   content: {
     flex: 1,
