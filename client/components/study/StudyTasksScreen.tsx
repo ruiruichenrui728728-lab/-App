@@ -254,9 +254,9 @@ export const StudyTasksScreen: React.FC = () => {
                 </ThemedText>
                 <View style={[styles.periodCountBadge, { backgroundColor: config.color + '15' }]}>
                   <ThemedText style={[styles.periodCount, { color: config.color }]}>
-                    {totalPending > 0 ? `${totalPending}待完成` : ''}
+                    {totalPending > 0 ? `${totalPending} TO DO` : ''}
                     {totalPending > 0 && totalCompleted > 0 && ' / '}
-                    {totalCompleted > 0 && `${totalCompleted}已完成`}
+                    {totalCompleted > 0 && `${totalCompleted} DONE`}
                   </ThemedText>
                 </View>
               </View>
@@ -283,7 +283,7 @@ export const StudyTasksScreen: React.FC = () => {
               {totalCompleted > 0 && (
                 <View style={styles.completedSection}>
                   <ThemedText style={[styles.completedLabel, { color: '#00b894' }]}>
-                    已完成 ({totalCompleted})
+                    DONE ({totalCompleted})
                   </ThemedText>
                   {periodData.completed.map((item) => (
                     <TaskCard
