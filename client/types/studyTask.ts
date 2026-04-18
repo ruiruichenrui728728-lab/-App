@@ -3,6 +3,20 @@
 // 复习模式类型
 export type ReviewMode = 'ebbinghaus' | 'custom';
 
+// 计划周期类型
+export type PlanPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+// 计划周期配置
+export const PLAN_PERIOD_CONFIG = {
+  daily: { label: '日计划', icon: '📅', color: '#00b894' },
+  weekly: { label: '周计划', icon: '📆', color: '#0984e3' },
+  monthly: { label: '月计划', icon: '🗓️', color: '#6c5ce7' },
+  yearly: { label: '年计划', icon: '🎯', color: '#e17055' },
+};
+
+// 获取周期的排序顺序
+export const PLAN_PERIOD_ORDER: PlanPeriod[] = ['daily', 'weekly', 'monthly', 'yearly'];
+
 // 自定义复习周期项
 export interface CustomReviewCycle {
   value: number; // 分钟数
@@ -51,13 +65,17 @@ export interface StudyTask {
   status: 'pending' | 'in_progress' | 'completed';
   createdAt: Date;
   completedAt?: Date;
-  isDaily: boolean; // 是否是每日任务
+  isDaily: boolean; // 是否是每日任务（兼容旧数据）
   // 新增：学习内容记录
   studyContent?: string; // 记录的学习内容/笔记
   // 复习模式
   reviewMode: ReviewMode;
   // 自定义复习周期（仅当 reviewMode 为 custom 时使用）
   customReviewCycles?: number[]; // 分钟数数组
+  // 计划周期
+  planPeriod: PlanPeriod; // 计划所属周期：日/周/月/年
+  // 计划到期时间（用于判断任务是否属于当前周期）
+  dueDate?: Date;
 }
 
 export interface Subject {
@@ -211,3 +229,83 @@ export const DIFFICULTY_CONFIG = {
   medium: { label: '中等', color: '#fdcb6e' },
   hard: { label: '困难', color: '#e17055' },
 };
+
+// 计算周期边界日期
+export function getPeriodBounds(period: PlanPeriod, date: Date = new Date()): { start: Date; end: Date } {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  
+  switch (period) {
+    case 'daily':
+      return { start: new Date(d), end: new Date(d.getTime() + 24 * 60 * 60 * 1000 - 1) };
+    case 'weekly': {
+      // 周一为开始
+      const dayOfWeek = d.getDay() || 7;
+      const monday = new Date(d);
+      monday.setDate(d.getDate() - dayOfWeek + 1);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 7);
+      return { start: monday, end: new Date(sunday.getTime() - 1) };
+    }
+    case 'monthly': {
+      const start = new Date(d.getFullYear(), d.getMonth(), 1);
+      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+      return { start, end };
+    }
+    case 'yearly': {
+      const start = new Date(d.getFullYear(), 0, 1);
+      const end = new Date(d.getFullYear(), 11, 31, 23, 59, 59, 999);
+      return { start, end };
+    }
+  }
+}
+
+// 检查任务是否属于指定周期
+export function isTaskInPeriod(task: StudyTask, period: PlanPeriod, referenceDate: Date = new Date()): boolean {
+  // 如果任务已完成且有完成日期，检查完成日期
+  if (task.status === 'completed' && task.completedAt) {
+    const completedDate = new Date(task.completedAt);
+    const bounds = getPeriodBounds(period, completedDate);
+    return completedDate >= bounds.start && completedDate <= bounds.end;
+  }
+  
+  // 如果有到期日期，检查到期日期
+  if (task.dueDate) {
+    const dueDate = new Date(task.dueDate);
+    const bounds = getPeriodBounds(period, referenceDate);
+    return dueDate >= bounds.start && dueDate <= bounds.end;
+  }
+  
+  // 否则根据创建日期判断
+  const createdDate = new Date(task.createdAt);
+  const bounds = getPeriodBounds(period, referenceDate);
+  return createdDate >= bounds.start && createdDate <= bounds.end;
+}
+
+// 获取周期的显示标题
+export function getPeriodTitle(period: PlanPeriod, date: Date = new Date()): string {
+  const config = PLAN_PERIOD_CONFIG[period];
+  const d = new Date(date);
+  
+  switch (period) {
+    case 'daily':
+      return `${d.getMonth() + 1}月${d.getDate()}日 ${config.label}`;
+    case 'weekly': {
+      const bounds = getPeriodBounds(period, date);
+      const startMonth = bounds.start.getMonth() + 1;
+      const startDay = bounds.start.getDate();
+      const endDay = bounds.end.getDate();
+      return `${startMonth}月${startDay}-${endDay}日 ${config.label}`;
+    }
+    case 'monthly':
+      return `${d.getFullYear()}年${d.getMonth() + 1}月 ${config.label}`;
+    case 'yearly':
+      return `${d.getFullYear()}年 ${config.label}`;
+  }
+}
+
+// 获取周期的默认到期日期
+export function getDefaultDueDate(period: PlanPeriod, baseDate: Date = new Date()): Date {
+  const bounds = getPeriodBounds(period, baseDate);
+  return bounds.end;
+}
