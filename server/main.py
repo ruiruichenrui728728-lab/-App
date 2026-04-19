@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Depends, UploadFile, File, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
@@ -78,6 +78,17 @@ class RecordUpdate(BaseModel):
 @app.get("/api/v1/health")
 async def health_check():
     return {"status": "ok"}
+
+
+# ============== 文件下载 ==============
+
+@app.get("/api/v1/downloads/{file_key}")
+async def download_file(file_key: str):
+    """下载录音文件"""
+    file_path = f"./uploads/{file_key}"
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="文件不存在")
+    return FileResponse(file_path)
 
 
 # ============== 录音记录 CRUD ==============

@@ -144,5 +144,56 @@ export const createStyles = (theme: Theme) => {
       fontSize: 16,
       fontWeight: '600',
     },
+    // 录音播放器样式
+    audioPlayerContainer: {
+      marginBottom: Spacing.xl,
+    },
+    audioPlayer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#FFFFFF',
+      borderRadius: 24,
+      padding: 16,
+      shadowColor: '#D1D9E6',
+      shadowOffset: { width: 6, height: 6 },
+      shadowOpacity: 0.7,
+      shadowRadius: 8,
+    },
+    playButton: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: theme.primary,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    progressContainer: {
+      flex: 1,
+      marginHorizontal: 16,
+    },
+    progressBar: {
+      height: 6,
+      backgroundColor: '#E8E8EB',
+      borderRadius: 3,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      backgroundColor: theme.primary,
+      borderRadius: 3,
+    },
+    timeContainer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 4,
+    },
+    downloadAudioButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: '#F0F0F3',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
   });
 };

@@ -1,6 +1,20 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { LLMClient, Config } from "coze-coding-dev-sdk";
+import * as path from "path";
+import * as fs from "fs";
+
+// 读取配置文件
+const configPath = path.join(process.cwd(), "config.json");
+function readConfig() {
+  try {
+    if (fs.existsSync(configPath)) {
+      return JSON.parse(fs.readFileSync(configPath, "utf-8"));
+    }
+  } catch (e) {
+    console.error("读取配置失败:", e);
+  }
+  return { dashscope_api_key: "", dashscope_model: "qwen-plus" };
+}
 
 const router = Router();
 
@@ -52,25 +66,54 @@ router.post("/generate-tasks", async (req: Request, res: Response) => {
       return;
     }
 
-    const config = new Config();
-    const client = new LLMClient(config);
+    // 读取配置
+    const config = readConfig();
+    const apiKey = config.dashscope_api_key;
+    const model = config.dashscope_model || "qwen-plus";
+
+    if (!apiKey) {
+      res.status(500).json({ error: "API Key未配置，请在设置页面配置阿里云百炼 API Key" });
+      return;
+    }
 
     const messages = [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: userInput },
     ];
 
-    const response = await client.invoke(messages, {
-      model: "doubao-seed-2-0-lite-260215",
-      temperature: 0.7,
-    });
+    // 调用阿里云百炼 API
+    const response = await fetch(
+      "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: messages,
+          temperature: 0.7,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("百炼 API 调用失败:", errorText);
+      res.status(500).json({ error: `API调用失败: ${response.status}` });
+      return;
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || "";
 
     // Parse the JSON response
     let tasks: TaskItem[] = [];
     let summary = "";
 
     try {
-      const jsonMatch = response.content.match(/\{[\s\S]*\}/);
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]) as AIModelResponse;
         tasks = parsed.tasks || [];

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -6,6 +6,7 @@ import {
   Alert,
   TextInput,
   Platform,
+  Linking,
 } from 'react-native';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter, useSafeSearchParams } from '@/hooks/useSafeRouter';
@@ -15,6 +16,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { createStyles } from './styles';
 import RNSSE from 'react-native-sse';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 
 type RecordingRecord = {
   id: number;
@@ -69,6 +71,12 @@ export default function RecordingRecordDetailScreen() {
 
   // 重新翻译状态
   const [translationResult, setTranslationResult] = useState('');
+
+  // 音频播放状态
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // 加载记录详情
   const loadRecord = async () => {
@@ -140,6 +148,197 @@ export default function RecordingRecordDetailScreen() {
       Alert.alert('错误', '保存失败');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // 下载录音
+  const handleDownload = async () => {
+    if (!record || !record.fileKey) {
+      Alert.alert('错误', '没有可下载的音频文件');
+      return;
+    }
+
+    try {
+      const downloadUrl = `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/uploads/${record.fileKey}`;
+      
+      if (Platform.OS === 'web') {
+        // Web 环境：创建隐藏的 <a> 标签下载
+        const a = window.document.createElement('a');
+        a.href = downloadUrl;
+        a.download = record.fileKey;
+        window.document.body.appendChild(a);
+        a.click();
+        window.document.body.removeChild(a);
+      } else {
+        // 移动端：使用 Linking 打开链接
+        const canOpen = await Linking.canOpenURL(downloadUrl);
+        if (canOpen) {
+          await Linking.openURL(downloadUrl);
+        } else {
+          Alert.alert('错误', '无法打开下载链接');
+        }
+      }
+    } catch (error) {
+      console.error('下载录音失败:', error);
+      Alert.alert('错误', '下载录音失败');
+    }
+  };
+
+  // 播放/暂停录音
+  const togglePlayPause = () => {
+    if (!record || !record.fileKey) return;
+
+    if (!audioRef.current) {
+      const audioUrl = `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/uploads/${record.fileKey}`;
+      audioRef.current = new Audio(audioUrl);
+      audioRef.current.addEventListener('loadedmetadata', () => {
+        if (audioRef.current) {
+          setDuration(audioRef.current.duration);
+        }
+      });
+      audioRef.current.addEventListener('timeupdate', () => {
+        if (audioRef.current) {
+          setCurrentTime(audioRef.current.currentTime);
+        }
+      });
+      audioRef.current.addEventListener('ended', () => {
+        setIsPlaying(false);
+        setCurrentTime(0);
+      });
+    }
+
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+
+  // 格式化时间
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // 导出 Word 文档
+  const handleExportWord = async () => {
+    if (!record) {
+      Alert.alert('错误', '没有可导出的记录');
+      return;
+    }
+
+    try {
+      // 解析关键词
+      const keywords = Array.isArray(record.keywords)
+        ? record.keywords
+        : JSON.parse(record.keywords || '[]');
+
+      // 构建文档内容
+      const sections: any[] = [
+        // 标题
+        new Paragraph({
+          text: '会议录音记录',
+          heading: HeadingLevel.TITLE,
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 400 },
+        }),
+        // 创建时间
+        new Paragraph({
+          children: [
+            new TextRun({ text: '创建时间：', bold: true }),
+            new TextRun({ text: record.createdAt ? new Date(record.createdAt).toLocaleString('zh-CN') : '' }),
+          ],
+          spacing: { after: 200 },
+        }),
+        // 原始文本
+        new Paragraph({
+          text: '原始文本',
+          heading: HeadingLevel.HEADING_1,
+          spacing: { before: 400, after: 200 },
+        }),
+        new Paragraph({
+          text: record.text || '（暂无）',
+          spacing: { after: 200 },
+        }),
+      ];
+
+      // 关键词
+      if (keywords.length > 0) {
+        sections.push(
+          new Paragraph({
+            text: '关键词',
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 400, after: 200 },
+          }),
+          new Paragraph({
+            children: keywords.map((k: string, i: number) =>
+              new TextRun({
+                text: (i > 0 ? '、' : '') + k,
+              })
+            ),
+            spacing: { after: 200 },
+          })
+        );
+      }
+
+      // 思维导图
+      if (record.mindmap) {
+        sections.push(
+          new Paragraph({
+            text: '思维导图',
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 400, after: 200 },
+          }),
+          new Paragraph({
+            text: record.mindmap,
+            spacing: { after: 200 },
+          })
+        );
+      }
+
+      // 翻译
+      if (record.translation) {
+        sections.push(
+          new Paragraph({
+            text: '翻译',
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 400, after: 200 },
+          }),
+          new Paragraph({
+            text: record.translation,
+            spacing: { after: 200 },
+          })
+        );
+      }
+
+      const doc = new Document({
+        sections: [
+          {
+            properties: {},
+            children: sections,
+          },
+        ],
+      });
+
+      // 生成并下载
+      const buffer = await Packer.toBlob(doc);
+      const url = window.URL.createObjectURL(buffer);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `会议记录_${record.id}_${Date.now()}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      Alert.alert('成功', 'Word 文档已导出');
+    } catch (error) {
+      console.error('导出 Word 失败:', error);
+      Alert.alert('错误', '导出 Word 文档失败');
     }
   };
 
@@ -298,30 +497,24 @@ export default function RecordingRecordDetailScreen() {
     }
   };
 
-  // 重新翻译
+  // 重新翻译 - Web环境下直接开始翻译
   const handleRetranslate = (targetLanguage: string) => {
     if (!record || !record.text) {
-      Alert.alert('错误', '请先进行转文字');
+      Alert.alert('错误', '请先添加文本内容');
       return;
     }
 
-    Alert.alert(
-      '确认翻译',
-      `将翻译为 ${TARGET_LANGUAGES.find((l) => l.code === targetLanguage)?.name}`,
-      [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '开始',
-          onPress: () => startTranslation(targetLanguage),
-        },
-      ]
-    );
+    const langName = TARGET_LANGUAGES.find((l) => l.code === targetLanguage)?.name || targetLanguage;
+    console.log('开始翻译到:', langName);
+    startTranslation(targetLanguage);
   };
 
   // 开始翻译
   const startTranslation = (targetLanguage: string) => {
     if (!record) return;
 
+    console.log('SSE 翻译请求:', { text: record.text?.substring(0, 50), targetLanguage });
+    
     setTranslating(true);
     setTranslationResult('');
 
@@ -334,8 +527,12 @@ export default function RecordingRecordDetailScreen() {
       }
     );
 
+    console.log('SSE 连接已建立');
+
     sse.addEventListener('message', (event: any) => {
+      console.log('SSE 收到消息:', event.data?.substring(0, 100));
       if (event.data === '[DONE]') {
+        console.log('SSE 翻译完成');
         sse.close();
         setTranslating(false);
         // 保存翻译结果
@@ -349,6 +546,7 @@ export default function RecordingRecordDetailScreen() {
         if (data.type === 'translation') {
           setTranslationResult((prev) => prev + data.content);
         } else if (data.type === 'error') {
+          console.error('翻译错误:', data.message);
           Alert.alert('错误', data.message);
           setTranslating(false);
         }
@@ -358,7 +556,7 @@ export default function RecordingRecordDetailScreen() {
     });
 
     sse.addEventListener('error', (error: any) => {
-      console.error('翻译错误:', error);
+      console.error('SSE 错误:', error);
       sse.close();
       setTranslating(false);
       Alert.alert('错误', '翻译失败');
@@ -428,79 +626,62 @@ export default function RecordingRecordDetailScreen() {
       <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.scrollContent}>
         {/* 头部操作栏 */}
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerButton}>
+          <TouchableOpacity onPress={() => router.push('/recording-records')} style={styles.headerButton}>
             <FontAwesome6 name="arrow-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleSave} style={styles.headerButton} disabled={saving}>
-            <FontAwesome6 name={saving ? 'rotate' : 'floppy-disk'} size={20} color={theme.primary} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <TouchableOpacity onPress={handleExportWord} style={styles.headerButton}>
+              <FontAwesome6 name="file-word" size={20} color={theme.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleDownload} style={styles.headerButton}>
+              <FontAwesome6 name="download" size={20} color={theme.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleSave} style={styles.headerButton} disabled={saving}>
+              <FontAwesome6 name={saving ? 'rotate' : 'floppy-disk'} size={20} color={theme.primary} />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* 处理状态提示 */}
-        {!isProcessed && (
-          <View style={styles.statusContainer}>
-            <FontAwesome6 name="circle-exclamation" size={20} color="#FF9500" />
-            <ThemedText variant="body" color={theme.textSecondary} style={styles.statusText}>
-              该录音尚未处理，请点击下方按钮进行转文字、翻译和关键词提取
-            </ThemedText>
+        {/* 录音播放器 */}
+        {record.fileKey && (
+          <View style={styles.audioPlayerContainer}>
+            <ThemedView level="root" style={styles.sectionHeader}>
+              <ThemedText variant="h4" color={theme.textPrimary}>
+                原录音
+              </ThemedText>
+            </ThemedView>
+            <View style={styles.audioPlayer}>
+              <TouchableOpacity style={styles.playButton} onPress={togglePlayPause}>
+                <FontAwesome6
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={24}
+                  color="#FFFFFF"
+                />
+              </TouchableOpacity>
+              <View style={styles.progressContainer}>
+                <View style={styles.progressBar}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: duration > 0 ? `${(currentTime / duration) * 100}%` : '0%' },
+                    ]}
+                  />
+                </View>
+                <View style={styles.timeContainer}>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    {formatTime(currentTime)}
+                  </ThemedText>
+                  <ThemedText variant="caption" color={theme.textMuted}>
+                    {formatTime(duration)}
+                  </ThemedText>
+                </View>
+              </View>
+              <TouchableOpacity style={styles.downloadAudioButton} onPress={handleDownload}>
+                <FontAwesome6 name="download" size={18} color={theme.primary} />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
-
-        {/* 快捷操作按钮 */}
-        <View style={styles.actionButtonsContainer}>
-          <TouchableOpacity
-            style={[styles.actionButton, styles.actionButtonPrimary]}
-            onPress={handleTranscribe}
-            disabled={transcribing || !record.audioUrl}
-          >
-            <FontAwesome6
-              name={transcribing ? 'rotate' : 'file-audio'}
-              size={20}
-              color="#FFFFFF"
-            />
-            <ThemedText variant="body" color="#FFFFFF" style={styles.actionButtonText}>
-              {transcribing ? '转文字中...' : '转文字'}
-            </ThemedText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              styles.actionButtonSecondary,
-              (!isProcessed || extractingKeywords) && styles.actionButtonDisabled,
-            ]}
-            onPress={handleExtractKeywords}
-            disabled={!isProcessed || extractingKeywords}
-          >
-            <FontAwesome6
-              name={extractingKeywords ? 'rotate' : 'tags'}
-              size={20}
-              color={theme.primary}
-            />
-            <ThemedText variant="body" color={theme.primary} style={styles.actionButtonText}>
-              {extractingKeywords ? '提取中...' : '提取关键词'}
-            </ThemedText>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              styles.actionButtonSecondary,
-              (!isProcessed || translating) && styles.actionButtonDisabled,
-            ]}
-            onPress={() => handleRetranslate(record.targetLanguage)}
-            disabled={!isProcessed || translating}
-          >
-            <FontAwesome6
-              name={translating ? 'rotate' : 'language'}
-              size={20}
-              color={theme.primary}
-            />
-            <ThemedText variant="body" color={theme.primary} style={styles.actionButtonText}>
-              {translating ? '翻译中...' : '翻译'}
-            </ThemedText>
-          </TouchableOpacity>
-        </View>
 
         {/* 转文字过程显示 */}
         {transcribing && processingText && (
@@ -534,7 +715,7 @@ export default function RecordingRecordDetailScreen() {
                 value={editText}
                 onChangeText={setEditText}
                 multiline
-                placeholder="识别文本为空，请点击'转文字'按钮进行转换..."
+                placeholder="识别文本为空..."
                 placeholderTextColor={theme.textMuted}
                 editable={!saving && !transcribing}
               />
@@ -556,7 +737,7 @@ export default function RecordingRecordDetailScreen() {
                 value={editKeywords}
                 onChangeText={setEditKeywords}
                 multiline
-                placeholder="点击'提取关键词'按钮自动生成..."
+                placeholder="请输入关键词，用逗号分隔..."
                 placeholderTextColor={theme.textMuted}
                 editable={!saving && !extractingKeywords}
               />
@@ -587,8 +768,11 @@ export default function RecordingRecordDetailScreen() {
                   record.targetLanguage === lang.code && styles.languageButtonActive,
                   translating && styles.languageButtonDisabled,
                 ]}
-                onPress={() => handleRetranslate(lang.code)}
-                disabled={translating || !isProcessed}
+                onPress={() => {
+                  console.log('点击翻译按钮:', lang.code, 'record.text:', record.text?.substring(0, 50));
+                  handleRetranslate(lang.code);
+                }}
+                disabled={translating}
               >
                 <ThemedText
                   variant="small"
@@ -603,14 +787,18 @@ export default function RecordingRecordDetailScreen() {
           {/* 翻译结果 */}
           <View style={[styles.shadowDark, { marginTop: 12 }]}>
             <View style={styles.shadowLight}>
-              {translating ? (
+              {(translating || translationResult) ? (
                 <View style={styles.translatingContainer}>
-                  <FontAwesome6 name="rotate" size={24} color={theme.primary} />
-                  <ThemedText variant="body" color={theme.textPrimary} style={styles.translatingText}>
-                    正在翻译...
-                  </ThemedText>
+                  {translating && (
+                    <>
+                      <FontAwesome6 name="rotate" size={24} color={theme.primary} />
+                      <ThemedText variant="body" color={theme.textPrimary} style={styles.translatingText}>
+                        正在翻译...
+                      </ThemedText>
+                    </>
+                  )}
                   <ThemedText variant="caption" color={theme.textSecondary}>
-                    {translationResult || '等待翻译结果...'}
+                    {translationResult.trim() || '等待翻译结果...'}
                   </ThemedText>
                 </View>
               ) : (

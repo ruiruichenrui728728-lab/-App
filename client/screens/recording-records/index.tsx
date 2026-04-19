@@ -231,6 +231,11 @@ export default function RecordingRecordsScreen() {
                           </ThemedText>
                         </View>
                       )}
+                      {record.fileKey && (
+                        <View style={styles.audioIndicator}>
+                          <FontAwesome6 name="volume-high" size={14} color={theme.primary} />
+                        </View>
+                      )}
                     </View>
                   </View>
 

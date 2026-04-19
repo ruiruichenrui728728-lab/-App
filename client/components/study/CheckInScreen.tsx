@@ -652,8 +652,6 @@ const styles = StyleSheet.create({
     color: '#00b894',
     fontWeight: '600',
   },
-    opacity: 0.7,
-  },
   weeklyCard: {
     marginHorizontal: 16,
     borderRadius: 16,

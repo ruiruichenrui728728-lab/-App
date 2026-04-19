@@ -13,6 +13,27 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 },
 });
 
+// MIME 类型到扩展名的映射
+const mimeToExt: Record<string, string> = {
+  'audio/mp4': 'm4a',
+  'audio/mpeg': 'mp3',
+  'audio/wav': 'wav',
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
+  'audio/aac': 'aac',
+  'audio/flac': 'flac',
+  'audio/x-m4a': 'm4a',
+  'audio/mp3': 'mp3',
+};
+
+// 根据 MIME 类型获取扩展名，默认 m4a
+function getExtensionFromMime(mimeType?: string): string {
+  if (mimeType && mimeToExt[mimeType]) {
+    return mimeToExt[mimeType];
+  }
+  return 'm4a';
+}
+
 // 读取配置
 const configPath = path.join(process.cwd(), 'config.json');
 function readConfig() {
@@ -235,10 +256,11 @@ router.post('/segment', upload.single('file'), async (req, res) => {
   }
 
   try {
-    const { buffer, originalname } = req.file;
+    const { buffer, mimetype } = req.file;
+    const ext = getExtensionFromMime(mimetype);
 
     // 保存音频片段到本地
-    const filename = `segment_${Date.now()}_${originalname}`;
+    const filename = `segment_${Date.now()}.${ext}`;
     const filePath = saveFileToLocal(buffer, filename);
 
     // 使用阿里云百炼进行语音转文字
@@ -289,16 +311,26 @@ router.post('/process', upload.single('file'), async (req, res) => {
     res.setHeader('Connection', 'keep-alive');
 
     let text = '';
+    let savedFileKey = '';
 
     // 如果有预识别的文本（Web Speech API 实时转写），直接使用
     if (fullText && fullText.trim().length > 0) {
       text = fullText;
       console.log('[Process] 使用实时转写文本:', text.substring(0, 50));
+      // 实时转写模式下也需要保存录音文件
+      if (req.file) {
+        const { buffer, mimetype } = req.file;
+        const ext = getExtensionFromMime(mimetype);
+        savedFileKey = `meeting_${Date.now()}.${ext}`;
+        saveFileToLocal(buffer, savedFileKey);
+        console.log('[Process] 录音文件已保存 (实时转写模式):', savedFileKey);
+      }
     } else {
       // 使用 Qwen3.5-Omni 进行语音转文字
-      const { buffer, originalname } = req.file!;
-      const filename = `meeting_${Date.now()}_${originalname}`;
-      const filePath = saveFileToLocal(buffer, filename);
+      const { buffer, mimetype } = req.file!;
+      const ext = getExtensionFromMime(mimetype);
+      savedFileKey = `meeting_${Date.now()}.${ext}`;
+      const filePath = saveFileToLocal(buffer, savedFileKey);
 
       console.log('[Process] 开始语音转文字...');
       try {
@@ -396,10 +428,10 @@ router.post('/process', upload.single('file'), async (req, res) => {
         translation: translationText,
         targetLanguage,
         duration: undefined,
-        audioUrl: '',
-        fileKey: '',
+        audioUrl: savedFileKey ? `/uploads/${savedFileKey}` : '',
+        fileKey: savedFileKey,
       });
-      console.log('录音记录已保存到数据库');
+      console.log('录音记录已保存到数据库, fileKey:', savedFileKey);
     } catch (dbError) {
       console.error('保存录音记录失败:', dbError);
     }

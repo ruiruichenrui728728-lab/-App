@@ -2,28 +2,42 @@
  * 开屏页 - 快速跳过版
  * 简洁启动，1秒后自动跳转
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/contexts/AuthContext';
 
 const HAS_SEEN_SPLASH_KEY = 'has_seen_splash';
 
 export default function SplashScreen() {
   const router = useRouter();
+  const { isAuthenticated, isLoading } = useAuth();
+  const [redirected, setRedirected] = useState(false);
 
   useEffect(() => {
-    // 1秒后自动跳转
+    if (isLoading || redirected) return;
+    
+    // 延迟确保认证状态已加载
     const timer = setTimeout(() => {
       handleSkip();
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [isLoading, redirected]);
 
   const handleSkip = async () => {
+    if (redirected) return;
+    setRedirected(true);
+    
     await AsyncStorage.setItem(HAS_SEEN_SPLASH_KEY, 'true');
-    router.replace('/(tabs)/home');
+    
+    // 根据登录状态决定跳转目标
+    if (isAuthenticated) {
+      router.replace('/(tabs)');
+    } else {
+      router.replace('/auth');
+    }
   };
 
   return (

@@ -88,3 +88,9 @@ logs/
 *.pptx
 *.xlsx
 *.csv
+
+# 服务器上传文件
+server/uploads/
+
+# 数据库文件
+server/data/*.db

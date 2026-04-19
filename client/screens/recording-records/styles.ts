@@ -105,6 +105,13 @@ export const createStyles = (theme: Theme) => {
       paddingVertical: 2,
       marginLeft: Spacing.xs,
     },
+    audioIndicator: {
+      backgroundColor: 'rgba(212, 165, 116, 0.2)',
+      borderRadius: 9999,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      marginLeft: Spacing.xs,
+    },
     headerActions: {
       flexDirection: 'row',
       justifyContent: 'space-between',
