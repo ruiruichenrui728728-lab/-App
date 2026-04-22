@@ -199,5 +199,64 @@ export const createStyles = (theme: Theme) => {
     segmentText: {
       lineHeight: 22,
     },
+    // AI 对话样式
+    chatContainer: {
+      borderRadius: 16,
+      overflow: 'hidden',
+      maxHeight: 380,
+    },
+    quickQuestions: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    quickQuestionChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      marginRight: 8,
+    },
+    chatHistory: {
+      maxHeight: 200,
+      padding: 12,
+    },
+    chatEmpty: {
+      alignItems: 'center',
+      paddingVertical: 16,
+    },
+    chatMessage: {
+      maxWidth: '80%',
+      padding: 10,
+      borderRadius: 12,
+      marginBottom: 8,
+    },
+    chatUserMessage: {
+      backgroundColor: theme.primary,
+      alignSelf: 'flex-end',
+      borderBottomRightRadius: 4,
+    },
+    chatAssistantMessage: {
+      backgroundColor: '#FFFFFF',
+      alignSelf: 'flex-start',
+      borderBottomLeftRadius: 4,
+    },
+    chatInputContainer: {
+      flexDirection: 'row',
+      padding: 8,
+      gap: 8,
+    },
+    chatInput: {
+      flex: 1,
+      borderRadius: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      fontSize: 15,
+    },
+    chatSendButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
   });
 };

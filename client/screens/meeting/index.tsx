@@ -9,6 +9,7 @@ import {
   Text as RNText,
   Animated,
   Easing,
+  TextInput,
 } from 'react-native';
 import {
   requestRecordingPermissionsAsync,
@@ -122,6 +123,52 @@ export default function MeetingRecordingScreen() {
   const [mindmapText, setMindmapText] = useState<string>('');
   const [translationText, setTranslationText] = useState<string>('');
   const [keywords, setKeywords] = useState<string[]>([]);
+
+  // AI 对话状态
+  const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [isChatting, setIsChatting] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const chatScrollRef = useRef<ScrollView>(null);
+
+  // 发送对话
+  const handleSendChat = async (text: string) => {
+    if (!chatInput.trim() || isChatting || !text) return;
+
+    const userMessage = chatInput.trim();
+    setChatInput('');
+    setChatMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
+
+    setIsChatting(true);
+
+    try {
+      const response = await fetch(
+        `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/chat`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: text,
+            question: userMessage,
+            history: chatMessages,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success && data.answer) {
+        setChatMessages((prev) => [...prev, { role: 'assistant', content: data.answer }]);
+      } else {
+        setChatMessages((prev) => [...prev, { role: 'assistant', content: '抱歉，回答失败了，请重试。' }]);
+      }
+    } catch (error) {
+      console.error('对话失败:', error);
+      setChatMessages((prev) => [...prev, { role: 'assistant', content: '网络错误，请检查连接。' }]);
+    } finally {
+      setIsChatting(false);
+    }
+  };
 
   // 脉动动画
   const pulseAnimRef = useRef(new Animated.Value(1));
@@ -847,6 +894,109 @@ export default function MeetingRecordingScreen() {
                 </ThemedText>
               </View>
             </View>
+
+            {/* AI 对话 */}
+            <ThemedView level="root" style={styles.sectionHeader}>
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                onPress={() => setShowChat(!showChat)}
+              >
+                <ThemedText variant="h4" color={theme.textPrimary}>
+                  AI 对话
+                </ThemedText>
+                <FontAwesome6
+                  name={showChat ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={theme.textSecondary}
+                />
+              </TouchableOpacity>
+            </ThemedView>
+
+            {showChat && result.text && (
+              <View style={styles.chatContainer}>
+                {/* 快捷问题 */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickQuestions}>
+                  {[
+                    '这段内容讲了什么？',
+                    '有哪些关键点？',
+                    '提取待办事项',
+                    '总结成一句话',
+                  ].map((q, i) => (
+                    <TouchableOpacity
+                      key={i}
+                      style={[styles.quickQuestionChip, { backgroundColor: theme.primary + '20' }]}
+                      onPress={() => {
+                        setChatInput(q);
+                        handleSendChat(result.text);
+                      }}
+                    >
+                      <ThemedText variant="caption" color={theme.primary}>
+                        {q}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+
+                {/* 对话历史 */}
+                <ScrollView
+                  ref={chatScrollRef}
+                  style={styles.chatHistory}
+                  onContentSizeChange={() => chatScrollRef.current?.scrollToEnd()}
+                >
+                  {chatMessages.length === 0 && (
+                    <View style={styles.chatEmpty}>
+                      <ThemedText variant="caption" color={theme.textMuted}>
+                        针对录音内容提问，或点击上方快捷问题
+                      </ThemedText>
+                    </View>
+                  )}
+                  {chatMessages.map((msg, index) => (
+                    <View
+                      key={index}
+                      style={[
+                        styles.chatMessage,
+                        msg.role === 'user' ? styles.chatUserMessage : styles.chatAssistantMessage,
+                      ]}
+                    >
+                      <ThemedText
+                        variant="body"
+                        color={msg.role === 'user' ? '#FFFFFF' : theme.textPrimary}
+                      >
+                        {msg.content}
+                      </ThemedText>
+                    </View>
+                  ))}
+                  {isChatting && (
+                    <View style={[styles.chatMessage, styles.chatAssistantMessage]}>
+                      <ThemedText variant="body" color={theme.textPrimary}>
+                        思考中...
+                      </ThemedText>
+                    </View>
+                  )}
+                </ScrollView>
+
+                {/* 输入框 */}
+                <View style={styles.chatInputContainer}>
+                  <TextInput
+                    style={[styles.chatInput, { backgroundColor: theme.background, color: theme.text }]}
+                    value={chatInput}
+                    onChangeText={setChatInput}
+                    placeholder="输入问题..."
+                    placeholderTextColor={theme.textMuted}
+                    onSubmitEditing={() => handleSendChat(result.text)}
+                    returnKeyType="send"
+                    editable={!isChatting}
+                  />
+                  <TouchableOpacity
+                    style={[styles.chatSendButton, { backgroundColor: theme.primary }]}
+                    onPress={() => handleSendChat(result.text)}
+                    disabled={!chatInput.trim() || isChatting}
+                  >
+                    <FontAwesome6 name="paper-plane" size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
           </>
         )}
       </ScrollView>

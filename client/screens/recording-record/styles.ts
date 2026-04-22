@@ -117,6 +117,10 @@ export const createStyles = (theme: Theme) => {
       minHeight: 100,
       textAlignVertical: 'top',
     },
+    mindmapInput: {
+      minHeight: 150,
+      fontFamily: 'monospace',
+    },
     languageButtons: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -143,6 +147,11 @@ export const createStyles = (theme: Theme) => {
       marginTop: Spacing.md,
       fontSize: 16,
       fontWeight: '600',
+    },
+    translationResult: {
+      fontSize: 18,
+      lineHeight: 28,
+      color: '#000000',
     },
     // 录音播放器样式
     audioPlayerContainer: {
@@ -194,6 +203,65 @@ export const createStyles = (theme: Theme) => {
       backgroundColor: '#F0F0F3',
       justifyContent: 'center',
       alignItems: 'center',
+    },
+    // 对话样式
+    chatContainer: {
+      marginTop: 12,
+      borderRadius: 12,
+      overflow: 'hidden',
+      maxHeight: 400,
+    },
+    chatHistory: {
+      maxHeight: 280,
+      padding: 12,
+    },
+    chatEmpty: {
+      alignItems: 'center',
+      paddingVertical: 20,
+    },
+    chatMessage: {
+      maxWidth: '80%',
+      padding: 10,
+      borderRadius: 12,
+      marginBottom: 8,
+    },
+    chatUserMessage: {
+      backgroundColor: theme.primary,
+      alignSelf: 'flex-end',
+      borderBottomRightRadius: 4,
+    },
+    chatAssistantMessage: {
+      backgroundColor: theme.background,
+      alignSelf: 'flex-start',
+      borderBottomLeftRadius: 4,
+    },
+    chatInputContainer: {
+      flexDirection: 'row',
+      padding: 8,
+      gap: 8,
+    },
+    chatInput: {
+      flex: 1,
+      borderRadius: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      fontSize: 15,
+    },
+    chatSendButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    sectionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    chatSubtitle: {
+      marginTop: 4,
+      fontSize: 14,
     },
   });
 };

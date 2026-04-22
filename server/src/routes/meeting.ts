@@ -376,11 +376,28 @@ router.post('/process', upload.single('file'), async (req, res) => {
     }
     res.write(`data: ${JSON.stringify({ type: 'keywords', content: keywords })}\n\n`);
 
-    // 生成思维导图
+    // 生成思维导图 - 优化提示词，去除无效话术
     const mindmapMessages = [
       {
         role: 'system',
-        content: '你是一个思维导图生成助手。请将以下会议记录整理成思维导图格式，使用Markdown的缩进列表表示层级关系。',
+        content: `你是一个思维导图生成助手。请直接将以下会议记录整理成思维导图。
+
+要求：
+1. 只输出思维导图内容，不要任何开场白（如"以下"、"下面是"等）
+2. 不要任何总结性语句（如"以上就是"、"总之"等）
+3. 不要说"请看"或"如上所示"等指代词
+4. 使用Markdown的缩进列表表示层级关系
+5. 一级标题作为中心主题，后续层级递进展开
+6. 直接输出内容，不要有任何前缀说明
+
+格式示例：
+会议主题
+  主要方面1
+    要点1.1
+    要点1.2
+  主要方面2
+    要点2.1
+    要点2.2`,
       },
       { role: 'user', content: text },
     ];
@@ -605,6 +622,184 @@ router.put('/update/:id', async (req, res) => {
       error: '更新录音记录失败',
       message: error instanceof Error ? error.message : '未知错误',
     });
+  }
+});
+
+// 对话接口 - 基于录音内容进行问答
+router.post('/chat/:id', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { question, history } = req.body;
+
+    if (!question || typeof question !== 'string') {
+      res.status(400).json({ error: '请提供问题' });
+      return;
+    }
+
+    // 获取录音记录
+    const record = await recordingManager.getRecordingRecordById(Number(id));
+    if (!record) {
+      res.status(404).json({ error: '录音记录不存在' });
+      return;
+    }
+
+    const config = readConfig();
+    const apiKey = config.dashscope_api_key;
+    const model = config.dashscope_model || 'qwen-plus';
+
+    if (!apiKey) {
+      res.status(500).json({ error: 'API Key未配置' });
+      return;
+    }
+
+    // 构建对话上下文
+    const recordText = record.text || '（暂无录音文本）';
+    const systemPrompt = `你是一个智能助手，基于以下录音文稿回答用户的问题。
+
+录音文稿：
+${recordText}
+
+请根据录音内容回答用户的问题。如果录音中没有相关信息，请明确告知用户。
+只回答与录音内容相关的问题，不要编造信息。`;
+
+    // 构建消息历史
+    const messages: { role: string; content: string }[] = [
+      { role: 'system', content: systemPrompt },
+    ];
+
+    // 添加对话历史（如果有）
+    if (history && Array.isArray(history) && history.length > 0) {
+      history.forEach((h: { role: string; content: string }) => {
+        if (h.role === 'user' || h.role === 'assistant') {
+          messages.push(h);
+        }
+      });
+    }
+
+    // 添加当前问题
+    messages.push({ role: 'user', content: question });
+
+    // 调用百炼 API
+    const response = await fetch(
+      'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: messages,
+          temperature: 0.7,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('百炼 API 调用失败:', errorText);
+      res.status(500).json({ error: `API调用失败: ${response.status}` });
+      return;
+    }
+
+    const data = await response.json();
+    const answer = data.choices?.[0]?.message?.content || '';
+
+    res.json({
+      success: true,
+      answer: answer,
+    });
+  } catch (error) {
+    console.error('对话失败:', error);
+    res.status(500).json({ error: '对话失败，请重试' });
+  }
+});
+
+// 通用对话接口 - 传入文本进行问答
+router.post('/chat', async (req: Request, res: Response) => {
+  try {
+    const { text, question, history } = req.body;
+
+    if (!question || typeof question !== 'string') {
+      res.status(400).json({ error: '请提供问题' });
+      return;
+    }
+
+    if (!text || typeof text !== 'string') {
+      res.status(400).json({ error: '请提供文本内容' });
+      return;
+    }
+
+    const config = readConfig();
+    const apiKey = config.dashscope_api_key;
+    const model = config.dashscope_model || 'qwen-plus';
+
+    if (!apiKey) {
+      res.status(500).json({ error: 'API Key未配置' });
+      return;
+    }
+
+    // 构建对话上下文
+    const systemPrompt = `你是一个智能助手，基于以下内容回答用户的问题。
+
+内容：
+${text}
+
+请根据内容回答用户的问题。如果内容中没有相关信息，请明确告知用户。
+只回答与内容相关的问题，不要编造信息。`;
+
+    // 构建消息历史
+    const messages: { role: string; content: string }[] = [
+      { role: 'system', content: systemPrompt },
+    ];
+
+    // 添加对话历史（如果有）
+    if (history && Array.isArray(history) && history.length > 0) {
+      history.forEach((h: { role: string; content: string }) => {
+        if (h.role === 'user' || h.role === 'assistant') {
+          messages.push(h);
+        }
+      });
+    }
+
+    // 添加当前问题
+    messages.push({ role: 'user', content: question });
+
+    // 调用百炼 API
+    const response = await fetch(
+      'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: messages,
+          temperature: 0.7,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('百炼 API 调用失败:', errorText);
+      res.status(500).json({ error: `API调用失败: ${response.status}` });
+      return;
+    }
+
+    const data = await response.json();
+    const answer = data.choices?.[0]?.message?.content || '';
+
+    res.json({
+      success: true,
+      answer: answer,
+    });
+  } catch (error) {
+    console.error('对话失败:', error);
+    res.status(500).json({ error: '对话失败，请重试' });
   }
 });
 
