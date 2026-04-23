@@ -2,6 +2,7 @@ import base64
 import io
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException
 from typing import Optional
+from pydantic import BaseModel
 
 from schemas import PhotoRecognizeResponse
 from qwen_service import QwenService
@@ -24,6 +25,16 @@ LANGUAGE_NAMES = {
     "ar-SA": "阿拉伯语",
     "hi-IN": "印地语",
 }
+
+# 生成答案请求和响应模型
+class GenerateAnswerRequest(BaseModel):
+    question: str
+    questionType: Optional[str] = ""
+    material: str
+
+
+class GenerateAnswerResponse(BaseModel):
+    answer: str
 
 
 @router.post("/recognize", response_model=PhotoRecognizeResponse)
@@ -54,3 +65,37 @@ async def recognize_photo(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"识别失败: {str(e)}")
+
+
+@router.post("/generate-answer", response_model=GenerateAnswerResponse)
+async def generate_answer(request: GenerateAnswerRequest):
+    """生成题目答案接口"""
+    if not request.question or not request.material:
+        raise HTTPException(status_code=400, detail="缺少必要参数")
+    
+    try:
+        answer = await qwen_service.generate_answer(
+            request.question,
+            request.questionType or "",
+            request.material
+        )
+        return GenerateAnswerResponse(answer=answer)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"生成答案失败: {str(e)}")
+
+
+class GenerateQuestionsResponse(BaseModel):
+    questions: str
+
+
+@router.post("/generate-questions", response_model=GenerateQuestionsResponse)
+async def generate_questions(material: str = Form(...)):
+    """生成练习题接口"""
+    if not material:
+        raise HTTPException(status_code=400, detail="缺少学习材料")
+    
+    try:
+        questions = await qwen_service.generate_questions(material)
+        return GenerateQuestionsResponse(questions=questions)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"生成题目失败: {str(e)}")

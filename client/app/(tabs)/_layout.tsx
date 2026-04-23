@@ -72,7 +72,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="photo"
         options={{
-          title: '拍照识别',
+          title: '智能搜题',
           tabBarIcon: ({ color }) => (
             <FontAwesome6 name="camera" size={22} color={color} />
           ),

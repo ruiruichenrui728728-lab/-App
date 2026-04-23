@@ -6,8 +6,12 @@ import {
   Alert,
   Image,
   Modal,
+  TextInput,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { useRouter } from 'expo-router';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { Screen } from '@/components/Screen';
@@ -15,6 +19,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { createStyles } from './styles';
 import { createFormDataFile } from '@/utils';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 
 type RecognitionResult = {
   ocrText: string;
@@ -38,6 +43,7 @@ const TARGET_LANGUAGES = [
 ];
 
 export default function PhotoRecognitionScreen() {
+  const router = useRouter();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -45,7 +51,6 @@ export default function PhotoRecognitionScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [mode, setMode] = useState<'search' | 'translate'>('search');
   const [result, setResult] = useState<RecognitionResult | null>(null);
-
   const [targetLanguage, setTargetLanguage] = useState('en-US');
   const [showTargetLangModal, setShowTargetLangModal] = useState(false);
 
@@ -56,14 +61,14 @@ export default function PhotoRecognitionScreen() {
       return;
     }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const pickerResult = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
       quality: 0.8,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+    if (!pickerResult.canceled && pickerResult.assets[0]) {
+      setImageUri(pickerResult.assets[0].uri);
       setResult(null);
     }
   };
@@ -75,13 +80,13 @@ export default function PhotoRecognitionScreen() {
       return;
     }
 
-    const result = await ImagePicker.launchCameraAsync({
+    const cameraResult = await ImagePicker.launchCameraAsync({
       allowsEditing: false,
       quality: 0.8,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+    if (!cameraResult.canceled && cameraResult.assets[0]) {
+      setImageUri(cameraResult.assets[0].uri);
       setResult(null);
     }
   };
@@ -105,31 +110,52 @@ export default function PhotoRecognitionScreen() {
       formData.append('mode', mode);
       formData.append('targetLanguage', targetLanguage);
 
-      /**
-       * 服务端文件：server/src/routes/photo.ts
-       * 接口：POST /api/v1/photo/recognize
-       * Body 参数：file: File, mode: 'search' | 'translate'
-       */
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000);
+
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/photo/recognize`,
         {
           method: 'POST',
           body: formData,
+          signal: controller.signal,
         }
       );
 
+      clearTimeout(timeoutId);
+
       if (!response.ok) {
-        throw new Error('识别失败');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.error || `服务器错误 (${response.status})`);
       }
 
       const data = await response.json();
       setResult(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('识别失败:', error);
-      Alert.alert('错误', '识别失败，请重试');
+      if (error.name === 'AbortError') {
+        Alert.alert('错误', '请求超时，请检查网络或API配置');
+      } else {
+        Alert.alert('识别失败', error.message || '请重试');
+      }
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleGenerateQuestions = () => {
+    if (!result?.ocrText) {
+      Alert.alert('提示', '请先识别图片内容');
+      return;
+    }
+    // 跳转到题目生成页面
+    router.push({
+      pathname: '/photo/question-generator',
+      params: {
+        material: result.ocrText,
+        imageUri: imageUri || '',
+      },
+    });
   };
 
   return (
@@ -137,10 +163,10 @@ export default function PhotoRecognitionScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <ThemedView level="root" style={styles.header}>
           <ThemedText variant="h3" color={theme.textPrimary}>
-            拍照识别
+            智能搜题
           </ThemedText>
           <ThemedText variant="caption" color={theme.textSecondary}>
-            拍照或选择图片，进行搜题或翻译
+            拍照或选择图片，搜题、翻译
           </ThemedText>
         </ThemedView>
 
@@ -319,6 +345,17 @@ export default function PhotoRecognitionScreen() {
                     </ThemedText>
                   </View>
                 </View>
+
+                {/* 生成题目按钮 */}
+                <TouchableOpacity
+                  style={[styles.generateButton, { backgroundColor: theme.primary }]}
+                  onPress={handleGenerateQuestions}
+                >
+                  <FontAwesome6 name="pen-nib" size={18} color="#FFFFFF" />
+                  <ThemedText variant="body" color="#FFFFFF" style={styles.generateButtonText}>
+                    根据此内容生成练习题
+                  </ThemedText>
+                </TouchableOpacity>
               </>
             )}
 
@@ -337,6 +374,17 @@ export default function PhotoRecognitionScreen() {
                     </ThemedText>
                   </View>
                 </View>
+
+                {/* 生成题目按钮 */}
+                <TouchableOpacity
+                  style={[styles.generateButton, { backgroundColor: theme.primary }]}
+                  onPress={handleGenerateQuestions}
+                >
+                  <FontAwesome6 name="pen-nib" size={18} color="#FFFFFF" />
+                  <ThemedText variant="body" color="#FFFFFF" style={styles.generateButtonText}>
+                    根据此内容生成练习题
+                  </ThemedText>
+                </TouchableOpacity>
               </>
             )}
           </>

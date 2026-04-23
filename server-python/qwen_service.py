@@ -222,7 +222,7 @@ class QwenService:
         """图像识别 (OCR + 搜题/翻译)"""
         if not self.api_key:
             return {
-                "ocr_text": "图像识别需要配置DashScope API Key",
+                "ocr_text": "请先配置 DASHSCOPE_API_KEY 才能使用图像识别功能",
                 "search_answer": None,
                 "translation": None
             }
@@ -250,7 +250,7 @@ class QwenService:
         }
         
         try:
-            async with httpx.AsyncClient(timeout=180.0) as client:
+            async with httpx.AsyncClient(timeout=60.0) as client:
                 response = await client.post(url, headers=self._get_headers(), json=payload)
                 result = response.json()
                 
@@ -295,9 +295,113 @@ class QwenService:
                 }
             ]
             translation = await self.chat(translate_messages, temperature=0.3)
+
+        elif mode == "generate" and ocr_text:
+            # 生成题目模式 - 只输出题目，不含答案
+            generate_system_prompt = """你是一个出题助手。请根据以下学习材料，生成5道练习题。
+
+要求：
+1. 题型要多样化，包括选择题、填空题、判断题、简答题等
+2. 难度要适中，覆盖基础知识到扩展应用
+3. 只输出题目，不要输出答案
+4. 直接输出题目，不要有任何前缀说明
+5. 使用 Markdown 格式，题目之间用空行分隔
+
+格式示例：
+**题目1：选择题**
+[题目内容]
+A. 选项A
+B. 选项B
+C. 选项C
+D. 选项D
+
+**题目2：填空题**
+[题目内容]
+
+**题目3：简答题**
+[题目内容]"""
+
+            generate_messages = [
+                {
+                    "role": "system",
+                    "content": generate_system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": ocr_text
+                }
+            ]
+            search_answer = await self.chat(generate_messages, temperature=0.7)
         
         return {
             "ocr_text": ocr_text,
             "search_answer": search_answer,
             "translation": translation
         }
+
+    async def generate_answer(self, question: str, question_type: str, material: str) -> str:
+        """生成题目答案"""
+        if not self.api_key:
+            return "生成答案需要配置DashScope API Key"
+        
+        answer_system_prompt = """你是一个答题助手。根据给定的学习材料和题目类型，给出准确的答案和详细的解析。
+
+要求：
+1. 答案要准确、简洁
+2. 解析要详细，帮助理解
+3. 直接输出答案和解析，不要任何前缀
+4. 使用 Markdown 格式"""
+        
+        messages = [
+            {
+                "role": "system",
+                "content": answer_system_prompt
+            },
+            {
+                "role": "user",
+                "content": f"学习材料：\n{material}\n\n题目类型：{question_type}\n题目：{question}"
+            }
+        ]
+        
+        return await self.chat(messages, temperature=0.3)
+
+    async def generate_questions(self, material: str) -> str:
+        """生成练习题"""
+        if not self.api_key:
+            return "生成题目需要配置DashScope API Key"
+        
+        generate_system_prompt = """你是一个出题助手。请根据以下学习材料，生成5道练习题。
+
+要求：
+1. 题型要多样化，包括选择题、填空题、判断题、简答题等
+2. 难度要适中，覆盖基础知识到扩展应用
+3. 只输出题目，不要输出答案
+4. 直接输出题目，不要有任何前缀说明
+5. 使用 Markdown 格式，题目之间用空行分隔
+
+格式示例：
+**题目1：选择题**
+[题目内容]
+A. 选项A
+B. 选项B
+C. 选项C
+D. 选项D
+
+**题目2：填空题**
+[题目内容]
+
+**题目3：简答题**
+[题目内容]"""
+        
+        messages = [
+            {
+                "role": "system",
+                "content": generate_system_prompt
+            },
+            {
+                "role": "user",
+                "content": material
+            }
+        ]
+        
+        return await self.chat(messages, temperature=0.7)

@@ -133,6 +133,111 @@ export const createStyles = (theme: Theme) => {
     sectionHeader: {
       marginTop: Spacing.xl,
       marginBottom: Spacing.md,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    // 生成题目相关样式
+    knowledgeInput: {
+      marginTop: Spacing.md,
+      marginBottom: Spacing.md,
+    },
+    knowledgeTextInput: {
+      marginTop: 8,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      backgroundColor: '#FFFFFF',
+    },
+    downloadButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      borderRadius: 16,
+      marginBottom: Spacing.lg,
+      gap: 8,
+    },
+    downloadButtonText: {
+      fontWeight: '600',
+    },
+    questionCard: {
+      backgroundColor: '#F0F0F3',
+      borderRadius: 16,
+      marginBottom: 12,
+      overflow: 'hidden',
+      shadowColor: '#D1D9E6',
+      shadowOffset: { width: 4, height: 4 },
+      shadowOpacity: 0.5,
+      shadowRadius: 6,
+    },
+    questionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: 16,
+    },
+    questionTitleContainer: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+    },
+    questionTypeBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    questionTitle: {
+      flex: 1,
+      fontWeight: '500',
+    },
+    optionsContainer: {
+      paddingHorizontal: 16,
+      paddingBottom: 12,
+    },
+    optionText: {
+      marginBottom: 4,
+    },
+    answerContainer: {
+      padding: 16,
+      borderTopWidth: 1,
+      borderTopColor: '#E8E8EB',
+    },
+    loadingAnswer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    answerHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 8,
+    },
+    answerLabel: {
+      fontWeight: '600',
+    },
+    // 生成题目按钮
+    generateButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      borderRadius: 16,
+      marginTop: 16,
+      gap: 8,
+    },
+    generateButtonText: {
+      fontWeight: '600',
+    },
+    retryButton: {
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      borderRadius: 12,
+      marginTop: 16,
     },
   });
 };

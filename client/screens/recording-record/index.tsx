@@ -7,6 +7,8 @@ import {
   TextInput,
   Platform,
   Linking,
+  Modal,
+  FlatList,
 } from 'react-native';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter, useSafeSearchParams } from '@/hooks/useSafeRouter';
@@ -17,6 +19,8 @@ import { useTheme } from '@/hooks/useTheme';
 import { createStyles } from './styles';
 import RNSSE from 'react-native-sse';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
+import { TaskStorage } from '@/utils/taskStorage';
+import { StudyTask, PlanPeriod, DEFAULT_SUBJECTS } from '@/types/studyTask';
 
 type RecordingRecord = {
   id: number;
@@ -78,6 +82,66 @@ export default function RecordingRecordDetailScreen() {
   const [isChatting, setIsChatting] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const chatScrollRef = useRef<ScrollView>(null);
+
+  // 导入学习任务状态
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importTitle, setImportTitle] = useState('');
+  const [importSubject, setImportSubject] = useState('');
+  const [importPeriod, setImportPeriod] = useState<PlanPeriod>('daily');
+  const [subjects, setSubjects] = useState<{ id: string; name: string }[]>(DEFAULT_SUBJECTS);
+
+  // 加载学科列表
+  useEffect(() => {
+    const loadSubjects = async () => {
+      const loadedSubjects = await TaskStorage.getSubjects();
+      setSubjects(loadedSubjects);
+    };
+    loadSubjects();
+  }, []);
+
+  // 导入到学习任务
+  const handleImportToStudy = async () => {
+    if (!editMindmap || !editMindmap.trim()) {
+      Alert.alert('提示', '思维导图为空，无法导入');
+      return;
+    }
+
+    try {
+      // 生成默认标题
+      const defaultTitle = importTitle.trim() || `思维导图学习 - ${new Date().toLocaleDateString()}`;
+      
+      await TaskStorage.addTask({
+        title: defaultTitle,
+        subject: importSubject || '其他',
+        difficulty: 'medium',
+        estimatedTime: 30,
+        isDaily: importPeriod === 'daily',
+        studyContent: editMindmap,
+        reviewMode: 'ebbinghaus',
+        planPeriod: importPeriod,
+      });
+
+      Alert.alert('成功', '已添加到学习任务清单', [
+        { text: '好的' },
+        { text: '去查看', onPress: () => router.push('/study') },
+      ]);
+      
+      setShowImportModal(false);
+      setImportTitle('');
+      setImportSubject('');
+      setImportPeriod('daily');
+    } catch (error) {
+      console.error('导入失败:', error);
+      Alert.alert('错误', '导入失败，请重试');
+    }
+  };
+
+  const periodOptions: { label: string; value: PlanPeriod }[] = [
+    { label: '日计划', value: 'daily' },
+    { label: '周计划', value: 'weekly' },
+    { label: '月计划', value: 'monthly' },
+    { label: '年计划', value: 'yearly' },
+  ];
 
   // 发送对话
   const handleSendChat = async () => {
@@ -684,6 +748,9 @@ export default function RecordingRecordDetailScreen() {
             <TouchableOpacity onPress={handleSave} style={styles.headerButton} disabled={saving}>
               <FontAwesome6 name={saving ? 'rotate' : 'floppy-disk'} size={20} color={theme.primary} />
             </TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowImportModal(true)} style={styles.headerButton}>
+              <FontAwesome6 name="book-open" size={20} color={theme.primary} />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -964,6 +1031,106 @@ export default function RecordingRecordDetailScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* 导入到学习任务弹窗 */}
+      <Modal
+        visible={showImportModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowImportModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowImportModal(false)}
+        >
+          <View
+            style={[styles.importModal, { backgroundColor: theme.cardBackground }]}
+            onStartShouldSetResponder={() => true}
+          >
+            <ThemedText style={styles.importModalTitle}>导入到学习任务</ThemedText>
+            <ThemedText variant="caption" color={theme.textSecondary} style={styles.importModalSubtitle}>
+              将思维导图添加到学习清单，随时复习
+            </ThemedText>
+
+            {/* 任务标题 */}
+            <View style={styles.importField}>
+              <ThemedText variant="small" color={theme.textSecondary}>任务标题</ThemedText>
+              <TextInput
+                style={[styles.importInput, { borderColor: theme.border, color: theme.text }]}
+                value={importTitle}
+                onChangeText={setImportTitle}
+                placeholder={`思维导图学习 - ${new Date().toLocaleDateString()}`}
+                placeholderTextColor={theme.textMuted}
+              />
+            </View>
+
+            {/* 学科选择 */}
+            <View style={styles.importField}>
+              <ThemedText variant="small" color={theme.textSecondary}>学科</ThemedText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.importTags}>
+                {subjects.map((s) => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={[
+                      styles.importTag,
+                      { backgroundColor: importSubject === s.name ? theme.primary : theme.background },
+                    ]}
+                    onPress={() => setImportSubject(s.name)}
+                  >
+                    <ThemedText
+                      variant="small"
+                      color={importSubject === s.name ? '#FFFFFF' : theme.textPrimary}
+                    >
+                      {s.name}
+                    </ThemedText>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+
+            {/* 计划周期 */}
+            <View style={styles.importField}>
+              <ThemedText variant="small" color={theme.textSecondary}>计划周期</ThemedText>
+              <View style={styles.importTags}>
+                {periodOptions.map((p) => (
+                  <TouchableOpacity
+                    key={p.value}
+                    style={[
+                      styles.importTag,
+                      { backgroundColor: importPeriod === p.value ? theme.primary : theme.background },
+                    ]}
+                    onPress={() => setImportPeriod(p.value)}
+                  >
+                    <ThemedText
+                      variant="small"
+                      color={importPeriod === p.value ? '#FFFFFF' : theme.textPrimary}
+                    >
+                      {p.label}
+                    </ThemedText>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* 操作按钮 */}
+            <View style={styles.importButtons}>
+              <TouchableOpacity
+                style={[styles.importButton, { backgroundColor: theme.background }]}
+                onPress={() => setShowImportModal(false)}
+              >
+                <ThemedText variant="body" color={theme.textPrimary}>取消</ThemedText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.importButton, { backgroundColor: theme.primary }]}
+                onPress={handleImportToStudy}
+              >
+                <ThemedText variant="body" color="#FFFFFF">确认导入</ThemedText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </Screen>
   );
 }

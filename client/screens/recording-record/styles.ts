@@ -263,5 +263,61 @@ export const createStyles = (theme: Theme) => {
       marginTop: 4,
       fontSize: 14,
     },
+    // 导入到学习任务弹窗样式
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    importModal: {
+      width: '85%',
+      borderRadius: 20,
+      padding: 24,
+    },
+    importModalTitle: {
+      fontSize: 20,
+      fontWeight: '600',
+      color: '#000',
+      textAlign: 'center',
+      marginBottom: 8,
+    },
+    importModalSubtitle: {
+      textAlign: 'center',
+      marginBottom: 20,
+    },
+    importField: {
+      marginBottom: 16,
+    },
+    importInput: {
+      marginTop: 8,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+    },
+    importTags: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      marginTop: 8,
+      gap: 8,
+    },
+    importTag: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 16,
+    },
+    importButtons: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 8,
+    },
+    importButton: {
+      flex: 1,
+      paddingVertical: 14,
+      borderRadius: 12,
+      alignItems: 'center',
+    },
   });
 };
