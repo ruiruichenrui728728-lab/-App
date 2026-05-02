@@ -3,7 +3,7 @@
  * 展示今日学习概览、快速入口和进度
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,12 +12,15 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ThemedView } from '../../components/ThemedView';
 import { ThemedText } from '../../components/ThemedText';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { LearningApi, CheckInApi, CardsApi, WrongQuestionsApi } from '../../utils/learningApi';
 
 // ==================== 类型定义 ====================
 
@@ -28,6 +31,7 @@ interface TodayStats {
   todayProgress: number;
   totalCards: number;
   masteryRate: number;
+  isCheckedIn: boolean;
 }
 
 interface MotivationalMessage {
@@ -40,53 +44,130 @@ interface MotivationalMessage {
 export default function LearningFlowScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const { isAuthenticated } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<TodayStats>({
-    cardsToReview: 5,
-    questionsToReview: 3,
-    streakDays: 7,
-    todayProgress: 60,
-    totalCards: 42,
-    masteryRate: 78,
+    cardsToReview: 0,
+    questionsToReview: 0,
+    streakDays: 0,
+    todayProgress: 0,
+    totalCards: 0,
+    masteryRate: 0,
+    isCheckedIn: false,
   });
   const [motivation, setMotivation] = useState<MotivationalMessage>({
     message: '坚持学习，成就更好的自己！',
     emoji: '📚',
   });
 
+  // ==================== 获取数据 ====================
+
+  const fetchData = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // 并行获取所有数据
+      const [overview, cardsStats, questionsStats, checkInStats] = await Promise.all([
+        LearningApi.getOverview().catch(() => null),
+        CardsApi.getStats().catch(() => null),
+        WrongQuestionsApi.getDueCount().catch(() => ({ count: 0 })),
+        CheckInApi.getStats().catch(() => null),
+      ]);
+
+      if (overview) {
+        // 计算今日进度
+        const totalToday = overview.cards_to_review_today + overview.questions_to_review_today;
+        const completedToday = overview.today_check_in 
+          ? overview.today_check_in.cards_reviewed + overview.today_check_in.questions_solved
+          : 0;
+        const progress = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : (overview.today_check_in ? 100 : 0);
+
+        setStats({
+          cardsToReview: overview.cards_to_review_today,
+          questionsToReview: overview.questions_to_review_today,
+          streakDays: overview.streak_days,
+          todayProgress: progress,
+          totalCards: overview.total_cards,
+          masteryRate: overview.mastery_rate,
+          isCheckedIn: !!overview.today_check_in,
+        });
+      }
+
+      // 更新激励语
+      if (overview?.motivational_message) {
+        const [emoji, ...messageParts] = overview.motivational_message.split(' ');
+        setMotivation({
+          emoji: emoji || '📚',
+          message: messageParts.join(' ') || '坚持学习，成就更好的自己！',
+        });
+      }
+    } catch (error) {
+      console.error('获取学习数据失败:', error);
+      // 使用默认值
+    } finally {
+      setLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
   // ==================== 刷新数据 ====================
 
   const onRefresh = async () => {
     setRefreshing(true);
-    // TODO: 从后端获取最新数据
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await fetchData();
     setRefreshing(false);
   };
 
   // ==================== 打卡操作 ====================
 
-  const handleCheckIn = () => {
-    Alert.alert(
-      '📝 今日打卡',
-      `复习了 ${stats.cardsToReview} 张卡片\n完成了 ${stats.questionsToReview} 道错题\n连续打卡 ${stats.streakDays + 1} 天`,
-      [
-        { text: '取消', style: 'cancel' },
-        { 
-          text: '确认打卡', 
-          onPress: () => {
-            setStats(prev => ({
-              ...prev,
-              todayProgress: 100,
-              streakDays: prev.streakDays + 1,
-            }));
-            Alert.alert('🎉 打卡成功！', '继续保持，明天见！');
-          }
-        },
-      ]
-    );
+  const handleCheckIn = async () => {
+    if (!isAuthenticated) {
+      Alert.alert('提示', '请先登录后再打卡');
+      return;
+    }
+
+    try {
+      await CheckInApi.checkIn({
+        cards_reviewed: stats.cardsToReview,
+        questions_solved: stats.questionsToReview,
+      });
+      
+      setStats(prev => ({
+        ...prev,
+        todayProgress: 100,
+        streakDays: prev.streakDays + 1,
+        isCheckedIn: true,
+      }));
+      
+      Alert.alert('🎉 打卡成功！', '继续保持，明天见！');
+    } catch (error: any) {
+      if (error.message?.includes('已打卡')) {
+        Alert.alert('提示', '今日已打卡');
+      } else {
+        Alert.alert('打卡失败', error.message || '请稍后重试');
+      }
+    }
   };
 
   // ==================== 渲染 ====================
+
+  if (loading) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={[styles.loadingText, { color: theme.text }]}>加载中...</Text>
+        </View>
+      </ThemedView>
+    );
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -158,20 +239,20 @@ export default function LearningFlowScreen() {
             style={[
               styles.checkInButton,
               { 
-                backgroundColor: stats.todayProgress === 100 ? '#4ECDC4' : theme.primary,
-                opacity: stats.todayProgress === 100 ? 0.7 : 1
+                backgroundColor: stats.isCheckedIn ? '#4ECDC4' : theme.primary,
+                opacity: stats.isCheckedIn ? 0.7 : 1
               }
             ]}
             onPress={handleCheckIn}
-            disabled={stats.todayProgress === 100}
+            disabled={stats.isCheckedIn}
           >
             <Ionicons 
-              name={stats.todayProgress === 100 ? "checkmark-circle" : "add-circle"} 
+              name={stats.isCheckedIn ? "checkmark-circle" : "add-circle"} 
               size={24} 
               color="#fff" 
             />
             <Text style={styles.checkInText}>
-              {stats.todayProgress === 100 ? '今日已完成' : '立即打卡'}
+              {stats.isCheckedIn ? '今日已完成' : '立即打卡'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -274,6 +355,15 @@ export default function LearningFlowScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
   },
   motivationCard: {
     margin: 16,

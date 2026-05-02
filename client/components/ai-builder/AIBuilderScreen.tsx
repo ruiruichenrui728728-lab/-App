@@ -925,8 +925,8 @@ export const AIBuilderScreen: React.FC = () => {
                       </View>
                     ))}
                     <TouchableOpacity
-                      style={[styles.saveConfigBtn, { backgroundColor: selectedModule.color }]}
-                      onPress={() => handleSaveConfigs(selectedModule)}
+                      style={[styles.saveConfigBtn, { backgroundColor: selectedModule?.color ?? '#007AFF' }]}
+                      onPress={() => handleSaveConfigs()}
                     >
                       <FontAwesome6 name="check" size={16} color="#fff" />
                       <ThemedText style={styles.saveConfigBtnText}>保存配置</ThemedText>
@@ -944,6 +944,7 @@ export const AIBuilderScreen: React.FC = () => {
                   onPress={async () => {
                     console.log('=== PIN BUTTON PRESSED ===');
                     try {
+                      if (!selectedModule) return;
                       const allModules = await ModuleStorage.getModules();
                       const currentIndex = allModules.findIndex(m => m.id === selectedModule.id);
                       console.log('Current index:', currentIndex);

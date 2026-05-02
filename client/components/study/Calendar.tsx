@@ -183,19 +183,19 @@ export const Calendar: React.FC<CalendarProps> = ({
                         {
                           backgroundColor: day.checkInComplete === 1
                             ? '#00b894'
-                            : day.checkInComplete >= 0.5
+                            : (day.checkInComplete ?? 0) >= 0.5
                               ? '#f39c12'
                               : '#fdcb6e',
-                          height: `${Math.round(day.checkInComplete * 100)}%`,
+                          height: `${Math.round((day.checkInComplete ?? 0) * 100)}%`,
                         },
                       ]}
                     />
                   )}
                   {/* 百分比文字 */}
-                  {showPercentage && (
+                  {showPercentage && day.checkInComplete !== undefined && (
                     <View style={styles.percentContainer}>
-                      <Text style={[styles.percentText, { color: day.checkInComplete >= 0.5 ? '#fff' : '#333' }]}>
-                        {Math.round(day.checkInComplete * 100)}%
+                      <Text style={[styles.percentText, { color: (day.checkInComplete ?? 0) >= 0.5 ? '#fff' : '#333' }]}>
+                        {Math.round((day.checkInComplete ?? 0) * 100)}%
                       </Text>
                     </View>
                   )}
@@ -207,7 +207,7 @@ export const Calendar: React.FC<CalendarProps> = ({
                     !day.isCurrentMonth && styles.otherMonthText,
                     day.isToday && styles.todayText,
                     day.checkInComplete === 1 && styles.completedText,
-                    day.checkInComplete && day.checkInComplete > 0 && day.checkInComplete < 1 && styles.inProgressText,
+                    (day.checkInComplete ?? 0) > 0 && (day.checkInComplete ?? 0) < 1 && styles.inProgressText,
                   ]}
                 >
                   {day.day}

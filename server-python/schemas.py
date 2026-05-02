@@ -136,3 +136,224 @@ class PhotoRecognizeResponse(BaseModel):
     ocr_text: str
     search_answer: Optional[str] = None
     translation: Optional[str] = None
+
+
+# ==================== 学习流 Schemas ====================
+
+from datetime import date
+
+
+# 笔记 Schemas
+class NoteBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    content: str = Field(..., min_length=1)
+    source_type: str = Field(default="manual")
+    source_url: Optional[str] = None
+
+
+class NoteCreate(NoteBase):
+    pass
+
+
+class NoteUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    content: Optional[str] = Field(None, min_length=1)
+
+
+class NoteResponse(NoteBase):
+    id: int
+    user_id: int
+    summary: Optional[str] = None
+    keywords: List[str] = []
+    is_processed: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class NoteAnalyzeRequest(BaseModel):
+    extract_questions: bool = Field(default=True)
+
+
+class NoteAnalyzeResponse(BaseModel):
+    summary: str
+    knowledge_points: List[dict]
+    keywords: List[str]
+    questions: List[dict]
+
+
+# 知识卡片 Schemas
+class KnowledgeCardBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    content: str = Field(..., min_length=1)
+    difficulty: int = Field(default=3, ge=1, le=5)
+    category: Optional[str] = None
+
+
+class KnowledgeCardCreate(KnowledgeCardBase):
+    note_id: int
+    keywords: List[str] = []
+
+
+class KnowledgeCardUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    difficulty: Optional[int] = Field(None, ge=1, le=5)
+    category: Optional[str] = None
+    keywords: Optional[List[str]] = None
+
+
+class KnowledgeCardResponse(KnowledgeCardBase):
+    id: int
+    note_id: int
+    user_id: int
+    keywords: List[str] = []
+    review_count: int = 0
+    last_review_at: Optional[datetime] = None
+    next_review_at: Optional[datetime] = None
+    created_at: datetime
+    is_due: bool = False
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewSubmitRequest(BaseModel):
+    result: str = Field(..., pattern="^(again|hard|good|easy)$")
+
+
+class ReviewSubmitResponse(BaseModel):
+    card_id: int
+    next_review_at: datetime
+    interval_days: int
+    message: str
+
+
+# 错题本 Schemas
+class WrongQuestionBase(BaseModel):
+    question: str = Field(..., min_length=1)
+    answer: str = Field(..., min_length=1)
+    wrong_answer: Optional[str] = None
+    reason: Optional[str] = None
+    category: Optional[str] = None
+
+
+class WrongQuestionCreate(WrongQuestionBase):
+    card_id: Optional[int] = None
+    note_id: Optional[int] = None
+
+
+class WrongQuestionUpdate(BaseModel):
+    question: Optional[str] = None
+    answer: Optional[str] = None
+    wrong_answer: Optional[str] = None
+    reason: Optional[str] = None
+    category: Optional[str] = None
+    mastered: Optional[bool] = None
+
+
+class WrongQuestionResponse(WrongQuestionBase):
+    id: int
+    user_id: int
+    card_id: Optional[int] = None
+    note_id: Optional[int] = None
+    times_reviewed: int = 0
+    mastered: bool = False
+    last_reviewed_at: Optional[datetime] = None
+    next_review_at: Optional[datetime] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class WrongQuestionReviewRequest(BaseModel):
+    was_correct: bool
+    confidence: Optional[int] = Field(None, ge=1, le=5)
+
+
+# 打卡 Schemas
+class CheckInBase(BaseModel):
+    cards_reviewed: int = 0
+    questions_solved: int = 0
+    time_spent: int = 0
+    notes_count: int = 0
+    new_cards_added: int = 0
+
+
+class CheckInCreate(CheckInBase):
+    pass
+
+
+class CheckInResponse(CheckInBase):
+    id: int
+    user_id: int
+    date: date
+    streak_days: int = 0
+    status: str = "completed"
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CheckInStatsResponse(BaseModel):
+    total_days: int
+    current_streak: int
+    longest_streak: int
+    this_week_days: int
+    this_month_days: int
+    total_cards_reviewed: int
+    total_questions_solved: int
+
+
+# 复习计划 Schemas
+class ReviewPlanBase(BaseModel):
+    date: date
+
+
+class ReviewPlanResponse(ReviewPlanBase):
+    id: int
+    user_id: int
+    cards_to_review: List[int] = []
+    questions_to_review: List[int] = []
+    cards_completed: int = 0
+    questions_completed: int = 0
+    status: str = "pending"
+    progress: float = 0.0
+    total_items: int = 0
+    completed_items: int = 0
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewPlanDetailResponse(ReviewPlanResponse):
+    cards: List[KnowledgeCardResponse] = []
+    questions: List[WrongQuestionResponse] = []
+
+
+class DailyPlanResponse(BaseModel):
+    date: date
+    total_cards: int
+    total_questions: int
+    plan: Optional[ReviewPlanResponse] = None
+    check_in: Optional[CheckInResponse] = None
+    motivational_message: str
+
+
+# 学习概览 Schemas
+class LearningOverviewResponse(BaseModel):
+    today_plan: Optional[ReviewPlanResponse] = None
+    today_check_in: Optional[CheckInResponse] = None
+    cards_to_review_today: int = 0
+    questions_to_review_today: int = 0
+    streak_days: int = 0
+    total_cards: int = 0
+    total_wrong_questions: int = 0
+    mastery_rate: float = 0.0
+    motivational_message: Optional[str] = None

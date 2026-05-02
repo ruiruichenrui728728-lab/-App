@@ -14,6 +14,16 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { createStyles } from './styles';
 import * as FileSystem from 'expo-file-system';
+// 类型声明
+declare module 'expo-file-system' {
+  interface FileSystem {
+    documentDirectory: string | null;
+    EncodingType: {
+      UTF8: string;
+      Base64: string;
+    };
+  }
+}
 import * as Sharing from 'expo-sharing';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 
@@ -85,7 +95,7 @@ export default function QuestionGeneratorScreen() {
     setIsGenerating(true);
     try {
       const formData = new FormData();
-      formData.append('material', material);
+      formData.append('material', material || '');
       formData.append('mode', 'generate');
 
       const response = await fetch(
@@ -102,7 +112,7 @@ export default function QuestionGeneratorScreen() {
         setQuestions(parsedQuestions);
       } else {
         // 如果API不存在，直接在本地解析
-        const parsedQuestions = parseQuestions(material);
+        const parsedQuestions = parseQuestions(material || '');
         setQuestions(parsedQuestions);
       }
     } catch (error) {
@@ -250,9 +260,9 @@ export default function QuestionGeneratorScreen() {
 
       const blob = await Packer.toBase64String(doc);
       
-      const fileUri = FileSystem.documentDirectory + `${fileName}.docx`;
+      const fileUri = (FileSystem.documentDirectory || '') + `${fileName}.docx`;
       await FileSystem.writeAsStringAsync(fileUri, blob, {
-        encoding: FileSystem.EncodingType.Base64,
+        encoding: FileSystem.EncodingType.Base64 as any,
       });
 
       if (await Sharing.isAvailableAsync()) {

@@ -14,9 +14,9 @@ import {
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ThemedView } from '../../components/ThemedView';
-import { ThemedText } from '../../components/ThemedText';
-import { useTheme } from '../../contexts/ThemeContext';
+import { ThemedView } from '../../../components/ThemedView';
+import { ThemedText } from '../../../components/ThemedText';
+import { useTheme } from '../../../contexts/ThemeContext';
 
 // ==================== 类型定义 ====================
 
