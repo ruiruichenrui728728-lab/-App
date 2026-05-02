@@ -934,8 +934,10 @@ export const AIBuilderScreen: React.FC = () => {
                   </View>
                 )}
               </ScrollView>
+              </>
+              )}
               
-              {/* 底部操作 - 在 ScrollView 外部 */}
+              {/* 底部操作 - 在 Modal Content 内部 */}
               <View style={styles.bottomActions}>
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.pinModuleBtn]}
@@ -1000,14 +1002,12 @@ export const AIBuilderScreen: React.FC = () => {
                   <ThemedText style={styles.deleteModuleText}>删除</ThemedText>
                 </TouchableOpacity>
               </View>
-              </>
-            )}
+            </View>
           </View>
-        </View>
-      </Modal>
-    </ThemedView>
-  );
-};
+        </Modal>
+        </ThemedView>
+      );
+    };
 
 const styles = StyleSheet.create({
   container: {

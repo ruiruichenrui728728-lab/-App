@@ -90,7 +90,7 @@ export const it = {
     'Lo sforzo di oggi, il raccolto di domani!',
     'Sei più forte di quanto pensi!',
     'Ogni passo conta!',
-    "L'eccellenza è un'abitudine!',
+    "L'eccellenza è un'abitudine!",
     'Imparare mi rende felice!',
   ],
 };
