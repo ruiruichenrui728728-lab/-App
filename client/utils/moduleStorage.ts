@@ -337,6 +337,25 @@ export const ModuleStorage = {
   async clearAll(): Promise<void> {
     await StorageAdapter.removeItem(MODULES_STORAGE_KEY);
   },
+
+  /**
+   * 更新模块顺序
+   */
+  async updateModuleOrder(id: string, order: number): Promise<boolean> {
+    const modules = await this.getModules();
+    const index = modules.findIndex(m => m.id === id);
+    
+    if (index === -1) return false;
+    
+    modules[index] = {
+      ...modules[index],
+      order,
+      updatedAt: new Date(),
+    };
+    
+    await this.saveModules(modules);
+    return true;
+  },
 };
 
 export default ModuleStorage;

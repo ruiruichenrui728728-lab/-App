@@ -449,6 +449,7 @@ export interface LearningModule {
   tasks: ModuleTask[];             // 模块内的任务列表
   configs: ModuleConfig[];        // 可配置的选项
   isActive: boolean;               // 是否启用
+  order?: number;                  // 排序顺序
 }
 
 // 生成学习模块的请求

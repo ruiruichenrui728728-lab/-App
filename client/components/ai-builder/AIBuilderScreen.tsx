@@ -45,6 +45,10 @@ export const AIBuilderScreen: React.FC = () => {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedModule, setSelectedModule] = useState<LearningModule | null>(null);
   
+  // 编辑模式状态
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [selectedModuleIds, setSelectedModuleIds] = useState<Set<string>>(new Set());
+  
   // 创建新模块的状态
   const [newModuleName, setNewModuleName] = useState('');
   const [newModuleRequest, setNewModuleRequest] = useState('');
@@ -198,26 +202,52 @@ export const AIBuilderScreen: React.FC = () => {
   };
 
   // 删除模块
-  const handleDeleteModule = (module: LearningModule) => {
-    Alert.alert(
-      '确认删除',
-      `确定要删除「${module.name}」吗？此操作不可恢复。`,
-      [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '删除',
-          style: 'destructive',
-          onPress: async () => {
-            await ModuleStorage.deleteModule(module.id);
-            await loadModules();
-            if (selectedModule?.id === module.id) {
-              setSelectedModule(null);
-              setShowDetailModal(false);
-            }
+  const handleDeleteModule = async (module: LearningModule) => {
+    try {
+      console.log('=== handleDeleteModule called ===');
+      console.log('Module to delete:', module.id, module.name);
+      
+      // 先关闭 Modal
+      setShowDetailModal(false);
+      setSelectedModule(null);
+      
+      // 执行删除
+      await ModuleStorage.deleteModule(module.id);
+      console.log('Delete from storage completed');
+      
+      // 重新加载模块列表
+      const remaining = await ModuleStorage.getModules();
+      console.log('Remaining modules count:', remaining.length);
+      setModules(remaining);
+    } catch (error) {
+      console.error('Delete module error:', error);
+      Alert.alert('错误', '删除失败，请重试');
+    }
+  };
+
+  // 删除按钮点击处理
+  const onDeletePress = () => {
+    console.log('=== onDeletePress called ===');
+    if (selectedModule) {
+      console.log('selectedModule:', selectedModule.id, selectedModule.name);
+      Alert.alert(
+        '确认删除',
+        `确定要删除「${selectedModule.name}」吗？此操作不可恢复。`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '删除',
+            style: 'destructive',
+            onPress: () => {
+              console.log('Delete confirmed');
+              handleDeleteModule(selectedModule);
+            },
           },
-        },
-      ]
-    );
+        ]
+      );
+    } else {
+      console.log('selectedModule is null!');
+    }
   };
 
   // 切换任务完成状态
@@ -232,27 +262,21 @@ export const AIBuilderScreen: React.FC = () => {
   };
 
   // 删除任务
-  const handleDeleteTask = (task: ModuleTask) => {
-    if (!selectedModule) return;
-    Alert.alert(
-      '确认删除',
-      `确定要删除任务「${task.title}」吗？`,
-      [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '删除',
-          style: 'destructive',
-          onPress: async () => {
-            await ModuleStorage.deleteTask(selectedModule.id, task.id);
-            const updated = await ModuleStorage.getModule(selectedModule.id);
-            if (updated) {
-              setSelectedModule(updated);
-              await loadModules();
-            }
-          },
-        },
-      ]
-    );
+  const handleDeleteTask = async (task: ModuleTask) => {
+    console.log('=== handleDeleteTask called ===');
+    console.log('Task to delete:', task.id, task.title);
+    if (!selectedModule) {
+      console.log('selectedModule is null!');
+      return;
+    }
+    
+    await ModuleStorage.deleteTask(selectedModule.id, task.id);
+    const updated = await ModuleStorage.getModule(selectedModule.id);
+    if (updated) {
+      setSelectedModule(updated);
+      await loadModules();
+    }
+    console.log('Task deleted successfully');
   };
 
   // 保存配置
@@ -290,6 +314,75 @@ export const AIBuilderScreen: React.FC = () => {
     return Math.round((completed / module.tasks.length) * 100);
   };
 
+  // 切换编辑模式
+  const toggleEditMode = () => {
+    if (isEditMode) {
+      // 退出编辑模式时清空选择
+      setSelectedModuleIds(new Set());
+    }
+    setIsEditMode(!isEditMode);
+  };
+
+  // 切换模块选择
+  const toggleModuleSelection = (moduleId: string) => {
+    const newSet = new Set(selectedModuleIds);
+    if (newSet.has(moduleId)) {
+      newSet.delete(moduleId);
+    } else {
+      newSet.add(moduleId);
+    }
+    setSelectedModuleIds(newSet);
+  };
+
+  // 批量删除选中模块
+  const handleBatchDelete = async () => {
+    console.log('=== handleBatchDelete called ===');
+    console.log('selectedModuleIds.size:', selectedModuleIds.size);
+    if (selectedModuleIds.size === 0) {
+      Alert.alert('提示', '请先选择要删除的模块');
+      return;
+    }
+    
+    console.log('=== DELETE CONFIRMED ===');
+    for (const id of selectedModuleIds) {
+      console.log('Deleting module:', id);
+      await ModuleStorage.deleteModule(id);
+    }
+    await loadModules();
+    setSelectedModuleIds(new Set());
+    setIsEditMode(false);
+    console.log('=== DELETE COMPLETED ===');
+    Alert.alert('成功', `已删除 ${selectedModuleIds.size} 个模块`);
+  };
+
+  // 批量置顶选中模块
+  const handleBatchPin = async () => {
+    if (selectedModuleIds.size === 0) return;
+    
+    try {
+      // 获取所有模块并重新排序
+      const allModules = await ModuleStorage.getModules();
+      const selectedModules = allModules.filter(m => selectedModuleIds.has(m.id));
+      const otherModules = allModules.filter(m => !selectedModuleIds.has(m.id));
+      
+      // 将选中的模块移到最前面
+      const reorderedModules = [...selectedModules, ...otherModules];
+      
+      // 更新每个模块的 order
+      for (let i = 0; i < reorderedModules.length; i++) {
+        await ModuleStorage.updateModuleOrder(reorderedModules[i].id, i);
+      }
+      
+      await loadModules();
+      setSelectedModuleIds(new Set());
+      setIsEditMode(false);
+      Alert.alert('成功', `已将 ${selectedModuleIds.size} 个模块置顶`);
+    } catch (error) {
+      console.error('Pin modules error:', error);
+      Alert.alert('错误', '置顶失败，请重试');
+    }
+  };
+
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
@@ -298,7 +391,48 @@ export const AIBuilderScreen: React.FC = () => {
           <ThemedText style={styles.title}>🧠 AI 学习助手</ThemedText>
           <ThemedText style={styles.subtitle}>描述你的需求，AI 为你打造专属学习模块</ThemedText>
         </View>
+        {modules.length > 0 && (
+          <TouchableOpacity
+            style={[styles.editButton, isEditMode && { backgroundColor: theme.primary }]}
+            onPress={toggleEditMode}
+          >
+            <FontAwesome6 
+              name={isEditMode ? 'xmark' : 'pencil'} 
+              size={16} 
+              color={isEditMode ? '#fff' : theme.primary} 
+            />
+            <ThemedText style={[styles.editButtonText, isEditMode && styles.editButtonTextActive]}>
+              {isEditMode ? '取消' : '编辑'}
+            </ThemedText>
+          </TouchableOpacity>
+        )}
       </View>
+
+      {/* 编辑模式工具栏 */}
+      {isEditMode && (
+        <View style={[styles.editToolbar, { backgroundColor: theme.cardBackground }]}>
+          <TouchableOpacity
+            style={[styles.toolbarBtn, selectedModuleIds.size === 0 && styles.toolbarBtnDisabled]}
+            onPress={handleBatchPin}
+            disabled={selectedModuleIds.size === 0}
+          >
+            <FontAwesome6 name="arrow-up" size={16} color={selectedModuleIds.size === 0 ? '#999' : '#00b894'} />
+            <ThemedText style={[styles.toolbarBtnText, { color: selectedModuleIds.size === 0 ? '#999' : '#00b894' }]}>
+              置顶 {selectedModuleIds.size > 0 && `(${selectedModuleIds.size})`}
+            </ThemedText>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.toolbarBtn, selectedModuleIds.size === 0 && styles.toolbarBtnDisabled]}
+            onPress={handleBatchDelete}
+            disabled={selectedModuleIds.size === 0}
+          >
+            <FontAwesome6 name="trash-can" size={16} color={selectedModuleIds.size === 0 ? '#999' : '#FF4444'} />
+            <ThemedText style={[styles.toolbarBtnText, { color: selectedModuleIds.size === 0 ? '#999' : '#FF4444' }]}>
+              删除 {selectedModuleIds.size > 0 && `(${selectedModuleIds.size})`}
+            </ThemedText>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <ScrollView
         style={styles.scrollView}
@@ -321,41 +455,51 @@ export const AIBuilderScreen: React.FC = () => {
           <View style={styles.section}>
             <ThemedText style={styles.sectionTitle}>📦 我的学习模块</ThemedText>
             {modules.map((module) => (
-              <TouchableOpacity
+              <View
                 key={module.id}
-                style={[styles.moduleCard, { backgroundColor: theme.cardBackground }]}
-                onPress={() => handleOpenDetail(module)}
-                activeOpacity={0.7}
+                style={styles.moduleCardRow}
               >
-                <View style={styles.moduleHeader}>
-                  <View style={[styles.moduleIcon, { backgroundColor: module.color + '30' }]}>
-                    <Text style={styles.moduleIconText}>{module.icon}</Text>
-                  </View>
-                  <View style={styles.moduleInfo}>
-                    <ThemedText style={styles.moduleName}>{module.name}</ThemedText>
-                    <ThemedText style={styles.moduleMeta}>
-                      {module.tasks.length} 个任务 · {getProgress(module)}% 完成
-                    </ThemedText>
-                  </View>
+                {isEditMode && (
                   <TouchableOpacity
-                    style={styles.deleteBtn}
-                    onPress={() => handleDeleteModule(module)}
+                    style={styles.selectCheck}
+                    onPress={() => toggleModuleSelection(module.id)}
                   >
-                    <FontAwesome6 name="trash-can" size={18} color="#FF4444" />
+                    <FontAwesome6
+                      name={selectedModuleIds.has(module.id) ? 'square-check' : 'square'}
+                      size={24}
+                      color={selectedModuleIds.has(module.id) ? theme.primary : theme.textMuted || '#999'}
+                    />
                   </TouchableOpacity>
-                </View>
-                <View style={[styles.progressBar, { backgroundColor: theme.background }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { backgroundColor: module.color, width: `${getProgress(module)}%` },
-                    ]}
-                  />
-                </View>
-                <ThemedText style={styles.moduleDesc} numberOfLines={2}>
-                  {module.description || module.userRequest}
-                </ThemedText>
-              </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={[styles.moduleCard, { backgroundColor: theme.cardBackground }]}
+                  onPress={() => isEditMode ? toggleModuleSelection(module.id) : handleOpenDetail(module)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.moduleHeader}>
+                    <View style={[styles.moduleIcon, { backgroundColor: module.color + '30' }]}>
+                      <Text style={styles.moduleIconText}>{module.icon}</Text>
+                    </View>
+                    <View style={styles.moduleInfo}>
+                      <ThemedText style={styles.moduleName}>{module.name}</ThemedText>
+                      <ThemedText style={styles.moduleMeta}>
+                        {module.tasks.length} 个任务 · {getProgress(module)}% 完成
+                      </ThemedText>
+                    </View>
+                  </View>
+                  <View style={[styles.progressBar, { backgroundColor: theme.background }]}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        { backgroundColor: module.color, width: `${getProgress(module)}%` },
+                      ]}
+                    />
+                  </View>
+                  <ThemedText style={styles.moduleDesc} numberOfLines={2}>
+                    {module.description || module.userRequest}
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
             ))}
           </View>
         )}
@@ -557,6 +701,7 @@ export const AIBuilderScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, styles.detailModal, { backgroundColor: theme.cardBackground }]}>
             {selectedModule && (
+              <>
               <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Header */}
                 <View style={[styles.detailHeader, { backgroundColor: selectedModule.color + '20' }]}>
@@ -629,7 +774,7 @@ export const AIBuilderScreen: React.FC = () => {
                           onPress={() => handleToggleTask(task.id)}
                         >
                           <FontAwesome6
-                            name={task.isCompleted ? 'square-checked' : 'square'}
+                            name={task.isCompleted ? 'square-check' : 'square'}
                             size={24}
                             color={task.isCompleted ? '#00b894' : theme.textMuted || '#999'}
                           />
@@ -681,7 +826,12 @@ export const AIBuilderScreen: React.FC = () => {
                         </View>
                         <TouchableOpacity
                           style={styles.taskDelete}
-                          onPress={() => handleDeleteTask(task)}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            handleDeleteTask(task);
+                          }}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         >
                           <FontAwesome6 name="trash-can" size={16} color="#FF4444" />
                         </TouchableOpacity>
@@ -783,21 +933,74 @@ export const AIBuilderScreen: React.FC = () => {
                     </TouchableOpacity>
                   </View>
                 )}
-
-                {/* 底部操作 */}
-                <View style={styles.bottomActions}>
-                  <TouchableOpacity
-                    style={[styles.deleteModuleBtn]}
-                    onPress={() => {
-                      setShowDetailModal(false);
-                      handleDeleteModule(selectedModule);
-                    }}
-                  >
-                    <FontAwesome6 name="trash-can" size={18} color="#FF4444" />
-                    <ThemedText style={styles.deleteModuleText}>删除此模块</ThemedText>
-                  </TouchableOpacity>
-                </View>
               </ScrollView>
+              
+              {/* 底部操作 - 在 ScrollView 外部 */}
+              <View style={styles.bottomActions}>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.pinModuleBtn]}
+                  onPress={async () => {
+                    console.log('=== PIN BUTTON PRESSED ===');
+                    try {
+                      const allModules = await ModuleStorage.getModules();
+                      const currentIndex = allModules.findIndex(m => m.id === selectedModule.id);
+                      console.log('Current index:', currentIndex);
+                      
+                      if (currentIndex > 0) {
+                        // 将当前模块移到最前面
+                        const reordered = [
+                          selectedModule,
+                          ...allModules.filter(m => m.id !== selectedModule.id),
+                        ];
+                        console.log('Reordered modules count:', reordered.length);
+                        for (let i = 0; i < reordered.length; i++) {
+                          await ModuleStorage.updateModuleOrder(reordered[i].id, i);
+                        }
+                        await loadModules();
+                        console.log('Pin completed');
+                        Alert.alert('成功', '模块已置顶');
+                      } else {
+                        console.log('Already at top');
+                        Alert.alert('提示', '该模块已在最顶部');
+                      }
+                    } catch (error) {
+                      console.error('Pin module error:', error);
+                      Alert.alert('错误', '置顶失败，请重试');
+                    }
+                  }}
+                >
+                  <FontAwesome6 name="arrow-up" size={18} color="#00b894" />
+                  <ThemedText style={styles.pinModuleText}>置顶</ThemedText>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionBtn, styles.deleteModuleBtn]}
+                  onPress={async () => {
+                    console.log('=== DETAIL PAGE DELETE BUTTON PRESSED ===');
+                    if (!selectedModule) {
+                      console.log('selectedModule is null!');
+                      return;
+                    }
+                    
+                    console.log('Deleting from detail page:', selectedModule.id, selectedModule.name);
+                    try {
+                      await ModuleStorage.deleteModule(selectedModule.id);
+                      console.log('Delete from storage successful');
+                      setShowDetailModal(false);
+                      setSelectedModule(null);
+                      await loadModules();
+                      console.log('Reload completed');
+                      Alert.alert('成功', '模块已删除');
+                    } catch (error) {
+                      console.error('Detail page delete error:', error);
+                      Alert.alert('错误', '删除失败，请重试');
+                    }
+                  }}
+                >
+                  <FontAwesome6 name="trash-can" size={18} color="#FF4444" />
+                  <ThemedText style={styles.deleteModuleText}>删除</ThemedText>
+                </TouchableOpacity>
+              </View>
+              </>
             )}
           </View>
         </View>
@@ -856,10 +1059,27 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 12,
   },
+  moduleCardRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    marginBottom: 12,
+  },
   moduleCard: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 16,
+    marginRight: 8,
+  },
+  moduleCardWrapper: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     padding: 16,
     borderRadius: 16,
     marginBottom: 12,
+    position: 'relative',
+  },
+  moduleCardTouchable: {
+    flex: 1,
   },
   moduleHeader: {
     flexDirection: 'row',
@@ -889,8 +1109,49 @@ const styles = StyleSheet.create({
     opacity: 0.6,
     marginTop: 2,
   },
-  deleteBtn: {
-    padding: 8,
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  editButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  editButtonTextActive: {
+    color: '#fff',
+  },
+  editToolbar: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    marginBottom: 8,
+    gap: 16,
+  },
+  toolbarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+  },
+  toolbarBtnDisabled: {
+    opacity: 0.5,
+  },
+  toolbarBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  selectCheck: {
+    marginRight: 12,
+    justifyContent: 'center',
   },
   progressBar: {
     height: 6,
@@ -1357,17 +1618,30 @@ const styles = StyleSheet.create({
   },
   taskDelete: {
     padding: 8,
-    marginTop: -4,
   },
   bottomActions: {
     paddingBottom: 20,
   },
-  deleteModuleBtn: {
+  actionBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
+    borderRadius: 12,
     gap: 8,
+    marginHorizontal: 4,
+  },
+  pinModuleBtn: {
+    backgroundColor: '#00b89415',
+  },
+  pinModuleText: {
+    fontSize: 15,
+    color: '#00b894',
+    fontWeight: '600',
+  },
+  deleteModuleBtn: {
+    backgroundColor: '#FF444415',
   },
   deleteModuleText: {
     fontSize: 15,
