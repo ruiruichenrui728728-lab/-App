@@ -388,3 +388,99 @@ export function calculateMicroHabitCycleProgress(habit: MicroHabit): { current: 
     completed: completedInCycle,
   };
 }
+
+// ============ AI 自建构学习模块相关类型 ============
+
+// 学习模块颜色选项
+export const LEARNING_MODULE_COLORS = [
+  '#74b9ff', // 蓝色
+  '#a29bfe', // 紫色
+  '#ffeaa7', // 黄色
+  '#81ecec', // 青色
+  '#fab1a0', // 桃色
+  '#55efc4', // 绿色
+  '#fd79a8', // 粉色
+  '#fdcb6e', // 橙色
+  '#6c5ce7', // 深紫
+  '#ff7675', // 红色
+  '#00b894', // 深绿
+  '#b2bec3', // 灰色
+];
+
+// 学习模块图标选项
+export const LEARNING_MODULE_ICONS = [
+  '📚', '📖', '📝', '📕', '📗', '📘', '📙',
+  '🎯', '🧠', '💡', '🔬', '🔢', '🌍', '🎨',
+  '🎵', '⚽', '🏃', '💪', '🍎', '🌱',
+  '💻', '📱', '🎮', '🎬', '📷',
+];
+
+// 学习模块配置项
+export interface ModuleConfig {
+  key: string;           // 配置项唯一标识
+  label: string;         // 配置项名称
+  value: string;         // 配置值
+  type: 'text' | 'number' | 'select' | 'toggle';  // 配置类型
+  options?: string[];    // 选择型配置的选项
+  description?: string;  // 配置说明
+}
+
+// 学习模块任务
+export interface ModuleTask {
+  id: string;
+  title: string;
+  description?: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  estimatedTime: number;  // 分钟
+  isCompleted: boolean;
+  order: number;          // 排序顺序
+}
+
+// 学习模块
+export interface LearningModule {
+  id: string;
+  name: string;                    // 模块名称
+  description: string;             // 模块描述
+  icon: string;                    // 模块图标
+  color: string;                  // 模块颜色
+  createdAt: Date;
+  updatedAt: Date;
+  userRequest: string;             // 用户的原始需求
+  tasks: ModuleTask[];             // 模块内的任务列表
+  configs: ModuleConfig[];        // 可配置的选项
+  isActive: boolean;               // 是否启用
+}
+
+// 生成学习模块的请求
+export interface GenerateModuleRequest {
+  userRequest: string;
+  userLevel?: string;              // 用户水平：小学/初中/高中/大学/研究生/职场
+  learningGoal?: string;           // 学习目标
+  timeAvailable?: number;          // 每天可用时间（分钟）
+}
+
+// AI 生成的学习模块响应
+export interface GeneratedModuleResponse {
+  success: boolean;
+  module?: {
+    name: string;
+    description: string;
+    icon: string;
+    color: string;
+    tasks: Array<{
+      title: string;
+      description?: string;
+      difficulty: 'easy' | 'medium' | 'hard';
+      estimatedTime: number;
+    }>;
+    configs: Array<{
+      key: string;
+      label: string;
+      value: string;
+      type: 'text' | 'number' | 'select' | 'toggle';
+      options?: string[];
+      description?: string;
+    }>;
+  };
+  error?: string;
+}

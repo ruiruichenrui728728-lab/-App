@@ -206,12 +206,12 @@ export default function RecordingRecordDetailScreen() {
         setEditMindmap(data.data.mindmap);
       } else {
         Alert.alert('错误', '加载记录失败');
-        router.back();
+        router.canGoBack() && router.back();
       }
     } catch (error) {
       console.error('加载记录失败:', error);
       Alert.alert('错误', '加载记录失败');
-      router.back();
+      router.canGoBack() && router.back();
     } finally {
       setLoading(false);
     }

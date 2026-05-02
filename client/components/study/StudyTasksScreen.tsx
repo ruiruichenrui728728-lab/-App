@@ -9,6 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
@@ -43,6 +44,7 @@ export const StudyTasksScreen: React.FC = () => {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>(DEFAULT_SUBJECTS);
@@ -363,6 +365,15 @@ export const StudyTasksScreen: React.FC = () => {
 
       {/* 底部操作按钮组 */}
       <View style={styles.bottomActions}>
+        {/* AI 自建构学习助手按钮 */}
+        <TouchableOpacity
+          style={[styles.aiBuilderButton, { backgroundColor: theme.primary + '15' }]}
+          onPress={() => router.push('/ai-builder')}
+          activeOpacity={0.8}
+        >
+          <ThemedText style={styles.aiBuilderButtonText}>🧠 AI 建构</ThemedText>
+        </TouchableOpacity>
+
         {/* AI 助手按钮 */}
         <TouchableOpacity
           style={[styles.aiButton, { backgroundColor: '#6c5ce720' }]}
@@ -715,6 +726,21 @@ const styles = StyleSheet.create({
     bottom: 30,
     flexDirection: 'row',
     gap: 12,
+  },
+  aiBuilderButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  aiBuilderButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6c5ce7',
   },
   aiButton: {
     paddingHorizontal: 16,

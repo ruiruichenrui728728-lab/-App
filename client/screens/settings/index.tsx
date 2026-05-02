@@ -81,7 +81,7 @@ export default function SettingsScreen() {
   // 加载API配置
   const loadApiConfig = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/config/config`);
+      const response = await fetch(`${API_BASE_URL}/api/v1/config/`);
       if (response.ok) {
         const data = await response.json();
         setApiKeyDisplay(data.dashscope_api_key || '');
@@ -167,7 +167,16 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity 
+          onPress={() => {
+            try {
+              router.back();
+            } catch {
+              router.replace('/(tabs)');
+            }
+          }} 
+          style={styles.backButton}
+        >
           <FontAwesome6 name="arrow-left" size={20} color="#333" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('settings.title')}</Text>
@@ -308,7 +317,7 @@ export default function SettingsScreen() {
 
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="cpu" size={18} color={theme.primary} />
+              <FontAwesome6 name="microchip" size={18} color={theme.primary} />
               <Text style={styles.menuText}>Model</Text>
             </View>
             <Text style={styles.menuValue}>{apiModel}</Text>

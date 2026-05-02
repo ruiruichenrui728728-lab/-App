@@ -170,7 +170,7 @@ export default function LoginFormScreen() {
         <View style={styles.content}>
           {/* 顶部返回和标题 */}
           <View style={styles.topBar}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity style={styles.backButton} onPress={() => router.canGoBack() && router.back()}>
               <FontAwesome6 name="chevron-left" size={20} color="#333" />
             </TouchableOpacity>
           </View>

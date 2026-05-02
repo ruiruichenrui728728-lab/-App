@@ -29,7 +29,7 @@ interface AIAgentProps {
 }
 
 // 使用环境变量或默认地址
-const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:5000';
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
 export const AIAgent: React.FC<AIAgentProps> = ({
   visible,
