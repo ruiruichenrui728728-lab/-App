@@ -80,9 +80,6 @@ async function callDashScope(messages: any[], model?: string, temperature: numbe
     
     // 文本模型返回格式
     return data.choices?.[0]?.message?.content || data.output?.text || JSON.stringify(data);
-
-    const data = await response.json();
-    return data.choices[0].message.content;
   } catch (error: any) {
     clearTimeout(timeoutId);
     if (error.name === 'AbortError') {

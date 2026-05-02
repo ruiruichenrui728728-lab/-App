@@ -364,26 +364,29 @@ export const StudyTasksScreen: React.FC = () => {
       </ScrollView>
 
       {/* 底部操作按钮组 */}
-      <View style={styles.bottomActions}>
-        {/* AI 自建构学习助手按钮 - 左侧突出显示 */}
-        <TouchableOpacity
-          style={[styles.aiBuilderButton, { backgroundColor: '#6c5ce7' }]}
-          onPress={() => router.push('/ai-builder')}
-          activeOpacity={0.8}
-        >
-          <ThemedText style={styles.aiBuilderButtonText}>🧠 AI 建构</ThemedText>
-        </TouchableOpacity>
+      <View style={[styles.bottomActions, { paddingBottom: insets.bottom > 0 ? 0 : 20 }]}>
+        {/* 左侧 AI 按钮组 */}
+        <View style={styles.aiButtonsGroup}>
+          {/* AI 自建构学习助手按钮 */}
+          <TouchableOpacity
+            style={[styles.aiBuilderButton, { backgroundColor: '#6c5ce7' }]}
+            onPress={() => router.push('/ai-builder')}
+            activeOpacity={0.8}
+          >
+            <ThemedText style={styles.aiBuilderButtonText}>🧠 AI 建构</ThemedText>
+          </TouchableOpacity>
 
-        {/* AI 问答助手按钮 - 轮廓样式区分 */}
-        <TouchableOpacity
-          style={[styles.aiHelperButton, { borderColor: '#6c5ce7', borderWidth: 2 }]}
-          onPress={() => setShowAIAgent(true)}
-          activeOpacity={0.8}
-        >
-          <ThemedText style={styles.aiHelperButtonText}>🤖 AI 问答</ThemedText>
-        </TouchableOpacity>
+          {/* AI 问答助手按钮 - 轮廓样式区分 */}
+          <TouchableOpacity
+            style={[styles.aiHelperButton, { borderColor: '#6c5ce7', borderWidth: 2 }]}
+            onPress={() => setShowAIAgent(true)}
+            activeOpacity={0.8}
+          >
+            <ThemedText style={styles.aiHelperButtonText}>🤖 AI 问答</ThemedText>
+          </TouchableOpacity>
+        </View>
 
-        {/* 添加按钮 */}
+        {/* 右侧添加按钮 */}
         <TouchableOpacity
           style={[styles.fab, { backgroundColor: theme.primary }]}
           onPress={() => setShowAddModal(true)}
@@ -541,7 +544,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 100,
+    paddingBottom: 140, // 增加底部间距，确保不会被底部按钮覆盖
   },
   section: {
     marginBottom: 24,
@@ -701,9 +704,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 30,
     width: 56,
     height: 56,
     borderRadius: 28,
@@ -714,6 +714,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 6,
+    marginLeft: 12,
   },
   fabText: {
     fontSize: 32,
@@ -728,6 +729,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  aiButtonsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   aiBuilderButton: {
     paddingHorizontal: 18,
