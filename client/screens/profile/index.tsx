@@ -241,7 +241,7 @@ export default function ProfileScreen() {
   const confirmLogout = async () => {
     setShowLogoutModal(false);
     await logout();
-    router.replace('/');
+    router.replace('/auth');
   };
 
   const handleSettings = () => {

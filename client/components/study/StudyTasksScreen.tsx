@@ -7,6 +7,8 @@ import {
   Modal,
   ScrollView,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -27,10 +29,12 @@ import {
 } from '@/types/studyTask';
 import { TaskStorage } from '@/utils/taskStorage';
 import { CheckInStorage } from '@/utils/checkInStorage';
+import { LearningApi } from '@/utils/learningApi';
 import { TaskCard } from './TaskCard';
 import { TaskForm } from './TaskForm';
 import { AIAgent } from './AIAgent';
 import dayjs from 'dayjs';
+import { Ionicons } from '@expo/vector-icons';
 
 interface TaskItem {
   title: string;
@@ -38,6 +42,19 @@ interface TaskItem {
   difficulty: 'easy' | 'medium' | 'hard';
   estimatedTime: number;
   isDaily: boolean;
+}
+
+// 学习流统计数据
+interface LearningStats {
+  cardsToReview: number;
+  questionsToReview: number;
+  streakDays: number;
+  totalCards: number;
+  masteryRate: number;
+  isCheckedIn: boolean;
+  todayProgress: number;
+  motivationalMessage: string;
+  motivationalEmoji: string;
 }
 
 export const StudyTasksScreen: React.FC = () => {
@@ -55,6 +72,20 @@ export const StudyTasksScreen: React.FC = () => {
   const [filterPeriod, setFilterPeriod] = useState<PlanPeriod | ''>(''); // 空字符串代表全部周期
   const [showPeriodModal, setShowPeriodModal] = useState(false);
 
+  // 学习流数据
+  const [learningStats, setLearningStats] = useState<LearningStats>({
+    cardsToReview: 0,
+    questionsToReview: 0,
+    streakDays: 0,
+    totalCards: 0,
+    masteryRate: 0,
+    isCheckedIn: false,
+    todayProgress: 0,
+    motivationalMessage: '坚持学习，成就更好的自己！',
+    motivationalEmoji: '📚',
+  });
+  const [learningStatsLoading, setLearningStatsLoading] = useState(true);
+
   // 加载任务和科目
   const loadTasks = async () => {
     const loadedTasks = await TaskStorage.getTasks();
@@ -66,9 +97,53 @@ export const StudyTasksScreen: React.FC = () => {
     setSubjects(loadedSubjects);
   };
 
+  // 加载学习流数据
+  const loadLearningStats = async () => {
+    try {
+      const overview = await LearningApi.getOverview();
+      if (overview) {
+        const totalToday = overview.cards_to_review_today + overview.questions_to_review_today;
+        const completedToday = overview.today_check_in
+          ? overview.today_check_in.cards_reviewed + overview.today_check_in.questions_solved
+          : 0;
+        const progress = totalToday > 0
+          ? Math.round((completedToday / totalToday) * 100)
+          : (overview.today_check_in ? 100 : 0);
+
+        // 解析激励语
+        let emoji = '📚';
+        let message = overview.motivational_message || '坚持学习，成就更好的自己！';
+        if (overview.motivational_message) {
+          const parts = overview.motivational_message.split(' ');
+          if (parts.length >= 2) {
+            emoji = parts[0];
+            message = parts.slice(1).join(' ');
+          }
+        }
+
+        setLearningStats({
+          cardsToReview: overview.cards_to_review_today,
+          questionsToReview: overview.questions_to_review_today,
+          streakDays: overview.streak_days,
+          totalCards: overview.total_cards,
+          masteryRate: overview.mastery_rate,
+          isCheckedIn: !!overview.today_check_in,
+          todayProgress: progress,
+          motivationalMessage: message,
+          motivationalEmoji: emoji,
+        });
+      }
+    } catch (error) {
+      console.error('获取学习数据失败:', error);
+    } finally {
+      setLearningStatsLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadTasks();
     loadSubjects();
+    loadLearningStats();
   }, []);
 
   // 按周期分组任务
@@ -266,7 +341,137 @@ export const StudyTasksScreen: React.FC = () => {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={false} onRefresh={loadLearningStats} />
+        }
       >
+        {/* 学习流数据区域 */}
+        {!learningStatsLoading && (
+          <View style={styles.learningFlowSection}>
+            {/* 激励语 */}
+            <View style={[styles.motivationCard, { backgroundColor: theme.primary + '15' }]}>
+              <ThemedText style={styles.motivationEmoji}>{learningStats.motivationalEmoji}</ThemedText>
+              <ThemedText style={styles.motivationText}>{learningStats.motivationalMessage}</ThemedText>
+            </View>
+
+            {/* 今日任务数据 */}
+            <View style={styles.learningStatsRow}>
+              <TouchableOpacity
+                style={[styles.learningStatCard, { backgroundColor: theme.cardBackground }]}
+                onPress={() => router.push('/learning-flow/cards/review')}
+              >
+                <View style={[styles.statIcon, { backgroundColor: '#FF6B6B20' }]}>
+                  <Ionicons name="document-text" size={20} color="#FF6B6B" />
+                </View>
+                <ThemedText style={styles.statNumber}>{learningStats.cardsToReview}</ThemedText>
+                <ThemedText style={styles.statLabel}>待复习卡片</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.learningStatCard, { backgroundColor: theme.cardBackground }]}
+                onPress={() => router.push('/learning-flow/wrong-questions')}
+              >
+                <View style={[styles.statIcon, { backgroundColor: '#4ECDC420' }]}>
+                  <Ionicons name="close-circle" size={20} color="#4ECDC4" />
+                </View>
+                <ThemedText style={styles.statNumber}>{learningStats.questionsToReview}</ThemedText>
+                <ThemedText style={styles.statLabel}>待复习错题</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.learningStatCard, { backgroundColor: theme.cardBackground }]}
+                onPress={() => router.push('/learning-flow/check-in')}
+              >
+                <View style={[styles.statIcon, { backgroundColor: '#FFE66D20' }]}>
+                  <Ionicons name="flame" size={20} color="#FFE66D" />
+                </View>
+                <ThemedText style={styles.statNumber}>{learningStats.streakDays}</ThemedText>
+                <ThemedText style={styles.statLabel}>连续天数</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.learningStatCard, { backgroundColor: theme.cardBackground }]}
+                onPress={() => router.push('/learning-flow/cards')}
+              >
+                <View style={[styles.statIcon, { backgroundColor: '#6BCB7720' }]}>
+                  <Ionicons name="trophy" size={20} color="#6BCB77" />
+                </View>
+                <ThemedText style={styles.statNumber}>{learningStats.masteryRate}%</ThemedText>
+                <ThemedText style={styles.statLabel}>掌握率</ThemedText>
+              </TouchableOpacity>
+            </View>
+
+            {/* 今日进度条 */}
+            <View style={[styles.progressCard, { backgroundColor: theme.cardBackground }]}>
+              <View style={styles.progressHeader}>
+                <ThemedText style={styles.progressTitle}>今日进度</ThemedText>
+                <ThemedText style={[styles.progressPercent, { color: theme.primary }]}>
+                  {learningStats.todayProgress}%
+                </ThemedText>
+              </View>
+              <View style={[styles.progressBar, { backgroundColor: theme.border }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${learningStats.todayProgress}%`,
+                      backgroundColor: theme.primary
+                    }
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* 快速入口按钮 */}
+            <View style={styles.quickActionsRow}>
+              <TouchableOpacity
+                style={[styles.quickAction, { backgroundColor: '#9B59B620' }]}
+                onPress={() => router.push('/learning-flow/notes')}
+              >
+                <Ionicons name="pencil" size={22} color="#9B59B6" />
+                <ThemedText style={styles.quickActionText}>记笔记</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.quickAction, { backgroundColor: '#3498DB20' }]}
+                onPress={() => router.push('/learning-flow/cards')}
+              >
+                <Ionicons name="albums" size={22} color="#3498DB" />
+                <ThemedText style={styles.quickActionText}>知识卡片</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.quickAction, { backgroundColor: '#E74C3C20' }]}
+                onPress={() => router.push('/learning-flow/wrong-questions')}
+              >
+                <Ionicons name="alert-circle" size={22} color="#E74C3C" />
+                <ThemedText style={styles.quickActionText}>错题本</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.quickAction, { backgroundColor: '#2ECC7120' }]}
+                onPress={() => router.push('/learning-flow/check-in')}
+              >
+                <Ionicons name="calendar" size={22} color="#2ECC71" />
+                <ThemedText style={styles.quickActionText}>打卡记录</ThemedText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* 加载状态 */}
+        {learningStatsLoading && (
+          <View style={styles.learningStatsLoading}>
+            <ActivityIndicator size="small" color={theme.primary} />
+            <ThemedText style={styles.loadingText}>加载学习数据...</ThemedText>
+          </View>
+        )}
+
+        {/* 分隔线 */}
+        {!learningStatsLoading && (
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        )}
+
         {/* 按周期分组显示任务 */}
         {PLAN_PERIOD_ORDER.map((period) => {
           const config = PLAN_PERIOD_CONFIG[period];
@@ -548,6 +753,121 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 24,
+  },
+  // 学习流样式
+  learningFlowSection: {
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  motivationCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  motivationEmoji: {
+    fontSize: 32,
+    marginRight: 12,
+  },
+  motivationText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '500',
+    lineHeight: 22,
+  },
+  learningStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 8,
+  },
+  learningStatCard: {
+    flex: 1,
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+  },
+  statIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  statNumber: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  statLabel: {
+    fontSize: 11,
+    opacity: 0.6,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  progressCard: {
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  progressTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  progressPercent: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  progressBar: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  quickAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    gap: 6,
+  },
+  quickActionText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  learningStatsLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 14,
+    opacity: 0.6,
+  },
+  divider: {
+    height: 1,
+    marginHorizontal: 16,
+    marginBottom: 16,
   },
   // 周期分组样式
   periodSection: {

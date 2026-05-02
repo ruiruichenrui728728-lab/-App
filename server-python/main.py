@@ -19,6 +19,14 @@ from routes.meeting import router as meeting_router
 from routes.records import router as records_router
 from routes.photo import router as photo_router
 
+# 学习流路由
+from routes.notes import router as notes_router
+from routes.cards import router as cards_router
+from routes.wrong_questions import router as wrong_questions_router
+from routes.check_in import router as check_in_router
+from routes.plans import router as plans_router
+from routes.learning import router as learning_router
+
 settings = get_settings()
 
 
@@ -63,6 +71,14 @@ app = FastAPI(
 - **图像识别** - OCR + 搜题/翻译
 - **记录管理** - 查看/删除历史记录
 
+### 学习流功能 (全链路学习流自动化)
+- **笔记中心** - 创建/管理学习笔记
+- **AI 分析** - 自动分析笔记提取知识点
+- **知识卡片** - 生成可复习的知识卡片
+- **艾宾浩斯复习** - 基于遗忘曲线安排复习
+- **错题本** - 记录和巩固错题
+- **每日打卡** - 学习打卡和连续激励
+
 ### 认证方式
 除 `/api/v1/auth/register` 和 `/api/v1/auth/login` 外，所有API都需要Bearer Token认证。
 """,
@@ -72,11 +88,21 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+# 根路径
+@app.get("/")
+async def root():
+    return {
+        "message": "会议录音应用 API",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "redoc": "/redoc"
+    }
+
 # 配置CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 生产环境应该限制具体域名
-    allow_credentials=True,
+    allow_origins=["*"],  # 开发环境允许所有域名
+    allow_credentials=False,  # 配合通配符必须设为 False
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -91,6 +117,14 @@ app.include_router(auth_router)
 app.include_router(meeting_router)
 app.include_router(records_router)
 app.include_router(photo_router)
+
+# 注册学习流路由
+app.include_router(notes_router)
+app.include_router(cards_router)
+app.include_router(wrong_questions_router)
+app.include_router(check_in_router)
+app.include_router(plans_router)
+app.include_router(learning_router)
 
 
 @app.get("/api/v1/health", tags=["健康检查"])

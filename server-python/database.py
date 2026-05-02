@@ -24,7 +24,7 @@ Base = declarative_base()
 
 def create_tables():
     """创建所有数据库表"""
-    from models import User, RecordingRecord
+    import models  # 导入所有模型以注册到 Base.metadata
     Base.metadata.create_all(bind=engine)
 
 
