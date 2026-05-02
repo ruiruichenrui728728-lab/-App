@@ -365,9 +365,9 @@ export const StudyTasksScreen: React.FC = () => {
 
       {/* 底部操作按钮组 */}
       <View style={styles.bottomActions}>
-        {/* AI 自建构学习助手按钮 */}
+        {/* AI 自建构学习助手按钮 - 突出显示 */}
         <TouchableOpacity
-          style={[styles.aiBuilderButton, { backgroundColor: theme.primary + '15' }]}
+          style={[styles.aiBuilderButton, { backgroundColor: '#6c5ce7' }]}
           onPress={() => router.push('/ai-builder')}
           activeOpacity={0.8}
         >
@@ -376,7 +376,7 @@ export const StudyTasksScreen: React.FC = () => {
 
         {/* AI 助手按钮 */}
         <TouchableOpacity
-          style={[styles.aiButton, { backgroundColor: '#6c5ce720' }]}
+          style={[styles.aiButton, { backgroundColor: theme.primary }]}
           onPress={() => setShowAIAgent(true)}
           activeOpacity={0.8}
         >
@@ -728,19 +728,19 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   aiBuilderButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 24,
-    shadowColor: '#000',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderRadius: 28,
+    shadowColor: '#6c5ce7',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 6,
   },
   aiBuilderButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6c5ce7',
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#fff',
   },
   aiButton: {
     paddingHorizontal: 16,
@@ -755,7 +755,7 @@ const styles = StyleSheet.create({
   aiButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#6c5ce7',
+    color: '#fff',
   },
   modalOverlay: {
     flex: 1,
