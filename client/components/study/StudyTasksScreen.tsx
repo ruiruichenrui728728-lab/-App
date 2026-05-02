@@ -365,7 +365,7 @@ export const StudyTasksScreen: React.FC = () => {
 
       {/* 底部操作按钮组 */}
       <View style={styles.bottomActions}>
-        {/* AI 自建构学习助手按钮 - 突出显示 */}
+        {/* AI 自建构学习助手按钮 - 左侧突出显示 */}
         <TouchableOpacity
           style={[styles.aiBuilderButton, { backgroundColor: '#6c5ce7' }]}
           onPress={() => router.push('/ai-builder')}
@@ -374,13 +374,13 @@ export const StudyTasksScreen: React.FC = () => {
           <ThemedText style={styles.aiBuilderButtonText}>🧠 AI 建构</ThemedText>
         </TouchableOpacity>
 
-        {/* AI 助手按钮 */}
+        {/* AI 问答助手按钮 - 轮廓样式区分 */}
         <TouchableOpacity
-          style={[styles.aiButton, { backgroundColor: theme.primary }]}
+          style={[styles.aiHelperButton, { borderColor: '#6c5ce7', borderWidth: 2 }]}
           onPress={() => setShowAIAgent(true)}
           activeOpacity={0.8}
         >
-          <ThemedText style={styles.aiButtonText}>🤖 AI</ThemedText>
+          <ThemedText style={styles.aiHelperButtonText}>🤖 AI 问答</ThemedText>
         </TouchableOpacity>
 
         {/* 添加按钮 */}
@@ -722,10 +722,12 @@ const styles = StyleSheet.create({
   },
   bottomActions: {
     position: 'absolute',
+    left: 20,
     right: 20,
     bottom: 30,
     flexDirection: 'row',
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   aiBuilderButton: {
     paddingHorizontal: 18,
@@ -742,20 +744,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#fff',
   },
+  aiHelperButton: {
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderRadius: 28,
+    backgroundColor: 'transparent',
+  },
+  aiHelperButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#6c5ce7',
+  },
   aiButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    display: 'none', // 隐藏旧按钮
   },
   aiButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#fff',
+    display: 'none',
   },
   modalOverlay: {
     flex: 1,
