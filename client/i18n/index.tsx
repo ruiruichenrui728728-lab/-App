@@ -2,6 +2,16 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { zh } from './zh';
 import { en } from './en';
+import { zhTW } from './zhTW';
+import { ja } from './ja';
+import { ko } from './ko';
+import { fr } from './fr';
+import { de } from './de';
+import { es } from './es';
+import { ru } from './ru';
+import { ar } from './ar';
+import { pt } from './pt';
+import { it } from './it';
 
 // 语言类型
 export type Language = 'zh-CN' | 'zh-TW' | 'en-US' | 'ja-JP' | 'ko-KR' | 'fr-FR' | 'de-DE' | 'es-ES' | 'ru-RU' | 'ar-SA' | 'pt-BR' | 'it-IT';
@@ -25,20 +35,20 @@ const LANGUAGES: { code: Language; name: string; nativeName: string }[] = [
 // 翻译类型
 type Translation = typeof zh;
 
-// 翻译内容（暂时使用英文作为默认翻译）
+// 翻译内容
 const translations: Record<Language, Translation> = {
   'zh-CN': zh,
-  'zh-TW': zh, // 繁体中文暂时用简体中文
+  'zh-TW': zhTW, // 繁体中文
   'en-US': en,
-  'ja-JP': en, // 日语暂时用英文
-  'ko-KR': en, // 韩语暂时用英文
-  'fr-FR': en, // 法语暂时用英文
-  'de-DE': en, // 德语暂时用英文
-  'es-ES': en, // 西班牙语暂时用英文
-  'ru-RU': en, // 俄语暂时用英文
-  'ar-SA': en, // 阿拉伯语暂时用英文
-  'pt-BR': en, // 葡萄牙语暂时用英文
-  'it-IT': en, // 意大利语暂时用英文
+  'ja-JP': ja, // 日语
+  'ko-KR': ko, // 韩语
+  'fr-FR': fr, // 法语
+  'de-DE': de, // 德语
+  'es-ES': es, // 西班牙语
+  'ru-RU': ru, // 俄语
+  'ar-SA': ar, // 阿拉伯语
+  'pt-BR': pt, // 葡萄牙语
+  'it-IT': it, // 意大利语
 };
 
 // 设置存储 key
