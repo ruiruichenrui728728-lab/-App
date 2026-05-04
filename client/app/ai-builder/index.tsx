@@ -1,3 +1,3 @@
-import { AIBuilderScreen } from '@/components/ai-builder';
+import { CustomFeaturesScreen } from '@/components/ai-builder';
 
-export default AIBuilderScreen;
+export default CustomFeaturesScreen;

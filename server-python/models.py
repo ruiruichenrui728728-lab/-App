@@ -29,6 +29,7 @@ class User(Base):
     review_plans = relationship("ReviewPlan", back_populates="user")
     learning_habits = relationship("LearningHabit", back_populates="user")
     learning_stats = relationship("LearningStats", back_populates="user")
+    custom_features = relationship("CustomFeature", back_populates="user")
 
 
 class RecordingRecord(Base):
@@ -218,3 +219,22 @@ class LearningStats(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     user = relationship("User", back_populates="learning_stats")
+
+
+class CustomFeature(Base):
+    """自定义智能指令表 - 用户通过AI生成的自定义功能"""
+    __tablename__ = "custom_features"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    name = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    prompt = Column(Text, nullable=False)  # 用户输入的原始描述
+    generated_config = Column(JSON, default=dict)  # AI生成的功能配置
+    feature_type = Column(String(50), nullable=False)  # 功能类型：check_in, habit, reminder, custom等
+    status = Column(String(20), default="active")  # 状态：active, paused, archived
+    usage_count = Column(Integer, default=0)  # 使用次数
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = relationship("User", back_populates="custom_features")

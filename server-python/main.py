@@ -27,6 +27,9 @@ from routes.check_in import router as check_in_router
 from routes.plans import router as plans_router
 from routes.learning import router as learning_router
 
+# AI Builder 路由
+from routes.ai_builder import router as ai_builder_router
+
 settings = get_settings()
 
 
@@ -125,6 +128,9 @@ app.include_router(wrong_questions_router)
 app.include_router(check_in_router)
 app.include_router(plans_router)
 app.include_router(learning_router)
+
+# 注册 AI Builder 路由
+app.include_router(ai_builder_router)
 
 
 @app.get("/api/v1/health", tags=["健康检查"])
