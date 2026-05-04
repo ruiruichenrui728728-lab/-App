@@ -14,14 +14,18 @@ import {
   ActivityIndicator,
   Text,
   RefreshControl,
+  Switch,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { FontAwesome6 } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
+const TOKEN_KEY = 'auth_token';
 
 interface CustomFeature {
   id: number;
@@ -58,6 +62,7 @@ const PRESET_TEMPLATES = [
 
 export const AIBuilderScreen: React.FC = () => {
   const { theme } = useTheme();
+  const router = useSafeRouter();
   const insets = useSafeAreaInsets();
 
   // 状态
@@ -74,17 +79,26 @@ export const AIBuilderScreen: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedFeature, setGeneratedFeature] = useState<CustomFeature | null>(null);
 
+  // 编辑配置的状态
+  const [editingConfig, setEditingConfig] = useState<any>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
   // 获取 token
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-    return token ? { Authorization: `Bearer ${token}` } : {};
+  const getAuthHeaders = async () => {
+    try {
+      const token = await AsyncStorage.getItem(TOKEN_KEY);
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    } catch {
+      return {};
+    }
   };
 
   // 加载功能列表
   const loadFeatures = useCallback(async () => {
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/features`, {
-        headers: getAuthHeaders(),
+        headers,
       });
       if (response.ok) {
         const data = await response.json();
@@ -117,11 +131,12 @@ export const AIBuilderScreen: React.FC = () => {
 
     setIsGenerating(true);
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getAuthHeaders(),
+          ...headers,
         },
         body: JSON.stringify({ prompt }),
       });
@@ -145,29 +160,37 @@ export const AIBuilderScreen: React.FC = () => {
 
   // 删除功能
   const handleDelete = async (feature: CustomFeature) => {
+    console.log('点击了删除按钮, feature:', feature);
+    // 直接显示确认对话框
     Alert.alert(
       '确认删除',
       `确定要删除「${feature.name}」吗？`,
       [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '删除',
-          style: 'destructive',
+        { text: '取消', style: 'cancel', onPress: () => console.log('取消删除') },
+        { 
+          text: '删除', 
+          style: 'destructive', 
           onPress: async () => {
+            console.log('确认删除, feature.id:', feature.id);
             try {
+              const headers = await getAuthHeaders();
               const response = await fetch(
                 `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}`,
                 {
                   method: 'DELETE',
-                  headers: getAuthHeaders(),
+                  headers,
                 }
               );
+              console.log('删除响应状态:', response.status);
               if (response.ok) {
                 await loadFeatures();
                 setShowDetailModal(false);
                 Alert.alert('成功', '功能已删除');
+              } else {
+                Alert.alert('错误', '删除失败，请重试');
               }
             } catch (error) {
+              console.error('删除失败:', error);
               Alert.alert('错误', '删除失败');
             }
           },
@@ -176,26 +199,235 @@ export const AIBuilderScreen: React.FC = () => {
     );
   };
 
-  // 使用功能
+  // 使用功能 - 根据功能类型启动对应功能
   const handleUseFeature = async (feature: CustomFeature) => {
+    console.log('点击了使用按钮, feature:', feature);
+    
+    // 关闭详情弹窗
+    setShowDetailModal(false);
+    
+    // 根据功能名称或类型判断功能
+    const isPomodoro = feature.feature_type === 'habit' || 
+                       feature.name.includes('番茄') || 
+                       feature.name.includes('专注') ||
+                       feature.name.includes('计时');
+    const isCheckIn = feature.feature_type === 'check_in' || 
+                      feature.name.includes('打卡') ||
+                      feature.name.includes('习惯');
+    const isStudy = feature.feature_type === 'study' ||
+                    feature.name.includes('学习') ||
+                    feature.name.includes('背单词');
+    const isMeditation = feature.name.includes('冥想') ||
+                         feature.name.includes('放松');
+    
+    // 番茄钟功能 - 导航到专注计时器页面
+    if (isPomodoro) {
+      const config = feature.generated_config || {};
+      const focusMinutes = config.focus_duration_minutes || config.focusDuration || 25;
+      const breakMinutes = config.break_duration_minutes || config.breakDuration || 5;
+      
+      Alert.alert(
+        '🍅 启动番茄钟',
+        `准备开始专注！\n\n专注时长：${focusMinutes} 分钟\n休息时长：${breakMinutes} 分钟\n\n是否现在开始？`,
+        [
+          { text: '取消', style: 'cancel' },
+          { 
+            text: '开始专注', 
+            onPress: () => {
+              // 导航到番茄钟页面
+              router.push('/focus-timer');
+            }
+          },
+        ]
+      );
+    }
+    // 打卡功能
+    else if (isCheckIn) {
+      Alert.alert(
+        '✅ 打卡',
+        `是否记录今日打卡？`,
+        [
+          { text: '取消', style: 'cancel' },
+          { 
+            text: '打卡', 
+            onPress: async () => {
+              try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(
+                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
+                  {
+                    method: 'POST',
+                    headers,
+                  }
+                );
+                if (response.ok) {
+                  await loadFeatures();
+                  Alert.alert('🎉 打卡成功', '坚持就是胜利！');
+                }
+              } catch (error) {
+                Alert.alert('🎉 打卡成功', '坚持就是胜利！');
+              }
+            }
+          },
+        ]
+      );
+    }
+    // 学习功能
+    else if (isStudy) {
+      Alert.alert(
+        '📚 学习功能',
+        `即将启动「${feature.name}」\n\n是否开始学习？`,
+        [
+          { text: '取消', style: 'cancel' },
+          { 
+            text: '开始学习', 
+            onPress: async () => {
+              try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(
+                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
+                  {
+                    method: 'POST',
+                    headers,
+                  }
+                );
+                if (response.ok) {
+                  await loadFeatures();
+                  // 导航到学习相关页面（如果有的话）
+                  Alert.alert('✨ 学习开始', '祝你学习愉快！');
+                }
+              } catch (error) {
+                Alert.alert('✨ 学习开始', '祝你学习愉快！');
+              }
+            }
+          },
+        ]
+      );
+    }
+    // 冥想放松功能
+    else if (isMeditation) {
+      Alert.alert(
+        '🧘 冥想放松',
+        `即将启动「${feature.name}」\n\n深呼吸，放松身心...`,
+        [
+          { text: '取消', style: 'cancel' },
+          { 
+            text: '开始冥想', 
+            onPress: async () => {
+              try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(
+                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
+                  {
+                    method: 'POST',
+                    headers,
+                  }
+                );
+                if (response.ok) {
+                  await loadFeatures();
+                  Alert.alert('🌟 冥想中', '放松身心，感受当下...');
+                }
+              } catch (error) {
+                Alert.alert('🌟 冥想中', '放松身心，感受当下...');
+              }
+            }
+          },
+        ]
+      );
+    }
+    // 其他功能
+    else {
+      Alert.alert(
+        '✨ 启动功能',
+        `即将启动「${feature.name}」`,
+        [
+          { text: '取消', style: 'cancel' },
+          { 
+            text: '启动', 
+            onPress: async () => {
+              try {
+                const headers = await getAuthHeaders();
+                const response = await fetch(
+                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
+                  {
+                    method: 'POST',
+                    headers,
+                  }
+                );
+                if (response.ok) {
+                  await loadFeatures();
+                  Alert.alert('成功', '功能已使用');
+                }
+              } catch (error) {
+                Alert.alert('错误', '功能启动失败');
+              }
+            }
+          },
+        ]
+      );
+    }
+  };
+
+  // 保存配置
+  const handleSaveConfig = async () => {
+    console.log('点击了保存按钮, 配置:', editingConfig);
+    if (!selectedFeature) {
+      console.log('错误: selectedFeature 为空');
+      return;
+    }
+    setIsSaving(true);
     try {
+      const headers = await getAuthHeaders();
+      console.log('发送保存请求, featureId:', selectedFeature.id);
       const response = await fetch(
-        `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
+        `${API_BASE_URL}/api/v1/ai-builder/features/${selectedFeature.id}`,
         {
-          method: 'POST',
-          headers: getAuthHeaders(),
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...headers,
+          },
+          body: JSON.stringify({
+            name: selectedFeature.name,
+            description: selectedFeature.description,
+            status: selectedFeature.status,
+            generated_config: editingConfig,
+          }),
         }
       );
+      console.log('保存响应状态:', response.status);
       if (response.ok) {
-        const data = await response.json();
-        Alert.alert(
-          '功能已触发',
-          `使用次数: ${data.usage_count}\n\n配置: ${JSON.stringify(data.config, null, 2)}`
-        );
+        // 更新本地状态中的配置
+        const updatedFeature = {
+          ...selectedFeature,
+          generated_config: editingConfig,
+        };
+        
+        setShowDetailModal(false);
         await loadFeatures();
+        
+        // 保存成功后自动启动功能
+        Alert.alert(
+          '✅ 设置已保存',
+          `「${selectedFeature.name}」已准备就绪，是否立即启动？`,
+          [
+            { text: '稍后', style: 'cancel' },
+            { 
+              text: '启动', 
+              onPress: () => handleUseFeature(updatedFeature)
+            }
+          ]
+        );
+      } else {
+        const errorText = await response.text();
+        console.log('保存错误响应:', errorText);
+        Alert.alert('错误', '保存失败，请重试');
       }
     } catch (error) {
-      Alert.alert('错误', '功能触发失败');
+      console.error('保存失败:', error);
+      Alert.alert('错误', '保存失败，请检查网络');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -210,6 +442,46 @@ export const AIBuilderScreen: React.FC = () => {
   const openCreateModal = () => {
     resetCreateState();
     setShowCreateModal(true);
+  };
+
+  // 判断是否为数字
+  const isNumeric = (value: any): boolean => {
+    return !isNaN(Number(value)) && typeof value !== 'boolean';
+  };
+
+  // 获取配置项的中文标签
+  const getConfigLabel = (key: string): string => {
+    const labelMap: Record<string, string> = {
+      // 时间相关
+      timeRange: '时间范围',
+      start: '开始时间',
+      end: '结束时间',
+      // 番茄钟相关
+      focus_duration_minutes: '专注时长(分钟)',
+      break_duration_minutes: '休息时长(分钟)',
+      sessions_per_cycle: '每轮专注次数',
+      long_break_duration_minutes: '长休息时长(分钟)',
+      auto_start_next_session: '自动开始下一轮',
+      // 声音相关
+      sound_on_focus_start: '专注开始声音',
+      sound_on_break_start: '休息开始声音',
+      // 其他设置
+      vibration_on_transition: '切换时震动',
+      show_progress_circle: '显示进度圈',
+      notify_after_each_session: '每轮结束后通知',
+      // 通用
+      rewardDays: '奖励天数',
+      focusDuration: '专注时长(分钟)',
+      breakDuration: '休息时长(分钟)',
+      longBreakDuration: '长休息时长(分钟)',
+      targetCount: '目标数量',
+      frequency: '频率',
+      duration: '持续时间',
+      intensity: '强度',
+      difficulty: '难度',
+      enabled: '启用',
+    };
+    return labelMap[key] || key;
   };
 
   // 获取类型信息
@@ -285,6 +557,7 @@ export const AIBuilderScreen: React.FC = () => {
                   style={[styles.featureCard, { backgroundColor: theme.cardBackground }]}
                   onPress={() => {
                     setSelectedFeature(feature);
+                    setEditingConfig(feature.generated_config ? { ...feature.generated_config } : {});
                     setShowDetailModal(true);
                   }}
                 >
@@ -505,12 +778,139 @@ export const AIBuilderScreen: React.FC = () => {
                     <ThemedText style={styles.requestText}>{selectedFeature.prompt}</ThemedText>
                   </View>
 
-                  {/* 配置详情 */}
+                  {/* 个性化设置 */}
                   <View style={[styles.configSection, { backgroundColor: theme.background }]}>
-                    <ThemedText style={styles.configTitle}>⚙️ 功能配置</ThemedText>
-                    <Text style={styles.configDetail}>
-                      {JSON.stringify(selectedFeature.generated_config, null, 2)}
-                    </Text>
+                    <ThemedText style={styles.configTitle}>⚙️ 个性化设置</ThemedText>
+                    <ThemedText style={styles.configSubtitle}>
+                      根据你的需求调整功能参数
+                    </ThemedText>
+
+                    {/* 渲染配置表单 */}
+                    {editingConfig && Object.keys(editingConfig).length > 0 ? (
+                      Object.entries(editingConfig).map(([key, value]) => (
+                        <View key={key} style={styles.configItem}>
+                          {typeof value === 'object' && value !== null ? (
+                            // 嵌套对象 (如 timeRange: {start, end})
+                            <>
+                              <ThemedText style={styles.configLabel}>
+                                {getConfigLabel(key)}
+                              </ThemedText>
+                              <View style={styles.nestedConfig}>
+                                {Object.entries(value as Record<string, any>).map(([subKey, subValue]) => (
+                                  <View key={subKey} style={styles.nestedItem}>
+                                    <ThemedText style={styles.nestedLabel}>
+                                      {getConfigLabel(subKey)}
+                                    </ThemedText>
+                                    {typeof subValue === 'boolean' ? (
+                                      // 布尔值用开关
+                                      <View style={styles.switchRow}>
+                                        <ThemedText style={styles.switchLabel}>
+                                          {subValue ? '已开启' : '已关闭'}
+                                        </ThemedText>
+                                        <Switch
+                                          value={subValue}
+                                          onValueChange={(newValue) => {
+                                            setEditingConfig((prev: any) => ({
+                                              ...prev,
+                                              [key]: {
+                                                ...(prev[key] || {}),
+                                                [subKey]: newValue,
+                                              },
+                                            }));
+                                          }}
+                                          trackColor={{ false: '#ddd', true: theme.primary + '80' }}
+                                          thumbColor={subValue ? theme.primary : '#f4f3f4'}
+                                        />
+                                      </View>
+                                    ) : (
+                                      <TextInput
+                                        style={[styles.configInput, {
+                                          backgroundColor: theme.cardBackground,
+                                          color: theme.text,
+                                          borderColor: theme.border || '#ddd',
+                                        }]}
+                                        value={String(subValue)}
+                                        onChangeText={(text) => {
+                                          setEditingConfig((prev: any) => ({
+                                            ...prev,
+                                            [key]: {
+                                              ...(prev[key] || {}),
+                                              [subKey]: isNumeric(subValue) ? Number(text) : text,
+                                            },
+                                          }));
+                                        }}
+                                        keyboardType={isNumeric(subValue) ? 'numeric' : 'default'}
+                                      />
+                                    )}
+                                  </View>
+                                ))}
+                              </View>
+                            </>
+                          ) : typeof value === 'boolean' ? (
+                            // 顶级布尔值用开关
+                            <View style={styles.switchRow}>
+                              <ThemedText style={styles.configLabel}>
+                                {getConfigLabel(key)}
+                              </ThemedText>
+                              <Switch
+                                value={value}
+                                onValueChange={(newValue) => {
+                                  setEditingConfig((prev: any) => ({
+                                    ...prev,
+                                    [key]: newValue,
+                                  }));
+                                }}
+                                trackColor={{ false: '#ddd', true: theme.primary + '80' }}
+                                thumbColor={value ? theme.primary : '#f4f3f4'}
+                              />
+                            </View>
+                          ) : (
+                            // 其他值用文本输入框
+                            <>
+                              <ThemedText style={styles.configLabel}>
+                                {getConfigLabel(key)}
+                              </ThemedText>
+                              <TextInput
+                                style={[styles.configInput, {
+                                  backgroundColor: theme.cardBackground,
+                                  color: theme.text,
+                                  borderColor: theme.border || '#ddd',
+                                }]}
+                                value={String(value)}
+                                onChangeText={(text) => {
+                                  setEditingConfig((prev: any) => ({
+                                    ...prev,
+                                    [key]: isNumeric(value) ? Number(text) : text,
+                                  }));
+                                }}
+                                keyboardType={isNumeric(value) ? 'numeric' : 'default'}
+                              />
+                            </>
+                          )}
+                        </View>
+                      ))
+                    ) : (
+                      <ThemedText style={styles.emptyConfig}>
+                        暂无自定义设置
+                      </ThemedText>
+                    )}
+
+                    {/* 保存按钮 */}
+                    <TouchableOpacity
+                      style={[styles.saveConfigBtn, { backgroundColor: theme.primary }]}
+                      onPress={handleSaveConfig}
+                      disabled={isSaving}
+                      activeOpacity={0.7}
+                    >
+                      {isSaving ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                      ) : (
+                        <>
+                          <FontAwesome6 name="save" size={16} color="#fff" />
+                          <ThemedText style={styles.saveConfigBtnText}>保存设置</ThemedText>
+                        </>
+                      )}
+                    </TouchableOpacity>
                   </View>
 
                   {/* 统计数据 */}
@@ -518,10 +918,6 @@ export const AIBuilderScreen: React.FC = () => {
                     <View style={[styles.statCard, { backgroundColor: theme.background }]}>
                       <ThemedText style={styles.statValue}>{selectedFeature.usage_count}</ThemedText>
                       <ThemedText style={styles.statLabel}>使用次数</ThemedText>
-                    </View>
-                    <View style={[styles.statCard, { backgroundColor: theme.background }]}>
-                      <ThemedText style={styles.statValue}>{selectedFeature.status}</ThemedText>
-                      <ThemedText style={styles.statLabel}>状态</ThemedText>
                     </View>
                   </View>
                 </ScrollView>
@@ -531,6 +927,7 @@ export const AIBuilderScreen: React.FC = () => {
                   <TouchableOpacity
                     style={[styles.actionBtn, styles.useBtn]}
                     onPress={() => handleUseFeature(selectedFeature)}
+                    activeOpacity={0.7}
                   >
                     <FontAwesome6 name="play" size={18} color="#fff" />
                     <ThemedText style={styles.useBtnText}>使用</ThemedText>
@@ -538,6 +935,7 @@ export const AIBuilderScreen: React.FC = () => {
                   <TouchableOpacity
                     style={[styles.actionBtn, styles.deleteBtn]}
                     onPress={() => handleDelete(selectedFeature)}
+                    activeOpacity={0.7}
                   >
                     <FontAwesome6 name="trash-can" size={18} color="#FF4444" />
                     <ThemedText style={styles.deleteBtnText}>删除</ThemedText>
@@ -892,14 +1290,71 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   configTitle: {
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: '600',
+    marginBottom: 4,
+  },
+  configSubtitle: {
+    fontSize: 13,
+    opacity: 0.6,
+    marginBottom: 16,
+  },
+  configItem: {
+    marginBottom: 16,
+  },
+  configLabel: {
+    fontSize: 14,
+    fontWeight: '500',
     marginBottom: 8,
   },
-  configDetail: {
-    fontSize: 12,
+  configInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 15,
+  },
+  nestedConfig: {
+    paddingLeft: 12,
+    borderLeftWidth: 2,
+    borderLeftColor: '#a29bfe30',
+  },
+  nestedItem: {
+    marginBottom: 12,
+  },
+  nestedLabel: {
+    fontSize: 13,
     opacity: 0.7,
-    fontFamily: 'monospace',
+    marginBottom: 6,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  switchLabel: {
+    fontSize: 13,
+    color: '#666',
+  },
+  emptyConfig: {
+    fontSize: 14,
+    opacity: 0.5,
+    textAlign: 'center',
+    paddingVertical: 20,
+  },
+  saveConfigBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 10,
+    gap: 8,
+    marginTop: 8,
+  },
+  saveConfigBtnText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
   },
   statsRow: {
     flexDirection: 'row',

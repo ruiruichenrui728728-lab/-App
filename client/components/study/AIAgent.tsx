@@ -8,18 +8,20 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
+import { FontAwesome6 } from '@expo/vector-icons';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
-import { StudyTask, DEFAULT_SUBJECTS } from '@/types/studyTask';
-import dayjs from 'dayjs';
+import { DEFAULT_SUBJECTS } from '@/types/studyTask';
 
 interface TaskItem {
+  id: string;
   title: string;
   subject: string;
   difficulty: 'easy' | 'medium' | 'hard';
   estimatedTime: number;
   isDaily: boolean;
+  isPinned?: boolean;
 }
 
 interface AIAgentProps {
@@ -41,6 +43,10 @@ export const AIAgent: React.FC<AIAgentProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [generatedTasks, setGeneratedTasks] = useState<TaskItem[]>([]);
   const [error, setError] = useState<string | null>(null);
+  
+  // 编辑模式相关状态
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [selectedTasks, setSelectedTasks] = useState<Set<string>>(new Set());
 
   const handleGenerate = async () => {
     if (!inputText.trim()) return;
@@ -60,7 +66,13 @@ export const AIAgent: React.FC<AIAgentProps> = ({
       const data = await response.json();
 
       if (data.success && data.tasks) {
-        setGeneratedTasks(data.tasks);
+        // 为每个任务生成唯一ID
+        const tasksWithId = data.tasks.map((task: TaskItem, index: number) => ({
+          ...task,
+          id: `task_${Date.now()}_${index}`,
+          isPinned: false,
+        }));
+        setGeneratedTasks(tasksWithId);
       } else {
         setError(data.error || '生成失败，请重试');
       }
@@ -70,6 +82,114 @@ export const AIAgent: React.FC<AIAgentProps> = ({
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // 切换编辑模式
+  const toggleEditMode = () => {
+    if (isEditMode) {
+      // 退出编辑模式时清空选择
+      setSelectedTasks(new Set());
+    }
+    setIsEditMode(!isEditMode);
+  };
+
+  // 切换任务选择
+  const toggleTaskSelection = (taskId: string) => {
+    const newSelected = new Set(selectedTasks);
+    if (newSelected.has(taskId)) {
+      newSelected.delete(taskId);
+    } else {
+      newSelected.add(taskId);
+    }
+    setSelectedTasks(newSelected);
+  };
+
+  // 全选/取消全选
+  const toggleSelectAll = () => {
+    if (selectedTasks.size === generatedTasks.length) {
+      setSelectedTasks(new Set());
+    } else {
+      setSelectedTasks(new Set(generatedTasks.map(t => t.id)));
+    }
+  };
+
+  // 删除选中的任务
+  const deleteSelectedTasks = () => {
+    if (selectedTasks.size === 0) return;
+    
+    const remainingTasks = generatedTasks.filter(t => !selectedTasks.has(t.id));
+    setGeneratedTasks(remainingTasks);
+    setSelectedTasks(new Set());
+    setIsEditMode(false);
+  };
+
+  // 置顶选中的任务
+  const pinSelectedTasks = () => {
+    if (selectedTasks.size === 0) return;
+    
+    const updatedTasks = generatedTasks.map(t => {
+      if (selectedTasks.has(t.id)) {
+        return { ...t, isPinned: true };
+      }
+      return t;
+    });
+    
+    // 将置顶的任务排到前面
+    updatedTasks.sort((a, b) => {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return 0;
+    });
+    
+    setGeneratedTasks(updatedTasks);
+    setSelectedTasks(new Set());
+    setIsEditMode(false);
+  };
+
+  // 删除单个任务
+  const deleteTask = (taskId: string) => {
+    const remainingTasks = generatedTasks.filter(t => t.id !== taskId);
+    setGeneratedTasks(remainingTasks);
+  };
+
+  // 置顶单个任务
+  const pinTask = (taskId: string) => {
+    const taskIndex = generatedTasks.findIndex(t => t.id === taskId);
+    if (taskIndex === -1) return;
+    
+    const updatedTasks = [...generatedTasks];
+    updatedTasks[taskIndex] = { ...updatedTasks[taskIndex], isPinned: true };
+    
+    // 将置顶的任务排到前面
+    updatedTasks.sort((a, b) => {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return 0;
+    });
+    
+    setGeneratedTasks(updatedTasks);
+  };
+
+  // 移动任务顺序（上移）
+  const moveTaskUp = (taskId: string) => {
+    const taskIndex = generatedTasks.findIndex(t => t.id === taskId);
+    if (taskIndex <= 0) return;
+    
+    const updatedTasks = [...generatedTasks];
+    [updatedTasks[taskIndex - 1], updatedTasks[taskIndex]] = 
+    [updatedTasks[taskIndex], updatedTasks[taskIndex - 1]];
+    setGeneratedTasks(updatedTasks);
+  };
+
+  // 移动任务顺序（下移）
+  const moveTaskDown = (taskId: string) => {
+    const taskIndex = generatedTasks.findIndex(t => t.id === taskId);
+    if (taskIndex === -1 || taskIndex >= generatedTasks.length - 1) return;
+    
+    const updatedTasks = [...generatedTasks];
+    [updatedTasks[taskIndex], updatedTasks[taskIndex + 1]] = 
+    [updatedTasks[taskIndex + 1], updatedTasks[taskIndex]];
+    setGeneratedTasks(updatedTasks);
   };
 
   const handleAddTasks = () => {
@@ -83,6 +203,8 @@ export const AIAgent: React.FC<AIAgentProps> = ({
     setInputText('');
     setGeneratedTasks([]);
     setError(null);
+    setIsEditMode(false);
+    setSelectedTasks(new Set());
     onClose();
   };
 
@@ -175,12 +297,103 @@ export const AIAgent: React.FC<AIAgentProps> = ({
             {/* Generated Tasks Preview */}
             {generatedTasks.length > 0 && (
               <View style={styles.previewSection}>
-                <ThemedText style={styles.sectionLabel}>✨ 生成的待办事项</ThemedText>
+                <View style={styles.sectionHeader}>
+                  <ThemedText style={styles.sectionLabel}>
+                    ✨ 生成的待办事项 ({generatedTasks.length})
+                  </ThemedText>
+                  
+                  {/* 编辑模式按钮 */}
+                  <TouchableOpacity
+                    style={[
+                      styles.editModeButton,
+                      { backgroundColor: isEditMode ? theme.primary : theme.background }
+                    ]}
+                    onPress={toggleEditMode}
+                  >
+                    <FontAwesome6 
+                      name={isEditMode ? "check" : "edit"} 
+                      size={14} 
+                      color={isEditMode ? "#fff" : theme.text} 
+                    />
+                    <ThemedText 
+                      style={[
+                        styles.editModeText,
+                        { color: isEditMode ? "#fff" : theme.text }
+                      ]}
+                    >
+                      {isEditMode ? '完成' : '编辑'}
+                    </ThemedText>
+                  </TouchableOpacity>
+                </View>
+
+                {/* 编辑模式工具栏 */}
+                {isEditMode && selectedTasks.size > 0 && (
+                  <View style={[styles.editToolbar, { backgroundColor: theme.background }]}>
+                    <TouchableOpacity
+                      style={styles.toolbarButton}
+                      onPress={toggleSelectAll}
+                    >
+                      <FontAwesome6 name="check-double" size={16} color={theme.primary} />
+                      <ThemedText style={[styles.toolbarText, { color: theme.primary }]}>
+                        全选
+                      </ThemedText>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={styles.toolbarButton}
+                      onPress={pinSelectedTasks}
+                    >
+                      <FontAwesome6 name="thumbtack" size={16} color="#f39c12" />
+                      <ThemedText style={[styles.toolbarText, { color: '#f39c12' }]}>
+                        置顶 ({selectedTasks.size})
+                      </ThemedText>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                      style={styles.toolbarButton}
+                      onPress={deleteSelectedTasks}
+                    >
+                      <FontAwesome6 name="trash-can" size={16} color="#e74c3c" />
+                      <ThemedText style={[styles.toolbarText, { color: '#e74c3c' }]}>
+                        删除 ({selectedTasks.size})
+                      </ThemedText>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
                 {generatedTasks.map((task, index) => (
                   <View
-                    key={index}
-                    style={[styles.taskPreview, { backgroundColor: theme.background }]}
+                    key={task.id}
+                    style={[
+                      styles.taskPreview, 
+                      { 
+                        backgroundColor: theme.background,
+                        borderColor: selectedTasks.has(task.id) ? theme.primary : 'transparent',
+                        borderWidth: selectedTasks.has(task.id) ? 2 : 0,
+                      }
+                    ]}
                   >
+                    {/* 编辑模式：多选框 */}
+                    {isEditMode && (
+                      <TouchableOpacity
+                        style={styles.checkbox}
+                        onPress={() => toggleTaskSelection(task.id)}
+                      >
+                        <FontAwesome6 
+                          name={selectedTasks.has(task.id) ? "check-square" : "square"} 
+                          size={22} 
+                          color={selectedTasks.has(task.id) ? theme.primary : theme.textMuted} 
+                        />
+                      </TouchableOpacity>
+                    )}
+
+                    {/* 置顶标识 */}
+                    {task.isPinned && (
+                      <View style={styles.pinnedBadge}>
+                        <FontAwesome6 name="thumbtack" size={10} color="#f39c12" />
+                      </View>
+                    )}
+
                     <View style={styles.taskHeader}>
                       <View
                         style={[
@@ -219,6 +432,7 @@ export const AIAgent: React.FC<AIAgentProps> = ({
                         </ThemedText>
                       </View>
                     </View>
+                    
                     <ThemedText style={styles.taskTitle}>{task.title}</ThemedText>
                     <View style={styles.taskMeta}>
                       <ThemedText style={styles.timeText}>
@@ -230,6 +444,51 @@ export const AIAgent: React.FC<AIAgentProps> = ({
                         </View>
                       )}
                     </View>
+
+                    {/* 非编辑模式：操作按钮 */}
+                    {!isEditMode && (
+                      <View style={styles.taskActions}>
+                        <TouchableOpacity
+                          style={styles.actionButton}
+                          onPress={() => moveTaskUp(task.id)}
+                          disabled={index === 0}
+                        >
+                          <FontAwesome6 
+                            name="chevron-up" 
+                            size={14} 
+                            color={index === 0 ? theme.textMuted : theme.text} 
+                          />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.actionButton}
+                          onPress={() => moveTaskDown(task.id)}
+                          disabled={index === generatedTasks.length - 1}
+                        >
+                          <FontAwesome6 
+                            name="chevron-down" 
+                            size={14} 
+                            color={index === generatedTasks.length - 1 ? theme.textMuted : theme.text} 
+                          />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.actionButton}
+                          onPress={() => pinTask(task.id)}
+                          disabled={task.isPinned}
+                        >
+                          <FontAwesome6 
+                            name="thumbtack" 
+                            size={14} 
+                            color={task.isPinned ? '#f39c12' : theme.textMuted} 
+                          />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.actionButton}
+                          onPress={() => deleteTask(task.id)}
+                        >
+                          <FontAwesome6 name="trash-can" size={14} color="#e74c3c" />
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 ))}
 
@@ -337,6 +596,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 8,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  editModeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  editModeText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
   input: {
     borderWidth: 1,
     borderRadius: 12,
@@ -368,10 +645,43 @@ const styles = StyleSheet.create({
   previewSection: {
     marginTop: 8,
   },
+  editToolbar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+  toolbarButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  toolbarText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
   taskPreview: {
     padding: 14,
     borderRadius: 12,
     marginBottom: 10,
+    position: 'relative',
+  },
+  pinnedBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: '#f39c1215',
+    padding: 4,
+    borderRadius: 4,
+  },
+  checkbox: {
+    position: 'absolute',
+    left: 8,
+    top: '50%',
+    marginTop: -11,
   },
   taskHeader: {
     flexDirection: 'row',
@@ -421,6 +731,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#fdcb6e',
     fontWeight: '600',
+  },
+  taskActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  actionButton: {
+    padding: 4,
   },
   addButton: {
     paddingVertical: 14,

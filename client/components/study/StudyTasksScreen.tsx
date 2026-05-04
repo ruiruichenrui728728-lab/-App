@@ -456,6 +456,25 @@ export const StudyTasksScreen: React.FC = () => {
                 <ThemedText style={styles.quickActionText}>打卡记录</ThemedText>
               </TouchableOpacity>
             </View>
+
+            {/* AI 功能按钮 */}
+            <View style={styles.aiActionsRow}>
+              <TouchableOpacity
+                style={[styles.aiAction, { backgroundColor: '#6c5ce720' }]}
+                onPress={() => router.push('/ai-builder')}
+              >
+                <ThemedText style={styles.aiActionIcon}>🧠</ThemedText>
+                <ThemedText style={[styles.aiActionText, { color: '#6c5ce7' }]}>AI 建构</ThemedText>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.aiAction, { backgroundColor: '#6c5ce720' }]}
+                onPress={() => setShowAIAgent(true)}
+              >
+                <ThemedText style={styles.aiActionIcon}>🤖</ThemedText>
+                <ThemedText style={[styles.aiActionText, { color: '#6c5ce7' }]}>AI 问答</ThemedText>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -568,38 +587,7 @@ export const StudyTasksScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* 底部操作按钮组 */}
-      <View style={[styles.bottomActions, { paddingBottom: insets.bottom > 0 ? 0 : 20 }]}>
-        {/* 左侧 AI 按钮组 */}
-        <View style={styles.aiButtonsGroup}>
-          {/* AI 自建构学习助手按钮 */}
-          <TouchableOpacity
-            style={[styles.aiBuilderButton, { backgroundColor: '#6c5ce7' }]}
-            onPress={() => router.push('/ai-builder')}
-            activeOpacity={0.8}
-          >
-            <ThemedText style={styles.aiBuilderButtonText}>🧠 AI 建构</ThemedText>
-          </TouchableOpacity>
 
-          {/* AI 问答助手按钮 - 轮廓样式区分 */}
-          <TouchableOpacity
-            style={[styles.aiHelperButton, { borderColor: '#6c5ce7', borderWidth: 2 }]}
-            onPress={() => setShowAIAgent(true)}
-            activeOpacity={0.8}
-          >
-            <ThemedText style={styles.aiHelperButtonText}>🤖 AI 问答</ThemedText>
-          </TouchableOpacity>
-        </View>
-
-        {/* 右侧添加按钮 */}
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: theme.primary }]}
-          onPress={() => setShowAddModal(true)}
-          activeOpacity={0.8}
-        >
-          <ThemedText style={styles.fabText}>+</ThemedText>
-        </TouchableOpacity>
-      </View>
 
       {/* 添加任务弹窗 */}
       <TaskForm
@@ -749,7 +737,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 140, // 增加底部间距，确保不会被底部按钮覆盖
+    paddingBottom: 100, // 增加底部间距，确保不会被底部按钮覆盖
   },
   section: {
     marginBottom: 24,
@@ -852,6 +840,29 @@ const styles = StyleSheet.create({
   quickActionText: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  aiActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+    marginTop: 12,
+    paddingHorizontal: 16,
+  },
+  aiAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 8,
+  },
+  aiActionIcon: {
+    fontSize: 18,
+  },
+  aiActionText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   learningStatsLoading: {
     flexDirection: 'row',
@@ -1022,70 +1033,6 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     opacity: 0.7,
-  },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
-    marginLeft: 12,
-  },
-  fabText: {
-    fontSize: 32,
-    color: '#fff',
-    fontWeight: '300',
-  },
-  bottomActions: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  aiButtonsGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  aiBuilderButton: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderRadius: 28,
-    shadowColor: '#6c5ce7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  aiBuilderButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  aiHelperButton: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderRadius: 28,
-    backgroundColor: 'transparent',
-  },
-  aiHelperButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#6c5ce7',
-  },
-  aiButton: {
-    display: 'none', // 隐藏旧按钮
-  },
-  aiButtonText: {
-    display: 'none',
   },
   modalOverlay: {
     flex: 1,

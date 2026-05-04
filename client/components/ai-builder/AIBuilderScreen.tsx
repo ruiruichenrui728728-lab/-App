@@ -28,12 +28,16 @@ import {
 } from '@/types/studyTask';
 import { ModuleStorage } from '@/utils/moduleStorage';
 import { FontAwesome6 } from '@expo/vector-icons';
+import { useAuth } from '@/contexts/AuthContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
+const TOKEN_KEY = 'auth_token';
 
 export const AIBuilderScreen: React.FC = () => {
   const { theme } = useTheme();
   const { t } = useTranslation();
+  const { token } = useAuth();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -107,45 +111,47 @@ export const AIBuilderScreen: React.FC = () => {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 60000);
 
-      const response = await fetch(`${API_BASE_URL}/api/v1/ai/generate-module`, {
+      // 获取 token
+      const authToken = token || await AsyncStorage.getItem(TOKEN_KEY);
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/generate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
-          userRequest: newModuleRequest,
-        } as GenerateModuleRequest),
+          prompt: newModuleRequest,
+        }),
         signal: controller.signal,
       });
 
       clearTimeout(timeoutId);
 
-      const data: GeneratedModuleResponse = await response.json();
+      const data = await response.json();
 
-      if (data.success && data.module) {
+      if (response.ok && data.id) {
+        // 根据后端返回的数据构建模块
+        const config = data.generated_config || {};
         setGeneratedModule({
-          name: data.module.name,
-          description: data.module.description,
-          icon: data.module.icon,
-          color: data.module.color,
+          name: data.name || '自定义功能',
+          description: data.description || newModuleRequest,
+          icon: config.icon || selectedIcon,
+          color: config.color || selectedColor,
           userRequest: newModuleRequest,
-          tasks: data.module.tasks.map((t, i) => ({
-            id: `temp_task_${i}`,
-            title: t.title,
-            description: t.description,
-            difficulty: t.difficulty,
-            estimatedTime: t.estimatedTime,
-            isCompleted: false,
-            order: i,
-          })),
-          configs: data.module.configs.map((c, i) => ({
-            ...c,
-            key: c.key || `config_${i}`,
-          })),
+          tasks: config.tasks || [],
+          configs: config.configs || [],
         });
-        setNewModuleName(data.module.name);
-        setSelectedIcon(data.module.icon);
-        setSelectedColor(data.module.color);
+        setNewModuleName(data.name || '自定义功能');
+        setSelectedIcon(config.icon || selectedIcon);
+        setSelectedColor(config.color || selectedColor);
+        Alert.alert('生成成功', '功能已生成，可以自定义后保存');
       } else {
-        Alert.alert('生成失败', data.error || 'AI 生成学习模块失败，请重试');
+        Alert.alert('生成失败', data.detail || 'AI 生成学习模块失败，请重试');
       }
     } catch (error: any) {
       if (error.name === 'AbortError') {
