@@ -32,11 +32,13 @@ export default function SplashScreen() {
     
     await AsyncStorage.setItem(HAS_SEEN_SPLASH_KEY, 'true');
     
-    // 根据登录状态决定跳转目标
-    if (isAuthenticated) {
+    // 新逻辑：跳过登录页，直接进入主应用
+    // 已登录用户进入主页，未登录用户也直接进入（游客模式）
+    const hasSeenWelcome = await AsyncStorage.getItem('has_seen_welcome_v2');
+    if (hasSeenWelcome) {
       router.replace('/(tabs)');
     } else {
-      router.replace('/auth');
+      router.replace('/welcome');
     }
   };
 

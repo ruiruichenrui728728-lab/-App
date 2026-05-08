@@ -160,6 +160,8 @@ class CheckIn(Base):
     status = Column(String(20), default="completed")
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    user = relationship("User", back_populates="check_ins")
+
 
 class ReviewPlan(Base):
     """复习计划表"""

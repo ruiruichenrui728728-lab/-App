@@ -4,6 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { LogBox } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { AuthProvider } from "@/contexts/AuthContext";
+import { GuestModeProvider } from "@/contexts/GuestModeContext";
+import LoginPromptModal from '@/components/LoginPromptModal';
 import { ColorSchemeProvider } from '@/hooks/useColorScheme';
 import { LanguageProvider } from '@/i18n';
 import { useEffect } from 'react';
@@ -27,33 +29,37 @@ if (typeof window !== 'undefined') {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <ColorSchemeProvider>
-        <LanguageProvider>
-          <GestureHandlerRootView style={{ flex: 1 }}>
-            <StatusBar style="dark"></StatusBar>
-            <Stack 
-              screenOptions={{
-                animation: 'slide_from_right',
-                gestureEnabled: true,
-                gestureDirection: 'horizontal',
-                headerShown: false
-              }}
-            >
-              <Stack.Screen name="index" options={{ title: "欢迎" }} />
-              
-              <Stack.Screen name="register" options={{ title: "注册" }} />
-              <Stack.Screen name="settings" options={{ title: "设置" }} />
-              <Stack.Screen name="auth" options={{ title: "登录注册" }} />
-              <Stack.Screen name="welcome" options={{ title: "欢迎" }} />
-              <Stack.Screen name="(tabs)" options={{ title: "" }} />
-              <Stack.Screen name="recording-records" options={{ title: "录音记录" }} />
-              <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
-              <Stack.Screen name="ai-builder" options={{ title: "AI 建构" }} />
-            </Stack>
-            <Toast />
-          </GestureHandlerRootView>
-        </LanguageProvider>
-      </ColorSchemeProvider>
+      <GuestModeProvider>
+        <ColorSchemeProvider>
+          <LanguageProvider>
+            <GestureHandlerRootView style={{ flex: 1 }}>
+              <StatusBar style="dark"></StatusBar>
+              <Stack 
+                screenOptions={{
+                  animation: 'slide_from_right',
+                  gestureEnabled: true,
+                  gestureDirection: 'horizontal',
+                  headerShown: false
+                }}
+              >
+                <Stack.Screen name="index" options={{ title: "欢迎" }} />
+                
+                <Stack.Screen name="register" options={{ title: "注册" }} />
+                <Stack.Screen name="settings" options={{ title: "设置" }} />
+                <Stack.Screen name="auth" options={{ title: "登录注册" }} />
+                <Stack.Screen name="welcome" options={{ title: "欢迎" }} />
+                <Stack.Screen name="(tabs)" options={{ title: "" }} />
+                <Stack.Screen name="recording-records" options={{ title: "录音记录" }} />
+                <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
+                <Stack.Screen name="ai-builder" options={{ title: "AI 建构" }} />
+              </Stack>
+              <Toast />
+              {/* 登录提示弹窗 */}
+              <LoginPromptModal />
+            </GestureHandlerRootView>
+          </LanguageProvider>
+        </ColorSchemeProvider>
+      </GuestModeProvider>
     </AuthProvider>
   );
 }

@@ -27,6 +27,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { createStyles } from './styles';
 import { createFormDataFile } from '@/utils';
 import RNSSE from 'react-native-sse';
+import { useGuestMode } from '@/contexts/GuestModeContext';
 
 // Web Speech API 类型声明（仅 Web）
 declare global {
@@ -108,6 +109,7 @@ export default function MeetingRecordingScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
+  const { recordFeatureUsage, getFeatureUsageCount } = useGuestMode();
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -358,6 +360,12 @@ export default function MeetingRecordingScreen() {
   }, [isRecording, uploadSegment]);
 
   const startRecording = async () => {
+    // 检查游客模式 - 如果是第二次使用，需要登录
+    const canUse = recordFeatureUsage('recording');
+    if (!canUse) {
+      return; // 登录提示弹窗会自动显示
+    }
+
     if (!hasPermission) {
       if (isWeb) {
         // Web 环境：请求权限

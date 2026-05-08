@@ -29,6 +29,7 @@ import {
 import { ModuleStorage } from '@/utils/moduleStorage';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useAuth } from '@/contexts/AuthContext';
+import { useGuestMode } from '@/contexts/GuestModeContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
@@ -38,6 +39,7 @@ export const AIBuilderScreen: React.FC = () => {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const { token } = useAuth();
+  const { recordFeatureUsage } = useGuestMode();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -104,6 +106,12 @@ export const AIBuilderScreen: React.FC = () => {
     if (!newModuleRequest.trim()) {
       Alert.alert('提示', '请先描述你的学习需求');
       return;
+    }
+
+    // 检查游客模式 - 如果是第二次使用，需要登录
+    const canUse = recordFeatureUsage('ai_builder');
+    if (!canUse) {
+      return; // 登录提示弹窗会自动显示
     }
 
     setIsGenerating(true);

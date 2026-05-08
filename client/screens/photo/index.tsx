@@ -19,6 +19,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { createStyles } from './styles';
 import { createFormDataFile } from '@/utils';
+import { useGuestMode } from '@/contexts/GuestModeContext';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 
 type RecognitionResult = {
@@ -46,6 +47,7 @@ export default function PhotoRecognitionScreen() {
   const router = useRouter();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const { recordFeatureUsage } = useGuestMode();
 
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -55,6 +57,12 @@ export default function PhotoRecognitionScreen() {
   const [showTargetLangModal, setShowTargetLangModal] = useState(false);
 
   const pickImage = async () => {
+    // 检查游客模式 - 如果是第二次使用，需要登录
+    const canUse = recordFeatureUsage('photo_recognize');
+    if (!canUse) {
+      return; // 登录提示弹窗会自动显示
+    }
+
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert('需要权限', '请授予相册权限');
