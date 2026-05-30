@@ -15,6 +15,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { useTranslation } from '@/i18n';
+import { useGuestMode } from '@/contexts/GuestModeContext';
 import { CheckInStorage } from '@/utils/checkInStorage';
 import { TaskStorage } from '@/utils/taskStorage';
 import { Calendar } from './Calendar';
@@ -34,6 +35,7 @@ export const CheckInScreen: React.FC = () => {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { recordFeatureUsage } = useGuestMode();
 
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [calendarData, setCalendarData] = useState<
@@ -225,6 +227,12 @@ export const CheckInScreen: React.FC = () => {
 
   // 执行打卡
   const handleCheckIn = useCallback(async () => {
+    // 检查游客模式 - 超出次数后弹登录提示
+    const canUse = recordFeatureUsage('checkin');
+    if (!canUse) {
+      return;
+    }
+
     if (isCheckingIn) return;
     
     setIsCheckingIn(true);
@@ -280,7 +288,7 @@ export const CheckInScreen: React.FC = () => {
     } finally {
       setIsCheckingIn(false);
     }
-  }, [isCheckingIn, achievements]);
+  }, [isCheckingIn, achievements, recordFeatureUsage]);
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
@@ -311,13 +319,17 @@ export const CheckInScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* 打卡提示 */}
-          <View style={styles.checkInTip}>
-            <Text style={styles.checkInTipIcon}>📅</Text>
-            <ThemedText style={styles.checkInTipText}>
-              点击下方日历中的今日日期完成打卡
-            </ThemedText>
-          </View>
+          {/* 打卡按钮 */}
+          <TouchableOpacity
+            style={styles.checkInButton}
+            onPress={handleCheckIn}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.checkInButtonIcon}>📝</Text>
+            <Text style={styles.checkInButtonText}>立即打卡</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.checkInHint}>也可点击下方日历中的今日日期完成打卡</Text>
 
           {todayRecord && (
             <View style={styles.todayStats}>
@@ -642,6 +654,36 @@ const styles = StyleSheet.create({
   checkInTipText: {
     fontSize: 14,
     opacity: 0.7,
+  },
+  checkInButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D4A574',
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    marginTop: 12,
+    shadowColor: '#D4A574',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  checkInButtonIcon: {
+    fontSize: 20,
+    marginRight: 8,
+  },
+  checkInButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  checkInHint: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: 10,
   },
   todayStats: {
     marginTop: 12,

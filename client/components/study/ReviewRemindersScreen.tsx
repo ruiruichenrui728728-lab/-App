@@ -18,6 +18,7 @@ import { useFocusEffect } from 'expo-router';
 import { ReviewReminder } from '@/types/studyTask';
 import { ReviewReminderStorage } from '@/utils/reviewReminderStorage';
 import { TaskStorage } from '@/utils/taskStorage';
+import { useGuestMode } from '@/contexts/GuestModeContext';
 
 // 艾宾浩斯曲线图标和颜色
 const EBBINGHAUS_COLORS = {
@@ -31,6 +32,7 @@ const EBBINGHAUS_COLORS = {
 export const ReviewRemindersScreen: React.FC = () => {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { recordFeatureUsage } = useGuestMode();
 
   const [reminders, setReminders] = useState<ReviewReminder[]>([]);
   const [todayReminders, setTodayReminders] = useState<ReviewReminder[]>([]);
@@ -98,6 +100,12 @@ export const ReviewRemindersScreen: React.FC = () => {
 
   // 处理复习完成
   const handleReviewComplete = async (reminderId: string, remembered: boolean) => {
+    // 检查游客模式 - 超出次数后弹登录提示
+    const canUse = recordFeatureUsage('review');
+    if (!canUse) {
+      return;
+    }
+
     await ReviewReminderStorage.completeReview(reminderId, remembered);
     loadData();
 
