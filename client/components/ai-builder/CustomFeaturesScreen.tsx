@@ -493,10 +493,15 @@ export const AIBuilderScreen: React.FC = () => {
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <ThemedText style={styles.title}>🧩 AI 智能指令</ThemedText>
-        <ThemedText style={styles.subtitle}>
-          用自然语言创建专属功能，让 AI 帮你实现
-        </ThemedText>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <FontAwesome6 name="arrow-left" size={22} color={theme.text} />
+        </TouchableOpacity>
+        <View style={styles.headerTitle}>
+          <ThemedText style={styles.title}>🧩 AI 智能指令</ThemedText>
+          <ThemedText style={styles.subtitle}>
+            用自然语言创建专属功能，让 AI 帮你实现
+          </ThemedText>
+        </View>
       </View>
 
       <ScrollView
@@ -955,8 +960,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     paddingHorizontal: 20,
     paddingVertical: 16,
+  },
+  backButton: {
+    padding: 8,
+    marginLeft: -8,
+    marginRight: 8,
+    marginTop: 4,
+  },
+  headerTitle: {
+    flex: 1,
   },
   title: {
     fontSize: 24,

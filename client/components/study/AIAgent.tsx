@@ -225,13 +225,14 @@ export const AIAgent: React.FC<AIAgentProps> = ({
         <View style={[styles.modalContent, { backgroundColor: theme.cardBackground }]}>
           {/* Header */}
           <View style={styles.header}>
+            <TouchableOpacity onPress={handleClose} style={styles.backButton}>
+              <FontAwesome6 name="arrow-left" size={22} color={theme.text} />
+            </TouchableOpacity>
             <View style={styles.headerTitle}>
               <ThemedText style={styles.aiIcon}>🤖</ThemedText>
-              <ThemedText style={styles.title}>AI 计划助手</ThemedText>
+              <ThemedText style={styles.title}>AI 问答</ThemedText>
             </View>
-            <TouchableOpacity onPress={handleClose}>
-              <ThemedText style={styles.closeButton}>×</ThemedText>
-            </TouchableOpacity>
+            <View style={styles.headerRight} />
           </View>
 
           {/* Description */}
@@ -558,6 +559,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
+  },
+  backButton: {
+    padding: 8,
+    marginLeft: -8,
+  },
+  headerRight: {
+    width: 38,
   },
   headerTitle: {
     flexDirection: 'row',

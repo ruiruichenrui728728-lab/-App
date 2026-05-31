@@ -1,1 +1,1 @@
-export { default } from "@/screens/meeting";
+export { default } from "@/screens/home";

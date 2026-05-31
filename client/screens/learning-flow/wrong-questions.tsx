@@ -174,6 +174,15 @@ export default function WrongQuestionsScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      {/* 顶部导航栏 */}
+      <View style={[styles.header, { backgroundColor: theme.cardBackground }]}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
+        </TouchableOpacity>
+        <ThemedText style={styles.headerTitle}>错题本</ThemedText>
+        <View style={styles.headerRight} />
+      </View>
+
       {/* 筛选标签 */}
       <View style={[styles.filterTabs, { backgroundColor: theme.cardBackground }]}>
         <TouchableOpacity
@@ -304,6 +313,29 @@ export default function WrongQuestionsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  backButton: {
+    padding: 8,
+    marginLeft: -8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    flex: 1,
+    textAlign: 'center',
+  },
+  headerRight: {
+    width: 40,
   },
   loadingContainer: {
     flex: 1,

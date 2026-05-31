@@ -36,45 +36,27 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: '会议记录',
+          title: '首页',
           tabBarIcon: ({ color }) => (
-            <FontAwesome6 name="microphone-lines" size={22} color={color} />
+            <FontAwesome6 name="house" size={22} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-        name="study"
+        name="growth"
         options={{
-          title: '学习任务',
+          title: '成长日记',
           tabBarIcon: ({ color }) => (
-            <FontAwesome6 name="book-open" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="checkin"
-        options={{
-          title: '每日打卡',
-          tabBarIcon: ({ color }) => (
-            <FontAwesome6 name="calendar-check" size={22} color={color} />
+            <FontAwesome6 name="seedling" size={22} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="review"
         options={{
-          title: '复习提醒',
+          title: '复习记录',
           tabBarIcon: ({ color }) => (
             <FontAwesome6 name="brain" size={22} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="photo"
-        options={{
-          title: '智能搜题',
-          tabBarIcon: ({ color }) => (
-            <FontAwesome6 name="camera" size={22} color={color} />
           ),
         }}
       />

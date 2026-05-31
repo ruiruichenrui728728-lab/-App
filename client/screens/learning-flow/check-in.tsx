@@ -13,6 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { ThemedView } from '../../components/ThemedView';
 import { ThemedText } from '../../components/ThemedText';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -74,6 +75,7 @@ const mockWeeklyStats: WeeklyStats = {
 // ==================== 主组件 ====================
 
 export default function CheckInScreen() {
+  const router = useRouter();
   const { theme } = useTheme();
   const [records] = useState<DayRecord[]>(generateCalendarData());
   const [stats] = useState<WeeklyStats>(mockWeeklyStats);
@@ -303,6 +305,15 @@ export default function CheckInScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      {/* 顶部导航栏 */}
+      <View style={[styles.header, { backgroundColor: theme.cardBackground }]}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
+        </TouchableOpacity>
+        <ThemedText style={styles.headerTitle}>打卡记录</ThemedText>
+        <View style={styles.headerRight} />
+      </View>
+
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* 打卡按钮 */}
         <TouchableOpacity
@@ -340,6 +351,29 @@ export default function CheckInScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+  },
+  backButton: {
+    padding: 8,
+    marginLeft: -8,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    flex: 1,
+    textAlign: 'center',
+  },
+  headerRight: {
+    width: 40,
   },
   checkInButton: {
     flexDirection: 'row',

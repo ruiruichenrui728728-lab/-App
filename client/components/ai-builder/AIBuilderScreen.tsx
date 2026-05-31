@@ -27,7 +27,7 @@ import {
   GenerateModuleRequest,
 } from '@/types/studyTask';
 import { ModuleStorage } from '@/utils/moduleStorage';
-import { FontAwesome6 } from '@expo/vector-icons';
+import { FontAwesome6, Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGuestMode } from '@/contexts/GuestModeContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -401,6 +401,9 @@ export const AIBuilderScreen: React.FC = () => {
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
+        </TouchableOpacity>
         <View style={styles.headerTitle}>
           <ThemedText style={styles.title}>🧠 AI 学习助手</ThemedText>
           <ThemedText style={styles.subtitle}>描述你的需求，AI 为你打造专属学习模块</ThemedText>
@@ -1029,10 +1032,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
+  backButton: {
+    padding: 8,
+    marginLeft: -8,
+    marginRight: 8,
+    marginTop: 4,
+  },
   headerTitle: {
+    flex: 1,
     gap: 4,
   },
   title: {
