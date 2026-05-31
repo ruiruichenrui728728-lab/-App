@@ -29,6 +29,7 @@ import {
 } from '@/types/studyTask';
 import { TaskStorage } from '@/utils/taskStorage';
 import { CheckInStorage } from '@/utils/checkInStorage';
+import { useGuestMode } from '@/contexts/GuestModeContext';
 import { LearningApi } from '@/utils/learningApi';
 import { TaskCard } from './TaskCard';
 import { TaskForm } from './TaskForm';
@@ -62,6 +63,7 @@ export const StudyTasksScreen: React.FC = () => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { recordFeatureUsage } = useGuestMode();
 
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>(DEFAULT_SUBJECTS);
@@ -204,6 +206,14 @@ export const StudyTasksScreen: React.FC = () => {
     status: StudyTask['status'],
     studyContent?: string
   ) => {
+    // 检查游客模式 - 超出次数后弹登录提示
+    if (status === 'completed') {
+      const canUse = recordFeatureUsage('study_task');
+      if (!canUse) {
+        return;
+      }
+    }
+
     await TaskStorage.updateTaskStatus(taskId, status, studyContent);
     
     // 如果任务完成，自动同步打卡记录

@@ -2,17 +2,18 @@
  * 欢迎页面 - 简洁版
  * 品牌标识 + 功能介绍 + 登录/注册按钮
  */
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
+  Modal,
   Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome6 } from '@expo/vector-icons';
+import { useAuth } from '@/contexts/AuthContext';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -76,6 +77,17 @@ const FEATURES = [
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { logout, isAuthenticated } = useAuth();
+  const [showGuestModal, setShowGuestModal] = useState(false);
+
+  const handleGuestEntry = async () => {
+    // 如果之前登录过，先退出登录，确保以纯游客身份进入
+    if (isAuthenticated) {
+      await logout();
+    }
+    setShowGuestModal(false);
+    router.replace('/(tabs)');
+  };
 
   return (
     <View style={styles.container}>
@@ -110,22 +122,66 @@ export default function WelcomeScreen() {
 
       {/* 底部按钮区域 */}
       <View style={styles.buttonArea}>
-        {/* 立即登录按钮 */}
         <TouchableOpacity
           style={styles.primaryButton}
-          onPress={() => router.push('/login-form')}
+          onPress={() => setShowGuestModal(true)}
+          activeOpacity={0.8}
         >
-          <Text style={styles.primaryButtonText}>立即登录</Text>
-        </TouchableOpacity>
-
-        {/* 立即注册按钮 */}
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => router.push('/register')}
-        >
-          <Text style={styles.secondaryButtonText}>立即注册</Text>
+          <Text style={styles.primaryButtonText}>开始体验！</Text>
         </TouchableOpacity>
       </View>
+
+      {/* 游客模式确认弹窗 */}
+      <Modal
+        visible={showGuestModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowGuestModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            {/* 图标 */}
+            <View style={styles.modalIcon}>
+              <FontAwesome6 name="user-group" size={36} color="#D4A574" />
+            </View>
+
+            {/* 标题 */}
+            <Text style={styles.modalTitle}>选择使用方式</Text>
+
+            {/* 游客模式标签 */}
+            <Text style={styles.guestTag}>游客模式</Text>
+
+            {/* 按钮组 */}
+            <TouchableOpacity
+              style={styles.modalLoginBtn}
+              onPress={() => {
+                setShowGuestModal(false);
+                router.push('/auth');
+              }}
+              activeOpacity={0.8}
+            >
+              <FontAwesome6 name="sign-in-alt" size={16} color="#fff" />
+              <Text style={styles.modalLoginText}>登录 / 注册</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalGuestBtn}
+              onPress={handleGuestEntry}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalGuestText}>先体验再说</Text>
+            </TouchableOpacity>
+
+            {/* 关闭 */}
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setShowGuestModal(false)}
+            >
+              <Text style={styles.modalCloseText}>取消</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -218,6 +274,20 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
     paddingTop: 16,
   },
+  guestButton: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#66BB6A',
+    borderStyle: 'dashed',
+  },
+  guestButtonText: {
+    color: '#2E7D32',
+    fontSize: 17,
+    fontWeight: '700',
+  },
   primaryButton: {
     backgroundColor: COLORS.primaryDark,
     borderRadius: 14,
@@ -246,5 +316,84 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     fontSize: 17,
     fontWeight: '600',
+  },
+  // 游客模式弹窗样式
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContainer: {
+    width: 300,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 28,
+    alignItems: 'center',
+  },
+  modalIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#FFF9F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: 8,
+  },
+  guestTag: {
+    fontSize: 13,
+    color: '#999',
+    marginBottom: 20,
+    backgroundColor: '#f5f5f5',
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  modalLoginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: 12,
+    paddingVertical: 14,
+    marginBottom: 10,
+    gap: 8,
+  },
+  modalLoginText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalGuestBtn: {
+    width: '100%',
+    backgroundColor: '#E8F5E9',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#66BB6A',
+    borderStyle: 'dashed',
+    marginBottom: 12,
+  },
+  modalGuestText: {
+    color: '#2E7D32',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  modalCloseBtn: {
+    paddingVertical: 6,
+  },
+  modalCloseText: {
+    color: '#bbb',
+    fontSize: 14,
   },
 });
