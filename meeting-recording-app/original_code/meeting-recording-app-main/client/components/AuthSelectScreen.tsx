@@ -1,0 +1,673 @@
+/**
+ * 登录注册选择页
+ * 多种登录方式选择：手机号、微信、QQ、抖音、Apple
+ */
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FontAwesome6 } from '@expo/vector-icons';
+import { useAuth } from '@/contexts/AuthContext';
+
+// 登录方式配置
+const SOCIAL_LOGIN_CONFIG = [
+  { id: 'wechat', name: '微信', icon: 'weixin', color: '#07C160', bgColor: '#E8F5E9' },
+  { id: 'qq', name: 'QQ', icon: 'qq', color: '#12B7F5', bgColor: '#E3F2FD' },
+  { id: 'douyin', name: '抖音', icon: 'MusicalNote', color: '#000000', bgColor: '#F5F5F5' },
+  { id: 'apple', name: 'Apple', icon: 'apple', color: '#000000', bgColor: '#F5F5F5' },
+];
+
+// 手机登录配置
+const PHONE_LOGIN_CONFIG = [
+  { id: '86', name: '+86 中国', flag: '🇨🇳' },
+  { id: '886', name: '+886 台湾', flag: '🇹🇼' },
+  { id: '852', name: '+852 香港', flag: '🇭🇰' },
+  { id: '853', name: '+853 澳门', flag: '🇲🇴' },
+];
+
+export default function AuthSelectScreen() {
+  const router = useRouter();
+  const { login } = useAuth();
+
+  // 手机登录弹窗状态
+  const [showPhoneModal, setShowPhoneModal] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const [selectedCountry, setSelectedCountry] = useState('86');
+  const [isLoading, setIsLoading] = useState(false);
+
+  // 邮箱登录弹窗状态
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  // 处理第三方登录
+  const handleSocialLogin = (type: string) => {
+    const config = SOCIAL_LOGIN_CONFIG.find((c) => c.id === type);
+    Alert.alert('提示', `${config?.name || type} 登录功能演示中`);
+  };
+
+  // 处理手机登录
+  const handlePhoneLogin = () => {
+    setShowPhoneModal(true);
+  };
+
+  // 发送验证码
+  const handleSendCode = async () => {
+    if (!phone.trim() || phone.length < 11) {
+      Alert.alert('提示', '请输入正确的手机号');
+      return;
+    }
+
+    setIsLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    setIsLoading(false);
+    
+    Alert.alert('提示', '验证码已发送');
+    setCodeSent(true);
+    setCountdown(60);
+    
+    const timer = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  // 确认手机登录
+  const handlePhoneLoginConfirm = async () => {
+    if (!phone.trim() || !code.trim()) {
+      Alert.alert('提示', '请输入手机号和验证码');
+      return;
+    }
+
+    setIsLoading(true);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    setIsLoading(false);
+    
+    Alert.alert('提示', '手机登录功能演示中');
+    setShowPhoneModal(false);
+  };
+
+  // 处理邮箱登录
+  const handleEmailLogin = () => {
+    setShowEmailModal(true);
+  };
+
+  // 确认邮箱登录
+  const handleEmailLoginConfirm = async () => {
+    if (!email.trim() || !password.trim()) {
+      Alert.alert('提示', '请输入邮箱和密码');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const success = await login(email.trim(), password.trim());
+      if (success) {
+        setShowEmailModal(false);
+        router.replace('/(tabs)');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 处理注册
+  const handleRegister = () => {
+    router.push('/register');
+  };
+
+  // 跳过登录（访客模式）
+  const handleSkip = () => {
+    Alert.alert(
+      '提示',
+      '以访客模式使用将无法保存学习记录，确定要继续吗？',
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '确定',
+          onPress: () => router.replace('/(tabs)'),
+        },
+      ]
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* 顶部装饰 */}
+      <View style={styles.headerDecor}>
+        <View style={styles.decorCircle1} />
+        <View style={styles.decorCircle2} />
+      </View>
+
+      {/* 顶部 Logo */}
+      <View style={styles.header}>
+        <View style={styles.logoContainer}>
+          <View style={styles.logoCircle}>
+            <FontAwesome6 name="microphone-lines" size={36} color="#fff" solid />
+          </View>
+        </View>
+        <Text style={styles.appName}>会议录音助手</Text>
+        <Text style={styles.appDesc}>选择登录方式开始使用</Text>
+      </View>
+
+      {/* 登录方式列表 */}
+      <View style={styles.content}>
+        {/* 手机登录 */}
+        <TouchableOpacity
+          style={[styles.loginButton, styles.primaryButton]}
+          onPress={handlePhoneLogin}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.buttonIcon, { backgroundColor: '#667eea' }]}>
+            <FontAwesome6 name="phone" size={20} color="#fff" />
+          </View>
+          <Text style={styles.primaryButtonText}>手机号登录</Text>
+          <FontAwesome6 name="chevron-right" size={16} color="rgba(255,255,255,0.6)" />
+        </TouchableOpacity>
+
+        {/* 邮箱登录 */}
+        <TouchableOpacity
+          style={[styles.loginButton, styles.secondaryButton]}
+          onPress={handleEmailLogin}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.buttonIcon, { backgroundColor: '#764ba2' }]}>
+            <FontAwesome6 name="envelope" size={18} color="#fff" />
+          </View>
+          <Text style={styles.secondaryButtonText}>邮箱账号登录</Text>
+          <FontAwesome6 name="chevron-right" size={16} color="#999" />
+        </TouchableOpacity>
+
+        {/* 分隔线 */}
+        <View style={styles.divider}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>其他方式登录</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        {/* 第三方登录 */}
+        <View style={styles.socialContainer}>
+          {SOCIAL_LOGIN_CONFIG.map((item) => (
+            <TouchableOpacity
+              key={item.id}
+              style={styles.socialButton}
+              onPress={() => handleSocialLogin(item.id)}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.socialIcon, { backgroundColor: item.bgColor }]}>
+                <FontAwesome6
+                  name={item.icon as any}
+                  size={24}
+                  color={item.color}
+                  brand
+                />
+              </View>
+              <Text style={styles.socialName}>{item.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      {/* 底部 */}
+      <View style={styles.footer}>
+        <TouchableOpacity onPress={handleRegister}>
+          <Text style={styles.registerText}>
+            还没有账号？<Text style={styles.registerLink}>立即注册</Text>
+          </Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
+          <Text style={styles.skipText}>先看看</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 手机登录弹窗 */}
+      <Modal
+        visible={showPhoneModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPhoneModal(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView contentContainerStyle={styles.modalScrollContent}>
+            <View style={[styles.modalContent, { backgroundColor: '#fff' }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: '#333' }]}>手机号登录</Text>
+                <TouchableOpacity onPress={() => setShowPhoneModal(false)}>
+                  <FontAwesome6 name="times" size={20} color="#999" />
+                </TouchableOpacity>
+              </View>
+
+              {/* 区号选择 */}
+              <View style={styles.countryRow}>
+                {PHONE_LOGIN_CONFIG.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      styles.countryButton,
+                      selectedCountry === item.id && styles.countryButtonActive,
+                    ]}
+                    onPress={() => setSelectedCountry(item.id)}
+                  >
+                    <Text style={styles.countryFlag}>{item.flag}</Text>
+                    <Text
+                      style={[
+                        styles.countryCode,
+                        selectedCountry === item.id && styles.countryCodeActive,
+                      ]}
+                    >
+                      +{item.id}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* 手机号输入 */}
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={[styles.input, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                  placeholder="请输入手机号"
+                  placeholderTextColor="#999"
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                  maxLength={11}
+                />
+              </View>
+
+              {/* 验证码 */}
+              <View style={styles.inputContainer}>
+                <View style={styles.codeRow}>
+                  <TextInput
+                    style={[styles.input, styles.codeInput, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                    placeholder="请输入验证码"
+                    placeholderTextColor="#999"
+                    value={code}
+                    onChangeText={setCode}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                  />
+                  <TouchableOpacity
+                    style={[styles.codeButton, countdown > 0 && styles.codeButtonDisabled]}
+                    onPress={handleSendCode}
+                    disabled={countdown > 0 || !phone.trim()}
+                  >
+                    <Text style={styles.codeButtonText}>
+                      {countdown > 0 ? `${countdown}s` : '获取验证码'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* 登录按钮 */}
+              <TouchableOpacity
+                style={[styles.submitButton, { backgroundColor: '#667eea' }]}
+                onPress={handlePhoneLoginConfirm}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.submitButtonText}>登录</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* 邮箱登录弹窗 */}
+      <Modal
+        visible={showEmailModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowEmailModal(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView contentContainerStyle={styles.modalScrollContent}>
+            <View style={[styles.modalContent, { backgroundColor: '#fff' }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: '#333' }]}>邮箱登录</Text>
+                <TouchableOpacity onPress={() => setShowEmailModal(false)}>
+                  <FontAwesome6 name="times" size={20} color="#999" />
+                </TouchableOpacity>
+              </View>
+
+              {/* 邮箱输入 */}
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={[styles.input, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                  placeholder="请输入邮箱"
+                  placeholderTextColor="#999"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+              </View>
+
+              {/* 密码输入 */}
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={[styles.input, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                  placeholder="请输入密码"
+                  placeholderTextColor="#999"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
+              </View>
+
+              {/* 登录按钮 */}
+              <TouchableOpacity
+                style={[styles.submitButton, { backgroundColor: '#764ba2' }]}
+                onPress={handleEmailLoginConfirm}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.submitButtonText}>登录</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8f9ff',
+  },
+  // 顶部装饰
+  headerDecor: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 300,
+    overflow: 'hidden',
+  },
+  decorCircle1: {
+    position: 'absolute',
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: '#667eea',
+    top: -150,
+    right: -100,
+    opacity: 0.1,
+  },
+  decorCircle2: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#764ba2',
+    top: -50,
+    left: -80,
+    opacity: 0.1,
+  },
+  // 顶部
+  header: {
+    alignItems: 'center',
+    paddingTop: 80,
+    paddingBottom: 40,
+  },
+  logoContainer: {
+    marginBottom: 20,
+  },
+  logoCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 20,
+    backgroundColor: '#667eea',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#667eea',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  appName: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#333',
+    marginBottom: 8,
+  },
+  appDesc: {
+    fontSize: 15,
+    color: '#666',
+  },
+  // 内容区
+  content: {
+    flex: 1,
+    paddingHorizontal: 24,
+  },
+  // 登录按钮
+  loginButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
+  primaryButton: {
+    backgroundColor: '#667eea',
+  },
+  secondaryButton: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  buttonIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  primaryButtonText: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  secondaryButtonText: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#333',
+  },
+  // 分隔线
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E5E7EB',
+  },
+  dividerText: {
+    color: '#999',
+    fontSize: 13,
+    marginHorizontal: 16,
+  },
+  // 第三方登录
+  socialContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 40,
+  },
+  socialButton: {
+    alignItems: 'center',
+  },
+  socialIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  socialName: {
+    fontSize: 12,
+    color: '#666',
+  },
+  // 底部
+  footer: {
+    paddingBottom: 40,
+    alignItems: 'center',
+  },
+  registerText: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 16,
+  },
+  registerLink: {
+    color: '#667eea',
+    fontWeight: '600',
+  },
+  skipButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  skipText: {
+    fontSize: 14,
+    color: '#999',
+  },
+  // 弹窗
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 40,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  countryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 20,
+  },
+  countryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#F5F5F5',
+  },
+  countryButtonActive: {
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#667eea',
+  },
+  countryFlag: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  countryCode: {
+    fontSize: 14,
+    color: '#666',
+  },
+  countryCodeActive: {
+    color: '#667eea',
+    fontWeight: '600',
+  },
+  inputContainer: {
+    marginBottom: 16,
+  },
+  input: {
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+  },
+  codeRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  codeInput: {
+    flex: 1,
+  },
+  codeButton: {
+    backgroundColor: '#667eea',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  codeButtonDisabled: {
+    backgroundColor: '#CCC',
+  },
+  codeButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  submitButton: {
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  submitButtonText: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '600',
+  },
+});
