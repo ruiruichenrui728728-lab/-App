@@ -43,6 +43,7 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="index" options={{ title: "欢迎" }} />
+                <Stack.Screen name="onboarding" options={{ title: "功能介绍" }} />
                 
                 <Stack.Screen name="register" options={{ title: "注册" }} />
                 <Stack.Screen name="settings" options={{ title: "设置" }} />

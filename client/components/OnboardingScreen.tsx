@@ -1,8 +1,8 @@
 /**
- * 功能介绍页 (Onboarding)
- * 5页功能介绍卡片轮播
+ * StudyMate 启动引导页 (Onboarding)
+ * 4页平滑轮播 · 分层渐入动画 · 物理回弹 · 指示器点击跳转
  */
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,365 +11,769 @@ import {
   Animated,
   TouchableOpacity,
   Dimensions,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome6 } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const BOTTOM_AREA_HEIGHT = 150;
 
-// 功能介绍数据
+// ==================== 引导页数据 ====================
 const ONBOARDING_DATA = [
   {
     id: '1',
-    title: '智能录音',
-    subtitle: '一键录制会议内容',
-    description: '高精度语音识别，实时转文字，再也不担心错过重点',
-    icon: 'microphone-lines',
-    color: '#6366F1',
-    gradient: ['#EEF2FF', '#E0E7FF'],
+    mainTitle: '学海漫漫，不必独行',
+    subtitle: 'StudyMate —— 你的全流程智慧学习伴侣',
+    description:
+      '告别碎片化的工具堆砌。我们不只是记录笔记，更是你从课堂到复习、从迷茫到精通的全周期智能管家。懂你的节奏，更懂你的需求。',
+    icon: 'hand-holding-heart',
+    color: '#D4A574',
+    accentColor: '#C4956A',
+    bgColor: '#FFFDF8',
+    bgColorAlt: '#FFF9F0',
   },
   {
     id: '2',
-    title: '关键词提取',
-    subtitle: '自动生成知识点',
-    description: 'AI 智能分析录音内容，自动提取关键词汇和核心概念',
-    icon: 'lightbulb',
-    color: '#F59E0B',
-    gradient: ['#FEF3C7', '#FDE68A'],
+    mainTitle: '拒绝割裂，打通学习全链路',
+    subtitle: '真正的全流程化体验',
+    description:
+      '从课堂实时录音转写，到AI智能生成笔记，再到艾宾浩斯科学复习。我们打破了场景壁垒，让每一个知识点都有始有终，构建无断点的知识闭环。',
+    icon: 'link',
+    color: '#10B981',
+    accentColor: '#059669',
+    bgColor: '#F0FDF4',
+    bgColorAlt: '#DCFCE7',
   },
   {
     id: '3',
-    title: '思维导图',
-    subtitle: '可视化知识结构',
-    description: '自动生成思维导图，帮你理清知识脉络，加深理解记忆',
-    icon: 'sitemap',
-    color: '#10B981',
-    gradient: ['#D1FAE5', '#A7F3D0'],
+    mainTitle: '不仅是工具，更是懂你的同行者',
+    subtitle: '温情陪伴式成长守护',
+    description:
+      '在你需要规划时提供策略，在你困惑时给予解答。StudyMate 像一位耐心的导师，在每一个关键节点给你支持，让高效学习不再孤单。',
+    icon: 'user-graduate',
+    color: '#8B5CF6',
+    accentColor: '#7C3AED',
+    bgColor: '#F5F3FF',
+    bgColorAlt: '#EDE9FE',
   },
   {
     id: '4',
-    title: '拍照翻译',
-    subtitle: '即拍即翻',
-    description: '拍下课本、讲义或 PPT，快速识别文字并翻译，支持多语言',
-    icon: 'camera',
+    mainTitle: '多模态融合，智胜未来',
+    subtitle: '准备好轻松上岸了吗？',
+    description:
+      '轻量化设计，一体化解决方案。现在就开始，让 StudyMate 陪你把每一个"不可能"变成"已掌握"。',
+    icon: 'rocket',
     color: '#D4A574',
-    gradient: ['#FFF5E6', '#FAF0E6'],
-  },
-  {
-    id: '5',
-    title: '学习打卡',
-    subtitle: '养成好习惯',
-    description: '记录每日学习时长，设定学习目标，让自律成为习惯',
-    icon: 'calendar-check',
-    color: '#8B5CF6',
-    gradient: ['#EDE9FE', '#DDD6FE'],
+    accentColor: '#C4956A',
+    bgColor: '#FFFDF8',
+    bgColorAlt: '#FFF9F0',
+    isLast: true,
   },
 ];
 
-// 单个功能卡片
+// ==================== 带入场动画的卡片组件 ====================
 interface OnboardingCardProps {
   data: typeof ONBOARDING_DATA[0];
   index: number;
+  isActive: boolean;
 }
 
-function OnboardingCard({ data, index }: OnboardingCardProps) {
+function OnboardingCard({ data, isActive }: OnboardingCardProps) {
+  // 分层动画值
+  const iconOpacity = useRef(new Animated.Value(0)).current;
+  const iconScale = useRef(new Animated.Value(0.6)).current;
+  const titleOpacity = useRef(new Animated.Value(0)).current;
+  const titleTranslateY = useRef(new Animated.Value(20)).current;
+  const subtitleOpacity = useRef(new Animated.Value(0)).current;
+  const subtitleTranslateY = useRef(new Animated.Value(16)).current;
+  const descOpacity = useRef(new Animated.Value(0)).current;
+  const descTranslateY = useRef(new Animated.Value(14)).current;
+  const ctaOpacity = useRef(new Animated.Value(0)).current;
+  const ctaScale = useRef(new Animated.Value(0.9)).current;
+
+  // CTA 按钮按下动画
+  const ctaPressScale = useRef(new Animated.Value(1)).current;
+
+  const isLast = data.isLast;
+
+  useEffect(() => {
+    if (isActive) {
+      // 重置
+      iconOpacity.setValue(0);
+      iconScale.setValue(0.6);
+      titleOpacity.setValue(0);
+      titleTranslateY.setValue(20);
+      subtitleOpacity.setValue(0);
+      subtitleTranslateY.setValue(16);
+      descOpacity.setValue(0);
+      descTranslateY.setValue(14);
+      ctaOpacity.setValue(0);
+      ctaScale.setValue(0.9);
+
+      // 层级入场序列
+      Animated.sequence([
+        // 1. 图标淡入+放大
+        Animated.parallel([
+          Animated.timing(iconOpacity, {
+            toValue: 1,
+            duration: 400,
+            useNativeDriver: true,
+          }),
+          Animated.spring(iconScale, {
+            toValue: 1,
+            friction: 6,
+            tension: 60,
+            useNativeDriver: true,
+          }),
+        ]),
+        // 2. 标题淡入+上移
+        Animated.parallel([
+          Animated.timing(titleOpacity, {
+            toValue: 1,
+            duration: 350,
+            useNativeDriver: true,
+          }),
+          Animated.timing(titleTranslateY, {
+            toValue: 0,
+            duration: 350,
+            useNativeDriver: true,
+          }),
+        ]),
+        // 3. 副标题淡入
+        Animated.parallel([
+          Animated.timing(subtitleOpacity, {
+            toValue: 1,
+            duration: 300,
+            useNativeDriver: true,
+          }),
+          Animated.timing(subtitleTranslateY, {
+            toValue: 0,
+            duration: 300,
+            useNativeDriver: true,
+          }),
+        ]),
+        // 4. 描述文字淡入
+        Animated.parallel([
+          Animated.timing(descOpacity, {
+            toValue: 1,
+            duration: 300,
+            useNativeDriver: true,
+          }),
+          Animated.timing(descTranslateY, {
+            toValue: 0,
+            duration: 300,
+            useNativeDriver: true,
+          }),
+        ]),
+        // 5. CTA 按钮淡入+弹簧
+        isLast &&
+          Animated.parallel([
+            Animated.timing(ctaOpacity, {
+              toValue: 1,
+              duration: 350,
+              useNativeDriver: true,
+            }),
+            Animated.spring(ctaScale, {
+              toValue: 1,
+              friction: 5,
+              tension: 50,
+              useNativeDriver: true,
+            }),
+          ]),
+      ]).start();
+    } else {
+      // 失活时重置
+      iconOpacity.setValue(0);
+      iconScale.setValue(0.6);
+      titleOpacity.setValue(0);
+      titleTranslateY.setValue(20);
+      subtitleOpacity.setValue(0);
+      subtitleTranslateY.setValue(16);
+      descOpacity.setValue(0);
+      descTranslateY.setValue(14);
+      ctaOpacity.setValue(0);
+      ctaScale.setValue(0.9);
+    }
+  }, [isActive, isLast]);
+
+  const onCtaPressIn = () => {
+    Animated.spring(ctaPressScale, {
+      toValue: 0.95,
+      friction: 5,
+      tension: 80,
+      useNativeDriver: true,
+    }).start();
+  };
+  const onCtaPressOut = () => {
+    Animated.spring(ctaPressScale, {
+      toValue: 1,
+      friction: 4,
+      tension: 60,
+      useNativeDriver: true,
+    }).start();
+  };
+
   return (
-    <View style={[styles.card, { backgroundColor: data.gradient[0] }]}>
+    <View style={[styles.card, { backgroundColor: data.bgColor }]}>
       {/* 装饰圆形 */}
-      <View style={[styles.cardDecor, { backgroundColor: data.color + '15' }]} />
-      <View style={[styles.cardDecor2, { backgroundColor: data.color + '10' }]} />
-      
-      {/* 图标区域 */}
-      <View style={[styles.iconContainer, { backgroundColor: data.color + '20' }]}>
-        <View style={[styles.iconCircle, { backgroundColor: data.color }]}>
-          <FontAwesome6 name={data.icon as any} size={32} color="#fff" solid />
+      <View style={[styles.decorCircle1, { backgroundColor: data.color + '10' }]} />
+      <View style={[styles.decorCircle2, { backgroundColor: data.color + '08' }]} />
+
+      {/* 图标 */}
+      <Animated.View
+        style={[
+          styles.iconContainer,
+          { opacity: iconOpacity, transform: [{ scale: iconScale }] },
+        ]}
+      >
+        <View style={[styles.iconGlow, { backgroundColor: data.color + '18' }]}>
+          <View style={[styles.iconCircle, { backgroundColor: data.color }]}>
+            <FontAwesome6 name={data.icon as any} size={30} color="#fff" solid />
+          </View>
         </View>
-      </View>
+      </Animated.View>
 
       {/* 文字区域 */}
       <View style={styles.textContainer}>
-        <Text style={[styles.cardTitle, { color: data.color }]}>{data.title}</Text>
-        <Text style={styles.cardSubtitle}>{data.subtitle}</Text>
-        <Text style={styles.cardDescription}>{data.description}</Text>
-      </View>
+        <Animated.Text
+          style={[
+            styles.mainTitle,
+            {
+              opacity: titleOpacity,
+              transform: [{ translateY: titleTranslateY }],
+            },
+          ]}
+        >
+          {data.mainTitle}
+        </Animated.Text>
 
-      {/* 底部页码 */}
-      <View style={styles.pageIndicator}>
-        <Text style={styles.pageText}>
-          {index + 1} / {ONBOARDING_DATA.length}
-        </Text>
+        <Animated.Text
+          style={[
+            styles.subtitle,
+            { color: data.color },
+            {
+              opacity: subtitleOpacity,
+              transform: [{ translateY: subtitleTranslateY }],
+            },
+          ]}
+        >
+          {data.subtitle}
+        </Animated.Text>
+
+        <Animated.Text
+          style={[
+            styles.description,
+            {
+              opacity: descOpacity,
+              transform: [{ translateY: descTranslateY }],
+            },
+          ]}
+        >
+          {data.description}
+        </Animated.Text>
+
+        {/* CTA 按钮 */}
+        {isLast && (
+          <Animated.View
+            style={{
+              opacity: ctaOpacity,
+              transform: [{ scale: Animated.multiply(ctaScale, ctaPressScale) }],
+            }}
+          >
+            <Pressable
+              onPressIn={onCtaPressIn}
+              onPressOut={onCtaPressOut}
+              style={({ pressed }) => [
+                styles.ctaButton,
+                pressed && { backgroundColor: '#C4956A' },
+              ]}
+            >
+              <Text style={styles.ctaButtonText}>立即开启我的智慧学习之旅</Text>
+              <FontAwesome6 name="sparkles" size={16} color="#fff" />
+            </Pressable>
+          </Animated.View>
+        )}
       </View>
     </View>
   );
 }
 
+// ==================== 主组件 ====================
 export default function OnboardingScreen() {
   const router = useRouter();
-  const scrollX = useRef(new Animated.Value(0)).current;
   const [currentIndex, setCurrentIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
+  const scrollX = useRef(new Animated.Value(0)).current;
 
-  // 处理滚动更新当前索引
-  const handleScroll = Animated.event(
+  // 背景色动画插值
+  const bgColorAnim = useRef(new Animated.Value(0)).current;
+
+  const isLastPage = currentIndex === ONBOARDING_DATA.length - 1;
+  const isFirstPage = currentIndex === 0;
+
+  // 背景色随页面过渡
+  useEffect(() => {
+    Animated.timing(bgColorAnim, {
+      toValue: currentIndex,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [currentIndex]);
+
+  const containerBg = bgColorAnim.interpolate({
+    inputRange: ONBOARDING_DATA.map((_, i) => i),
+    outputRange: ONBOARDING_DATA.map((d) => d.bgColor),
+  });
+
+  // 滚动事件
+  const onScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { x: scrollX } } }],
     {
       useNativeDriver: false,
       listener: (event: any) => {
-        const index = Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-        setCurrentIndex(index);
+        const offsetX = event.nativeEvent.contentOffset.x;
+        const index = Math.round(offsetX / SCREEN_WIDTH);
+        if (index !== currentIndex && index >= 0 && index < ONBOARDING_DATA.length) {
+          setCurrentIndex(index);
+        }
       },
     }
   );
 
-  // 渲染底部指示器
-  const renderIndicator = () => {
-    return (
-      <View style={styles.indicatorContainer}>
-        {ONBOARDING_DATA.map((item, index) => {
-          const inputRange = [
-            (index - 1) * SCREEN_WIDTH,
-            index * SCREEN_WIDTH,
-            (index + 1) * SCREEN_WIDTH,
-          ];
+  // 滚动到指定页
+  const scrollToPage = useCallback(
+    (index: number) => {
+      flatListRef.current?.scrollToIndex({ index, animated: true });
+    },
+    []
+  );
 
-          const dotWidth = scrollX.interpolate({
-            inputRange,
-            outputRange: [8, 24, 8],
-            extrapolate: 'clamp',
-          });
+  // 点击指示器跳转
+  const handleIndicatorPress = useCallback(
+    (index: number) => {
+      scrollToPage(index);
+    },
+    [scrollToPage]
+  );
 
-          const opacity = scrollX.interpolate({
-            inputRange,
-            outputRange: [0.4, 1, 0.4],
-            extrapolate: 'clamp',
-          });
+  // 下一步
+  const handleNext = useCallback(() => {
+    if (currentIndex < ONBOARDING_DATA.length - 1) {
+      scrollToPage(currentIndex + 1);
+    }
+  }, [currentIndex, scrollToPage]);
 
-          return (
-            <Animated.View
-              key={index}
-              style={[
-                styles.indicator,
-                {
-                  width: dotWidth,
-                  opacity,
-                  backgroundColor:
-                    index === currentIndex ? item.color : '#D1D5DB',
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
-    );
-  };
+  // 上一步
+  const handlePrev = useCallback(() => {
+    if (currentIndex > 0) {
+      scrollToPage(currentIndex - 1);
+    }
+  }, [currentIndex, scrollToPage]);
 
   // 完成引导
   const handleComplete = async () => {
     try {
       await AsyncStorage.setItem('has_seen_onboarding', 'true');
     } catch {}
-    router.replace('/auth');
+    router.replace('/welcome');
   };
 
-  // 跳过引导
+  // 跳过
   const handleSkip = () => {
-    router.replace('/auth');
+    router.replace('/welcome');
   };
 
-  // 下一步
-  const handleNext = () => {
-    if (currentIndex < ONBOARDING_DATA.length - 1) {
-      flatListRef.current?.scrollToIndex({
-        index: currentIndex + 1,
-        animated: true,
-      });
+  // ==================== 渲染指示器 ====================
+  const renderIndicators = () => (
+    <View style={styles.indicatorContainer}>
+      {ONBOARDING_DATA.map((item, idx) => {
+        const isCurrent = idx === currentIndex;
+
+        const dotWidth = scrollX.interpolate({
+          inputRange: [
+            (idx - 1) * SCREEN_WIDTH,
+            idx * SCREEN_WIDTH,
+            (idx + 1) * SCREEN_WIDTH,
+          ],
+          outputRange: [8, 24, 8],
+          extrapolate: 'clamp',
+        });
+
+        const dotOpacity = scrollX.interpolate({
+          inputRange: [
+            (idx - 1) * SCREEN_WIDTH,
+            idx * SCREEN_WIDTH,
+            (idx + 1) * SCREEN_WIDTH,
+          ],
+          outputRange: [0.3, 1, 0.3],
+          extrapolate: 'clamp',
+        });
+
+        const dotBgColor = scrollX.interpolate({
+          inputRange: ONBOARDING_DATA.map((_, i) => i * SCREEN_WIDTH),
+          outputRange: ONBOARDING_DATA.map((d) => d.color),
+          extrapolate: 'clamp',
+        });
+
+        return (
+          <TouchableOpacity
+            key={idx}
+            activeOpacity={0.7}
+            onPress={() => handleIndicatorPress(idx)}
+            style={styles.indicatorTouchArea}
+          >
+            <Animated.View
+              style={[
+                styles.indicatorDot,
+                {
+                  width: dotWidth,
+                  opacity: dotOpacity,
+                  backgroundColor: isCurrent ? item.color : dotBgColor,
+                },
+              ]}
+            />
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  // ==================== FlatList props ====================
+  const viewabilityConfig = useRef({
+    itemVisiblePercentThreshold: 50,
+  }).current;
+
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: Array<{ index: number | null }> }) => {
+      if (viewableItems.length > 0 && viewableItems[0].index !== null) {
+        setCurrentIndex(viewableItems[0].index);
+      }
     }
-  };
+  ).current;
 
   return (
-    <View style={styles.container}>
-      {/* 跳过按钮 */}
-      <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-        <Text style={styles.skipText}>跳过</Text>
-        <FontAwesome6 name="chevron-right" size={14} color="#999" />
-      </TouchableOpacity>
+    <Animated.View style={[styles.container, { backgroundColor: containerBg }]}>
+      {/* 顶部跳过按钮 — 最后一页隐藏 */}
+      {!isLastPage && (
+        <TouchableOpacity
+          style={styles.skipButton}
+          onPress={handleSkip}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.skipText}>跳过</Text>
+          <FontAwesome6 name="chevron-right" size={11} color="#A8A29E" />
+        </TouchableOpacity>
+      )}
 
-      {/* 轮播卡片 */}
+      {/* 轮播 */}
       <FlatList
         ref={flatListRef}
         data={ONBOARDING_DATA}
         renderItem={({ item, index }) => (
-          <OnboardingCard data={item} index={index} />
+          <OnboardingCard
+            data={item}
+            index={index}
+            isActive={index === currentIndex}
+          />
         )}
         keyExtractor={(item) => item.id}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onScroll={handleScroll}
+        onScroll={onScroll}
         scrollEventThrottle={16}
         bounces={false}
-        getItemLayout={(data, index) => ({
+        decelerationRate="fast"
+        snapToInterval={SCREEN_WIDTH}
+        snapToAlignment="center"
+        disableIntervalMomentum
+        viewabilityConfig={viewabilityConfig}
+        onViewableItemsChanged={onViewableItemsChanged}
+        getItemLayout={(_data, index) => ({
           length: SCREEN_WIDTH,
           offset: SCREEN_WIDTH * index,
           index,
         })}
+        scrollEnabled={true}
+        alwaysBounceHorizontal={false}
       />
 
-      {/* 底部区域 */}
-      <View style={styles.bottomContainer}>
+      {/* 底部操作区 */}
+      <View style={styles.bottomArea}>
         {/* 指示器 */}
-        {renderIndicator()}
+        {renderIndicators()}
 
-        {/* 按钮 */}
-        <View style={styles.buttonContainer}>
-          {currentIndex === ONBOARDING_DATA.length - 1 ? (
+        {/* 按钮行 */}
+        <View style={styles.buttonRow}>
+          {isLastPage ? (
+            // 最后一页：仅显示「开始使用」主按钮
             <TouchableOpacity
-              style={[styles.mainButton, { backgroundColor: '#667eea' }]}
+              style={styles.startButton}
               onPress={handleComplete}
+              activeOpacity={0.85}
             >
-              <Text style={styles.mainButtonText}>开始使用</Text>
-              <FontAwesome6 name="arrow-right" size={16} color="#fff" />
+              <Text style={styles.startButtonText}>开始使用</Text>
+              <FontAwesome6 name="arrow-right" size={14} color="#fff" />
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity
-              style={[styles.mainButton, { backgroundColor: '#667eea' }]}
-              onPress={handleNext}
-            >
-              <Text style={styles.mainButtonText}>下一步</Text>
-              <FontAwesome6 name="arrow-right" size={16} color="#fff" />
-            </TouchableOpacity>
+            <View style={styles.navButtonsRow}>
+              {/* 上一步 — 首页隐藏 */}
+              {!isFirstPage && (
+                <TouchableOpacity
+                  style={styles.prevButton}
+                  onPress={handlePrev}
+                  activeOpacity={0.7}
+                >
+                  <FontAwesome6 name="arrow-left" size={14} color="#78716c" />
+                  <Text style={styles.prevButtonText}>上一步</Text>
+                </TouchableOpacity>
+              )}
+
+              {/* 下一步 */}
+              <TouchableOpacity
+                style={[styles.nextButton, isFirstPage && styles.nextButtonFull]}
+                onPress={handleNext}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.nextButtonText}>下一步</Text>
+                <FontAwesome6 name="arrow-right" size={14} color="#fff" />
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
+// ==================== 样式 ====================
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
   },
+
+  // 跳过按钮
   skipButton: {
     position: 'absolute',
-    top: 50,
-    right: 24,
-    zIndex: 10,
+    top: 52,
+    right: 20,
+    zIndex: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
-    borderRadius: 16,
+    paddingVertical: 7,
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(120, 113, 108, 0.08)',
+    borderRadius: 20,
+    gap: 4,
   },
   skipText: {
     fontSize: 13,
-    color: '#666',
-    marginRight: 4,
+    fontWeight: '500',
+    color: '#78716c',
   },
-  // 卡片样式
+
+  // ====== 卡片 ======
   card: {
     width: SCREEN_WIDTH,
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 30,
+    paddingHorizontal: 32,
+    paddingTop: 100,
+    flex: 1,
   },
-  cardDecor: {
+  decorCircle1: {
     position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    top: 120,
-    right: -30,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    top: 50,
+    right: -60,
   },
-  cardDecor2: {
+  decorCircle2: {
     position: 'absolute',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
     top: 220,
-    left: -20,
+    left: -50,
   },
+
+  // 图标
   iconContainer: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 28,
+    marginTop: 20,
+  },
+  iconGlow: {
+    padding: 22,
+    borderRadius: 100,
   },
   iconCircle: {
     width: 80,
     height: 80,
-    borderRadius: 24,
+    borderRadius: 40,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowRadius: 20,
+    elevation: 8,
   },
+
+  // 文字
   textContainer: {
     alignItems: 'center',
+    paddingHorizontal: 8,
   },
-  cardTitle: {
-    fontSize: 26,
+  mainTitle: {
+    fontSize: 27,
     fontWeight: '700',
-    marginBottom: 6,
-  },
-  cardSubtitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
+    color: '#1C1917',
+    textAlign: 'center',
+    lineHeight: 38,
     marginBottom: 12,
   },
-  cardDescription: {
-    fontSize: 15,
-    color: '#666',
+  subtitle: {
+    fontSize: 17,
+    fontWeight: '600',
     textAlign: 'center',
-    lineHeight: 22,
-    paddingHorizontal: 16,
+    marginBottom: 18,
+    letterSpacing: 0.3,
   },
-  pageIndicator: {
-    position: 'absolute',
-    bottom: 16,
-    left: 0,
-    right: 0,
+  description: {
+    fontSize: 15,
+    color: '#78716c',
+    textAlign: 'center',
+    lineHeight: 25,
+    paddingHorizontal: 8,
+  },
+
+  // CTA 按钮（卡片内）
+  ctaButton: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 36,
+    paddingVertical: 15,
+    paddingHorizontal: 28,
+    backgroundColor: '#D4A574',
+    borderRadius: 28,
+    gap: 8,
+    shadowColor: '#D4A574',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 6,
   },
-  pageText: {
-    fontSize: 12,
-    color: '#999',
+  ctaButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
-  // 底部区域
-  bottomContainer: {
+
+  // ====== 底部区域 ======
+  bottomArea: {
+    paddingBottom: 44,
+    paddingTop: 16,
     paddingHorizontal: 24,
-    paddingBottom: 40,
+    backgroundColor: 'rgba(255, 253, 248, 0.94)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#F0E8DA',
   },
+
+  // 指示器
   indicatorContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
-    gap: 8,
+    gap: 6,
+    marginBottom: 18,
   },
-  indicator: {
+  indicatorTouchArea: {
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
+  indicatorDot: {
     height: 6,
     borderRadius: 3,
+    backgroundColor: '#D4A574',
   },
-  buttonContainer: {
+
+  // 按钮行
+  buttonRow: {
     alignItems: 'center',
   },
-  mainButton: {
+  navButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    gap: 12,
+  },
+
+  // 上一步
+  prevButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 15,
+    paddingHorizontal: 22,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E5DDD2',
+    gap: 6,
+    flex: 0.4,
+  },
+  prevButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#78716c',
+  },
+
+  // 下一步
+  nextButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 0.6,
+    paddingVertical: 15,
+    backgroundColor: '#D4A574',
+    borderRadius: 14,
+    gap: 8,
+    shadowColor: '#D4A574',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  nextButtonFull: {
+    flex: 1,
+  },
+  nextButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+
+  // 开始使用
+  startButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
-    paddingVertical: 14,
+    paddingVertical: 15,
+    backgroundColor: '#D4A574',
     borderRadius: 14,
     gap: 8,
+    shadowColor: '#D4A574',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  mainButtonText: {
-    fontSize: 17,
+  startButtonText: {
+    fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: '#FFFFFF',
   },
 });

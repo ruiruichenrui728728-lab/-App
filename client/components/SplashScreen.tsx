@@ -1,6 +1,10 @@
 /**
- * 开屏页 - 快速跳过版
- * 简洁启动，1秒后自动跳转
+ * 开屏页 - 统一路由入口
+ * 根据用户状态自动分发到正确页面：
+ *   已登录 → 直接进主应用(Tabs)
+ *   未登录 + 已看过引导 → Welcome(选择登录/游客)
+ *   未登录 + 首次使用 → Onboarding(引导) → Welcome
+ *   退出登录后 → Welcome(不清除引导标记，不再重复展示)
  */
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
@@ -20,25 +24,33 @@ export default function SplashScreen() {
     
     // 延迟确保认证状态已加载
     const timer = setTimeout(() => {
-      handleSkip();
+      handleRedirect();
     }, 1000);
 
     return () => clearTimeout(timer);
   }, [isLoading, redirected]);
 
-  const handleSkip = async () => {
+  const handleRedirect = async () => {
     if (redirected) return;
     setRedirected(true);
     
     await AsyncStorage.setItem(HAS_SEEN_SPLASH_KEY, 'true');
     
-    // 新逻辑：跳过登录页，直接进入主应用
-    // 已登录用户进入主页，未登录用户也直接进入（游客模式）
-    const hasSeenWelcome = await AsyncStorage.getItem('has_seen_welcome_v2');
-    if (hasSeenWelcome) {
+    // 1. 已登录用户 → 直接进主应用
+    if (isAuthenticated) {
       router.replace('/(tabs)');
-    } else {
+      return;
+    }
+    
+    // 2. 未登录：判断是否首次使用
+    const hasSeenOnboarding = await AsyncStorage.getItem('has_seen_onboarding');
+    
+    if (hasSeenOnboarding) {
+      // 老用户/退出登录后 → Welcome（选择登录或游客模式）
       router.replace('/welcome');
+    } else {
+      // 首次新用户 → Onboarding 引导 → Welcome
+      router.replace('/onboarding');
     }
   };
 
