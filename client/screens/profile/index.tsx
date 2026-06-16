@@ -25,7 +25,14 @@ import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 
-const { width } = Dimensions.get('window');
+const getScreenWidth = (): number => {
+  try {
+    return Dimensions.get('window').width;
+  } catch {
+    return 375;
+  }
+};
+const width = getScreenWidth();
 
 // 装饰粒子
 const DECOR_PARTICLES = [
@@ -200,8 +207,17 @@ export default function ProfileScreen() {
 
   const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
+  // 组件挂载状态引用，用于在异步操作中判断组件是否已卸载
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const fetchUserInfo = useCallback(async () => {
-    if (!token) return;
+    if (!token || !isMountedRef.current) return;
 
     setIsLoading(true);
     try {
@@ -213,24 +229,29 @@ export default function ProfileScreen() {
         },
       });
 
+      if (!isMountedRef.current) return;
+
       if (response.ok) {
         const data = await response.json();
-        setUserInfo(data.user);
+        if (isMountedRef.current) {
+          setUserInfo(data?.user ?? null);
+        }
       }
     } catch (error) {
       console.error('获取用户信息失败:', error);
     } finally {
-      setIsLoading(false);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [token]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    // 游客模式 / 未登录：不请求用户信息
+    if (!isAuthenticated || !token) {
       return;
     }
-    if (token) {
-      fetchUserInfo();
-    }
+    fetchUserInfo();
     loadAvatar();
   }, [isAuthenticated, token, fetchUserInfo, loadAvatar]);
 
@@ -241,7 +262,8 @@ export default function ProfileScreen() {
   const confirmLogout = async () => {
     setShowLogoutModal(false);
     await logout();
-    router.replace('/auth');
+    // 退出登录后跳转到 Welcome 页面（选择进入方式），而不是直接到登录页
+    router.replace('/welcome');
   };
 
   const handleSettings = () => {
@@ -339,6 +361,20 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.headerContent}>
+            {/* 右上角邀请好友 */}
+            <TouchableOpacity 
+              style={styles.inviteButton} 
+              onPress={() => {
+                // TODO: 实现邀请好友逻辑
+                Toast.show({ type: 'info', text1: '邀请好友功能开发中' });
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.inviteIconText}>) </Text>
+              <Text style={styles.inviteText}>邀请好友</Text>
+              <FontAwesome6 name="chevron-right" size={12} color="rgba(255,255,255,0.8)" />
+            </TouchableOpacity>
+
             {/* 用户头像 */}
             <Animated.View 
               style={[
@@ -372,66 +408,76 @@ export default function ProfileScreen() {
             </Animated.View>
 
             {/* 用户名 */}
-            <Text style={styles.username}>{userInfo?.username || user?.username || '用户'}</Text>
-            <Text style={styles.email}>{userInfo?.email || user?.email || ''}</Text>
+            <Text style={styles.username}>
+              {isAuthenticated ? (userInfo?.username || user?.username || '用户') : '游客'}
+            </Text>
+            <Text style={styles.email}>
+              {isAuthenticated ? (userInfo?.email || user?.email || '') : '登录后享受完整功能'}
+            </Text>
           </View>
         </LinearGradient>
 
-        {/* 统计卡片 */}
-        <View style={styles.statsCard}>
-          <View style={styles.statItem}>
-            <FontAwesome6 name="microphone-lines" size={24} color={theme.primary} />
-            <Text style={styles.statNumber}>{userInfo?.recordingCount || 0}</Text>
-            <Text style={styles.statLabel}>录音记录</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statItem}>
-            <FontAwesome6 name="calendar" size={24} color={theme.primary} />
-            <Text style={styles.statNumber}>{formatDate(userInfo?.createdAt || user?.createdAt || '')}</Text>
-            <Text style={styles.statLabel}>加入时间</Text>
-          </View>
-        </View>
-
-        {/* 个人信息 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>个人信息</Text>
-          
-          <View style={styles.infoItem}>
-            <View style={styles.infoLeft}>
-              <FontAwesome6 name="user" size={18} color="#666" />
-              <Text style={styles.infoLabel}>用户名</Text>
+        {/* 统计卡片 — 仅登录用户显示 */}
+        {isAuthenticated && (
+          <View style={styles.statsCard}>
+            <View style={styles.statItem}>
+              <FontAwesome6 name="microphone-lines" size={24} color={theme.primary} />
+              <Text style={styles.statNumber}>{userInfo?.recordingCount || 0}</Text>
+              <Text style={styles.statLabel}>录音记录</Text>
             </View>
-            <Text style={styles.infoValue}>{userInfo?.username || user?.username || '-'}</Text>
-          </View>
-
-          <View style={styles.infoItem}>
-            <View style={styles.infoLeft}>
-              <FontAwesome6 name="envelope" size={18} color="#666" />
-              <Text style={styles.infoLabel}>邮箱</Text>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <FontAwesome6 name="calendar" size={24} color={theme.primary} />
+              <Text style={styles.statNumber}>{formatDate(userInfo?.createdAt || '')}</Text>
+              <Text style={styles.statLabel}>加入时间</Text>
             </View>
-            <Text style={styles.infoValue}>{userInfo?.email || user?.email || '-'}</Text>
           </View>
+        )}
 
-          <View style={styles.infoItem}>
-            <View style={styles.infoLeft}>
-              <FontAwesome6 name="phone" size={18} color="#666" />
-              <Text style={styles.infoLabel}>手机号</Text>
+        {/* 个人信息 — 仅登录用户显示详细资料 */}
+        {isAuthenticated && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>个人信息</Text>
+            
+            <View style={styles.infoItem}>
+              <View style={styles.infoLeft}>
+                <FontAwesome6 name="user" size={18} color="#666" />
+                <Text style={styles.infoLabel}>用户名</Text>
+              </View>
+              <Text style={styles.infoValue}>{userInfo?.username || user?.username || '-'}</Text>
             </View>
-            <Text style={styles.infoValue}>{userInfo?.phone || '未绑定'}</Text>
+
+            <View style={styles.infoItem}>
+              <View style={styles.infoLeft}>
+                <FontAwesome6 name="envelope" size={18} color="#666" />
+                <Text style={styles.infoLabel}>邮箱</Text>
+              </View>
+              <Text style={styles.infoValue}>{userInfo?.email || user?.email || '-'}</Text>
+            </View>
+
+            <View style={styles.infoItem}>
+              <View style={styles.infoLeft}>
+                <FontAwesome6 name="phone" size={18} color="#666" />
+                <Text style={styles.infoLabel}>手机号</Text>
+              </View>
+              <Text style={styles.infoValue}>{userInfo?.phone || '未绑定'}</Text>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* 功能菜单 */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>功能</Text>
           
-          <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/recording-records')}>
-            <View style={styles.menuLeft}>
-              <FontAwesome6 name="clock-rotate-left" size={20} color={theme.primary} />
-              <Text style={styles.menuText}>我的录音记录</Text>
-            </View>
-            <FontAwesome6 name="chevron-right" size={16} color="#ccc" />
-          </TouchableOpacity>
+          {isAuthenticated && (
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/recording-records')}>
+              <View style={styles.menuLeft}>
+                <FontAwesome6 name="clock-rotate-left" size={20} color={theme.primary} />
+                <Text style={styles.menuText}>我的录音记录</Text>
+              </View>
+              <FontAwesome6 name="chevron-right" size={16} color="#ccc" />
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
             <View style={styles.menuLeft}>
@@ -450,11 +496,21 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* 退出按钮 */}
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <FontAwesome6 name="right-from-bracket" size={18} color="#EF4444" />
-          <Text style={styles.logoutText}>退出登录</Text>
-        </TouchableOpacity>
+        {/* 退出按钮 / 游客登录入口 */}
+        {isAuthenticated ? (
+          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <FontAwesome6 name="right-from-bracket" size={18} color="#EF4444" />
+            <Text style={styles.logoutText}>退出登录</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity 
+            style={[styles.logoutButton, { borderColor: theme.primary, borderWidth: 1 }]} 
+            onPress={() => router.replace('/welcome')}
+          >
+            <FontAwesome6 name="sign-in-alt" size={18} color={theme.primary} />
+            <Text style={[styles.logoutText, { color: theme.primary }]}>登录 / 注册</Text>
+          </TouchableOpacity>
+        )}
 
         {/* 底部留白 */}
         <View style={styles.bottomSpace} />
@@ -656,6 +712,27 @@ const styles = StyleSheet.create({
   headerContent: {
     alignItems: 'center',
     zIndex: 10,
+  },
+  inviteButton: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 20,
+  },
+  inviteIconText: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.8)',
+  },
+  inviteText: {
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '500',
   },
   avatarContainer: {
     position: 'relative',

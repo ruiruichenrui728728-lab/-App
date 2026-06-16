@@ -140,26 +140,31 @@ export const AIBuilderScreen: React.FC = () => {
 
       clearTimeout(timeoutId);
 
+      if (!response.ok) {
+        Alert.alert('生成失败', '服务异常，请稍后重试');
+        return;
+      }
+
       const data = await response.json();
 
-      if (response.ok && data.id) {
+      if (data?.id) {
         // 根据后端返回的数据构建模块
-        const config = data.generated_config || {};
+        const config = data?.generated_config || {};
         setGeneratedModule({
-          name: data.name || '自定义功能',
-          description: data.description || newModuleRequest,
-          icon: config.icon || selectedIcon,
-          color: config.color || selectedColor,
+          name: data?.name || '自定义功能',
+          description: data?.description || newModuleRequest,
+          icon: config?.icon || selectedIcon,
+          color: config?.color || selectedColor,
           userRequest: newModuleRequest,
-          tasks: config.tasks || [],
-          configs: config.configs || [],
+          tasks: config?.tasks || [],
+          configs: config?.configs || [],
         });
-        setNewModuleName(data.name || '自定义功能');
-        setSelectedIcon(config.icon || selectedIcon);
-        setSelectedColor(config.color || selectedColor);
+        setNewModuleName(data?.name || '自定义功能');
+        setSelectedIcon(config?.icon || selectedIcon);
+        setSelectedColor(config?.color || selectedColor);
         Alert.alert('生成成功', '功能已生成，可以自定义后保存');
       } else {
-        Alert.alert('生成失败', data.detail || 'AI 生成学习模块失败，请重试');
+        Alert.alert('生成失败', data?.detail || 'AI 生成学习模块失败，请重试');
       }
     } catch (error: any) {
       if (error.name === 'AbortError') {

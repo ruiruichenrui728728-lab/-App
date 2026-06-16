@@ -63,9 +63,14 @@ export const AIAgent: React.FC<AIAgentProps> = ({
         body: JSON.stringify({ userInput: inputText }),
       });
 
+      if (!response.ok) {
+        setError('服务异常，请稍后重试');
+        return;
+      }
+
       const data = await response.json();
 
-      if (data.success && data.tasks) {
+      if (data?.success && data?.tasks) {
         // 为每个任务生成唯一ID
         const tasksWithId = data.tasks.map((task: TaskItem, index: number) => ({
           ...task,
@@ -74,7 +79,7 @@ export const AIAgent: React.FC<AIAgentProps> = ({
         }));
         setGeneratedTasks(tasksWithId);
       } else {
-        setError(data.error || '生成失败，请重试');
+        setError(data?.error || '生成失败，请重试');
       }
     } catch (err) {
       console.error('AI generation error:', err);

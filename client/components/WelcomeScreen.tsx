@@ -17,9 +17,20 @@ import {
   Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome6 } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+/** 游客引导标记 key */
+const HAS_SEEN_GUEST_GUIDE_KEY = 'has_seen_guest_guide';
+
+const getScreenWidth = (): number => {
+  try {
+    return Dimensions.get('window').width;
+  } catch {
+    return 375; // 默认宽度
+  }
+};
+const SCREEN_WIDTH = getScreenWidth();
 
 // 配色方案 - 暖黄棕风格
 const COLORS = {
@@ -56,10 +67,17 @@ export default function WelcomeScreen() {
     ]).start();
   }, []);
 
-  // 游客模式 - 直接进入主应用
-  const handleGuestEntry = () => {
+  // 游客模式 - 检查是否首次进入
+  const handleGuestEntry = async () => {
     setShowEntryModal(false);
-    router.replace('/(tabs)');
+    const hasSeenGuide = await AsyncStorage.getItem(HAS_SEEN_GUEST_GUIDE_KEY);
+    if (hasSeenGuide) {
+      // 老游客/退出后重新进入 → 直接进主页，不展示引导
+      router.replace('/(tabs)');
+    } else {
+      // 首次游客 → 展示精简引导页，引导结束后进入主页
+      router.replace('/onboarding');
+    }
   };
 
   // 去登录页

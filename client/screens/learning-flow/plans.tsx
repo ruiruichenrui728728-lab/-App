@@ -41,9 +41,15 @@ export default function PlansScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, isAuthenticated } = useAuth();
 
   const fetchPlans = useCallback(async () => {
+    // 游客/未登录：不请求复习计划
+    if (!isAuthenticated || !token) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const data = await getReviewPlans();
       setTodayPlan(data);
@@ -91,8 +97,12 @@ export default function PlansScreen() {
   };
 
   const handleToggleActive = async (planId: number, currentActive: boolean) => {
+    if (!token) {
+      Alert.alert('提示', '请先登录');
+      return;
+    }
     try {
-      await togglePlanActive(token!, planId, !currentActive);
+      await togglePlanActive(token, planId, !currentActive);
       fetchPlans();
     } catch (error) {
       Alert.alert('错误', '切换状态失败');
@@ -109,8 +119,12 @@ export default function PlansScreen() {
           text: '删除',
           style: 'destructive',
           onPress: async () => {
+            if (!token) {
+              Alert.alert('提示', '请先登录');
+              return;
+            }
             try {
-              await deleteReviewPlan(token!, planId);
+              await deleteReviewPlan(token, planId);
               fetchPlans();
             } catch (error) {
               Alert.alert('错误', '删除失败');
