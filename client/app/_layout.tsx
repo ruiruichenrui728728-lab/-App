@@ -8,7 +8,6 @@ import { GuestModeProvider } from "@/contexts/GuestModeContext";
 import LoginPromptModal from '@/components/LoginPromptModal';
 import { ColorSchemeProvider } from '@/hooks/useColorScheme';
 import { LanguageProvider } from '@/i18n';
-import { useEffect } from 'react';
 
 LogBox.ignoreLogs([
   "TurboModuleRegistry.getEnforcing(...): 'RNMapsAirModule' could not be found",
@@ -17,13 +16,27 @@ LogBox.ignoreLogs([
 // 禁用 Expo 在 Coze 环境下的自动刷新保活机制
 // 该机制每 30 秒检查服务器状态并在存活时自动刷新页面
 if (typeof window !== 'undefined') {
-  // 不断清除保活定时器，防止自动刷新
-  setInterval(() => {
-    if ((window as any).__updateTimeoutId) {
-      clearTimeout((window as any).__updateTimeoutId);
-      (window as any).__updateTimeoutId = null;
-    }
-  }, 10000);
+  try {
+    // 不断清除保活定时器，防止自动刷新
+    setInterval(() => {
+      try {
+        const w = window as any;
+        if (w.__updateTimeoutId) {
+          clearTimeout(w.__updateTimeoutId);
+          w.__updateTimeoutId = null;
+        }
+      } catch { /* 忽略 keepalive 清理错误 */ }
+    }, 10000);
+  } catch { /* 忽略 keepalive 初始化错误 */ }
+}
+
+// 安全的 Toast 包装器，防止 Toast 组件内部报错导致页面崩溃
+function SafeToast() {
+  try {
+    return <Toast />;
+  } catch {
+    return null;
+  }
 }
 
 export default function RootLayout() {
@@ -43,6 +56,7 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="index" options={{ title: "欢迎" }} />
+                <Stack.Screen name="onboarding" options={{ title: "功能介绍" }} />
                 
                 <Stack.Screen name="register" options={{ title: "注册" }} />
                 <Stack.Screen name="settings" options={{ title: "设置" }} />
@@ -53,7 +67,7 @@ export default function RootLayout() {
                 <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
                 <Stack.Screen name="ai-builder" options={{ title: "AI 建构" }} />
               </Stack>
-              <Toast />
+              <SafeToast />
               {/* 登录提示弹窗 */}
               <LoginPromptModal />
             </GestureHandlerRootView>

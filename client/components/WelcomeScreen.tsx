@@ -1,8 +1,12 @@
 /**
- * 欢迎页面 - 简洁版
- * 品牌标识 + 功能介绍 + 登录/注册按钮
+ * 欢迎页面 - 统一入口（引导页后 / 退出登录后 均到达此页）
+ * 品牌 + 选择弹窗（登录/注册 / 游客模式）
+ * 
+ * 流程：
+ *   首次用户：Onboarding → Welcome → [选择] → Auth登录/Tabs游客
+ *   退出登录：Splash → Welcome → [选择] → Auth登录/Tabs游客
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,174 +14,178 @@ import {
   StyleSheet,
   Modal,
   Dimensions,
+  Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome6 } from '@expo/vector-icons';
-import { useAuth } from '@/contexts/AuthContext';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+/** 游客引导标记 key */
+const HAS_SEEN_GUEST_GUIDE_KEY = 'has_seen_guest_guide';
 
-// 配色方案 - 淡黄色柔和风格
-const COLORS = {
-  primary: '#D4A574',      // 柔和黄棕色（主色调）
-  primaryDark: '#B8956A',   // 深一度黄棕色
-  secondary: '#FAF0E6',    // 米白色
-  accent: '#FFF5E6',       // 淡黄色
-  text: '#333333',         // 正文色
-  textLight: '#666666',    // 浅文字
-  white: '#FFFFFF',
-  border: '#F5E6D3',
+const getScreenWidth = (): number => {
+  try {
+    return Dimensions.get('window').width;
+  } catch {
+    return 375; // 默认宽度
+  }
 };
+const SCREEN_WIDTH = getScreenWidth();
 
-// 功能介绍数据
-const FEATURES = [
-  {
-    id: '1',
-    title: '智能录音',
-    description: '一键录制会议内容',
-    icon: 'microphone-lines',
-    color: '#6366F1',
-  },
-  {
-    id: '2',
-    title: '关键词提取',
-    description: '自动生成知识点',
-    icon: 'lightbulb',
-    color: '#F59E0B',
-  },
-  {
-    id: '3',
-    title: '思维导图',
-    description: '可视化知识结构',
-    icon: 'sitemap',
-    color: '#10B981',
-  },
-  {
-    id: '4',
-    title: '拍照翻译',
-    description: '即拍即翻多语言',
-    icon: 'camera',
-    color: '#D4A574',
-  },
-  {
-    id: '5',
-    title: '学习打卡',
-    description: '养成好习惯',
-    icon: 'calendar-check',
-    color: '#8B5CF6',
-  },
-  {
-    id: '6',
-    title: '复习提醒',
-    description: '艾宾浩斯记忆法',
-    icon: 'brain',
-    color: '#06B6D4',
-  },
-];
+// 配色方案 - 暖黄棕风格
+const COLORS = {
+  primary: '#D4A574',
+  primaryDark: '#B8956A',
+  accent: '#FFF5E6',
+  text: '#1C1917',
+  textMuted: '#78716c',
+  white: '#FFFFFF',
+  bgLight: '#FFF9F0',
+};
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { logout, isAuthenticated } = useAuth();
-  const [showGuestModal, setShowGuestModal] = useState(false);
+  const [showEntryModal, setShowEntryModal] = useState(false);
 
+  // 入场动画
+  const fadeAnim = new Animated.Value(0);
+  const slideAnim = new Animated.Value(30);
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 40,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
+  // 游客模式 - 检查是否首次进入
   const handleGuestEntry = async () => {
-    // 如果之前登录过，先退出登录，确保以纯游客身份进入
-    if (isAuthenticated) {
-      await logout();
+    setShowEntryModal(false);
+    const hasSeenGuide = await AsyncStorage.getItem(HAS_SEEN_GUEST_GUIDE_KEY);
+    if (hasSeenGuide) {
+      // 老游客/退出后重新进入 → 直接进主页，不展示引导
+      router.replace('/(tabs)');
+    } else {
+      // 首次游客 → 展示精简引导页，引导结束后进入主页
+      router.replace('/onboarding');
     }
-    setShowGuestModal(false);
-    router.replace('/(tabs)');
+  };
+
+  // 去登录页
+  const handleGoLogin = () => {
+    setShowEntryModal(false);
+    router.replace('/auth');
   };
 
   return (
     <View style={styles.container}>
-      {/* 品牌标识 */}
-      <View style={styles.brandContainer}>
-        <View style={styles.logoContainer}>
-          <FontAwesome6 name="graduation-cap" size={32} color={COLORS.primary} solid />
-        </View>
-        <Text style={styles.brandName}>StudyMate</Text>
-      </View>
+      {/* 背景装饰圆 */}
+      <View style={styles.bgCircleTop} />
+      <View style={styles.bgCircleRight} />
 
-      {/* 欢迎语 */}
-      <View style={styles.welcomeSection}>
-        <Text style={styles.welcomeTitle}>欢迎来到{'\n'}StudyMate</Text>
-        <Text style={styles.welcomeSubtitle}>
-          让学习更有趣，{'\n'}让记录更简单
-        </Text>
-      </View>
-
-      {/* 功能介绍网格 */}
-      <View style={styles.featuresGrid}>
-        {FEATURES.map((feature) => (
-          <View key={feature.id} style={styles.featureCard}>
-            <View style={[styles.featureIconContainer, { backgroundColor: feature.color + '20' }]}>
-              <FontAwesome6 name={feature.icon as any} size={18} color={feature.color} />
-            </View>
-            <Text style={styles.featureTitle}>{feature.title}</Text>
-            <Text style={styles.featureDesc}>{feature.description}</Text>
+      {/* 主内容区 */}
+      <Animated.View
+        style={[
+          styles.content,
+          {
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
+      >
+        {/* 品牌标识 */}
+        <View style={styles.brandSection}>
+          <View style={styles.logoContainer}>
+            <FontAwesome6 name="graduation-cap" size={36} color={COLORS.primary} solid />
           </View>
-        ))}
-      </View>
+          <Text style={styles.brandName}>StudyMate</Text>
+        </View>
 
-      {/* 底部按钮区域 */}
-      <View style={styles.buttonArea}>
-        <TouchableOpacity
-          style={styles.primaryButton}
-          onPress={() => setShowGuestModal(true)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.primaryButtonText}>开始体验！</Text>
-        </TouchableOpacity>
-      </View>
+        {/* 欢迎语 */}
+        <View style={styles.welcomeSection}>
+          <Text style={styles.welcomeTitle}>准备好了吗？</Text>
+          <Text style={styles.welcomeSubtitle}>
+            选择开启方式，{'\n'}开始你的智慧学习之旅 ✨
+          </Text>
+        </View>
 
-      {/* 游客模式确认弹窗 */}
+        {/* 底部按钮区域 */}
+        <View style={styles.buttonArea}>
+          {/* 主按钮 - 立即开始（弹出选择） */}
+          <TouchableOpacity
+            style={styles.primaryButton}
+            onPress={() => setShowEntryModal(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.primaryButtonText}>立即开启</Text>
+          </TouchableOpacity>
+
+          {/* 副按钮 - 已有账号登录 */}
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            onPress={() => router.replace('/auth')}
+            activeOpacity={0.85}
+          >
+            <FontAwesome6 name="sign-in-alt" size={15} color={COLORS.primaryDark} />
+            <Text style={styles.secondaryButtonText}>已有账号？去登录</Text>
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
+
+      {/* 选择使用方式弹窗 */}
       <Modal
-        visible={showGuestModal}
+        visible={showEntryModal}
         transparent
         animationType="fade"
-        onRequestClose={() => setShowGuestModal(false)}
+        onRequestClose={() => setShowEntryModal(false)}
+        statusBarTranslucent
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             {/* 图标 */}
             <View style={styles.modalIcon}>
-              <FontAwesome6 name="user-group" size={36} color="#D4A574" />
+              <FontAwesome6 name="rocket" size={32} color={COLORS.primary} />
             </View>
 
-            {/* 标题 */}
-            <Text style={styles.modalTitle}>选择使用方式</Text>
+            <Text style={styles.modalTitle}>选择进入方式</Text>
+            <Text style={styles.modalDesc}>选择适合你的方式开始使用</Text>
 
-            {/* 游客模式标签 */}
-            <Text style={styles.guestTag}>游客模式</Text>
-
-            {/* 按钮组 */}
+            {/* 登录/注册按钮 */}
             <TouchableOpacity
               style={styles.modalLoginBtn}
-              onPress={() => {
-                setShowGuestModal(false);
-                router.push('/auth');
-              }}
-              activeOpacity={0.8}
+              onPress={handleGoLogin}
+              activeOpacity={0.85}
             >
-              <FontAwesome6 name="sign-in-alt" size={16} color="#fff" />
-              <Text style={styles.modalLoginText}>登录 / 注册</Text>
+              <FontAwesome6 name="user-plus" size={16} color="#fff" />
+              <Text style={styles.modalLoginText}>登录 / 注册账号</Text>
             </TouchableOpacity>
 
+            {/* 游客模式按钮 */}
             <TouchableOpacity
               style={styles.modalGuestBtn}
               onPress={handleGuestEntry}
-              activeOpacity={0.8}
+              activeOpacity={0.85}
             >
-              <Text style={styles.modalGuestText}>先体验再说</Text>
+              <FontAwesome6 name="ghost" size={15} color="#2E7D32" />
+              <Text style={styles.modalGuestText}>游客模式体验</Text>
             </TouchableOpacity>
 
-            {/* 关闭 */}
+            {/* 取消 */}
             <TouchableOpacity
               style={styles.modalCloseBtn}
-              onPress={() => setShowGuestModal(false)}
+              onPress={() => setShowEntryModal(false)}
+              activeOpacity={0.7}
             >
-              <Text style={styles.modalCloseText}>取消</Text>
+              <Text style={styles.modalCloseText}>稍后再说</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -189,184 +197,168 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.accent,
-    paddingHorizontal: 24,
-  },
-  brandContainer: {
-    flexDirection: 'row',
+    backgroundColor: COLORS.bgLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 10,
-    marginBottom: 8,
+  },
+  bgCircleTop: {
+    position: 'absolute',
+    width: SCREEN_WIDTH * 0.8,
+    height: SCREEN_WIDTH * 0.8,
+    borderRadius: SCREEN_WIDTH * 0.4,
+    backgroundColor: COLORS.primary + '12',
+    top: -SCREEN_WIDTH * 0.3,
+    left: -SCREEN_WIDTH * 0.2,
+  },
+  bgCircleRight: {
+    position: 'absolute',
+    width: SCREEN_WIDTH * 0.5,
+    height: SCREEN_WIDTH * 0.5,
+    borderRadius: SCREEN_WIDTH * 0.25,
+    backgroundColor: '#10B981' + '08',
+    bottom: -SCREEN_WIDTH * 0.1,
+    right: -SCREEN_WIDTH * 0.15,
+  },
+
+  content: {
+    flex: 1,
+    width: '100%',
+    paddingHorizontal: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  brandSection: {
+    alignItems: 'center',
+    marginBottom: 48,
   },
   logoContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 72,
+    height: 72,
+    borderRadius: 22,
     backgroundColor: COLORS.white,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    marginBottom: 14,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
   },
   brandName: {
-    fontSize: 24,
+    fontSize: 30,
     fontWeight: 'bold',
     color: COLORS.primaryDark,
+    letterSpacing: 1,
   },
+
   welcomeSection: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 56,
   },
   welcomeTitle: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: 'bold',
-    color: COLORS.white,
+    color: COLORS.text,
     textAlign: 'center',
-    marginBottom: 8,
-    textShadowColor: 'rgba(0, 0, 0, 0.1)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
+    marginBottom: 14,
   },
   welcomeSubtitle: {
-    fontSize: 15,
-    color: COLORS.white,
+    fontSize: 16,
+    color: COLORS.textMuted,
     textAlign: 'center',
-    opacity: 0.9,
-    lineHeight: 22,
+    lineHeight: 26,
   },
-  featuresGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: -6,
-    flex: 1,
-  },
-  featureCard: {
-    width: '50%',
-    paddingHorizontal: 6,
-    marginBottom: 12,
-  },
-  featureIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  featureTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginBottom: 2,
-  },
-  featureDesc: {
-    fontSize: 12,
-    color: COLORS.textLight,
-    lineHeight: 18,
-  },
+
   buttonArea: {
-    gap: 12,
-    paddingBottom: 30,
-    paddingTop: 16,
-  },
-  guestButton: {
-    backgroundColor: '#E8F5E9',
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#66BB6A',
-    borderStyle: 'dashed',
-  },
-  guestButtonText: {
-    color: '#2E7D32',
-    fontSize: 17,
-    fontWeight: '700',
+    width: '100%',
+    gap: 14,
+    paddingHorizontal: 8,
   },
   primaryButton: {
     backgroundColor: COLORS.primaryDark,
-    borderRadius: 14,
-    paddingVertical: 16,
+    borderRadius: 16,
+    paddingVertical: 17,
     alignItems: 'center',
     shadowColor: COLORS.primaryDark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 5,
   },
   primaryButtonText: {
     color: COLORS.white,
-    fontSize: 17,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   secondaryButton: {
-    backgroundColor: COLORS.white,
-    borderRadius: 14,
-    paddingVertical: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: COLORS.primaryDark,
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    paddingVertical: 15,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary + '50',
   },
   secondaryButtonText: {
     color: COLORS.primaryDark,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
   },
-  // 游客模式弹窗样式
+
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
   modalContainer: {
-    width: 300,
+    width: Math.min(SCREEN_WIDTH * 0.82, 320),
     backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 28,
+    borderRadius: 24,
+    padding: 30,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 10,
   },
   modalIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#FFF9F0',
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: COLORS.accent,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: COLORS.text,
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  guestTag: {
+  modalDesc: {
     fontSize: 13,
-    color: '#999',
-    marginBottom: 20,
-    backgroundColor: '#f5f5f5',
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    borderRadius: 10,
-    overflow: 'hidden',
+    color: COLORS.textMuted,
+    marginBottom: 22,
   },
   modalLoginBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
     width: '100%',
     backgroundColor: COLORS.primaryDark,
-    borderRadius: 12,
-    paddingVertical: 14,
-    marginBottom: 10,
-    gap: 8,
+    borderRadius: 14,
+    paddingVertical: 15,
+    marginBottom: 11,
   },
   modalLoginText: {
     color: '#fff',
@@ -374,15 +366,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   modalGuestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
     width: '100%',
     backgroundColor: '#E8F5E9',
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
+    borderRadius: 14,
+    paddingVertical: 13,
     borderWidth: 1.5,
     borderColor: '#66BB6A',
     borderStyle: 'dashed',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   modalGuestText: {
     color: '#2E7D32',
@@ -391,6 +386,7 @@ const styles = StyleSheet.create({
   },
   modalCloseBtn: {
     paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   modalCloseText: {
     color: '#bbb',

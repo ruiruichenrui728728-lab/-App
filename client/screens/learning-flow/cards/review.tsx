@@ -12,6 +12,7 @@ import {
   ScrollView,
   Animated,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedView } from '../../../components/ThemedView';
@@ -128,7 +129,9 @@ export default function CardReviewScreen() {
   // ==================== 复习结果处理 ====================
 
   const handleReviewResult = async (result: ReviewResult) => {
-    const currentCard = cards[session.currentIndex];
+    const currentCard = cards?.[session.currentIndex];
+    // 防护：如果卡片不存在（越界），直接返回
+    if (!currentCard) return;
     
     // 记录结果
     const newResults = new Map(session.results);
@@ -166,8 +169,19 @@ export default function CardReviewScreen() {
 
   // ==================== 渲染 ====================
 
-  const currentCard = cards[session.currentIndex];
+  const currentCard = cards?.[session.currentIndex];
   const completedCount = session.results.size;
+
+  // 防护：如果卡片不存在，显示空状态
+  if (!currentCard) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ThemedText>暂无复习卡片</ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -231,7 +245,7 @@ export default function CardReviewScreen() {
 
               <View style={styles.cardFooter}>
                 <View style={styles.keywords}>
-                  {currentCard.keywords.map((kw, i) => (
+                  {(currentCard.keywords ?? []).map((kw, i) => (
                     <View key={i} style={[styles.keyword, { backgroundColor: theme.primary + '20' }]}>
                       <Text style={[styles.keywordText, { color: theme.primary }]}>{kw}</Text>
                     </View>
@@ -332,13 +346,16 @@ const getDifficultyLabel = (difficulty: number) => {
   return labels[difficulty as keyof typeof labels] || '中等';
 };
 
-// ==================== Alert 导入 ====================
-
-import { Alert } from 'react-native';
-
 // ==================== 样式 ====================
 
-const { width } = Dimensions.get('window');
+const getScreenWidth = (): number => {
+  try {
+    return Dimensions.get('window').width;
+  } catch {
+    return 375;
+  }
+};
+const width = getScreenWidth();
 const CARD_WIDTH = width - 48;
 
 const styles = StyleSheet.create({

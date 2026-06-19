@@ -157,9 +157,14 @@ export default function MeetingRecordingScreen() {
         }
       );
 
+      if (!response.ok) {
+        setChatMessages((prev) => [...prev, { role: 'assistant', content: '服务异常，请稍后重试。' }]);
+        return;
+      }
+
       const data = await response.json();
 
-      if (data.success && data.answer) {
+      if (data?.success && data?.answer) {
         setChatMessages((prev) => [...prev, { role: 'assistant', content: data.answer }]);
       } else {
         setChatMessages((prev) => [...prev, { role: 'assistant', content: '抱歉，回答失败了，请重试。' }]);

@@ -1,6 +1,7 @@
 /**
  * 登录注册选择页
  * 多种登录方式选择：手机号、微信、QQ、抖音、Apple
+ * 风格统一为暖米棕色调，与引导页保持一致
  */
 import React, { useState } from 'react';
 import {
@@ -20,7 +21,18 @@ import { useRouter } from 'expo-router';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useAuth } from '@/contexts/AuthContext';
 
-// 第三方登录配置
+// 统一配色 - 暖米棕风格
+const COLORS = {
+  primary: '#D4A574',
+  primaryDark: '#B8956A',
+  accent: '#FFF5E6',
+  text: '#1C1917',
+  textMuted: '#78716c',
+  white: '#FFFFFF',
+  bgLight: '#FFFDF8',
+};
+
+// 第三方登录配置 - 色调弱化适配暖米色页面
 const SOCIAL_LOGIN_CONFIG = [
   { 
     id: 'wechat', 
@@ -33,22 +45,22 @@ const SOCIAL_LOGIN_CONFIG = [
     id: 'qq', 
     name: 'QQ', 
     icon: 'qq', 
-    color: '#12B7F5', 
-    bgColor: '#E3F2FD',
+    color: '#5B8DEF', 
+    bgColor: '#EDF2FC',
   },
   { 
     id: 'douyin', 
     name: '抖音', 
     icon: 'MusicalNote', 
-    color: '#000000', 
-    bgColor: '#F5F5F5',
+    color: '#8B7355', 
+    bgColor: '#F5F0EB',
   },
   { 
     id: 'apple', 
     name: 'Apple', 
     icon: 'apple', 
-    color: '#000000', 
-    bgColor: '#F5F5F5',
+    color: '#6B5E53', 
+    bgColor: '#F5F3F1',
   },
 ];
 
@@ -162,19 +174,9 @@ export default function AuthSelectScreen() {
     router.push('/register');
   };
 
-  // 跳过登录（访客模式）
+  // 跳过登录（访客模式）- 返回 Welcome 选择进入方式
   const handleSkip = () => {
-    Alert.alert(
-      '提示',
-      '以访客模式使用将无法保存学习记录，确定要继续吗？',
-      [
-        { text: '取消', style: 'cancel' },
-        {
-          text: '确定',
-          onPress: () => router.replace('/(tabs)'),
-        },
-      ]
-    );
+    router.replace('/welcome');
   };
 
   return (
@@ -198,30 +200,30 @@ export default function AuthSelectScreen() {
 
       {/* 登录方式列表 */}
       <View style={styles.content}>
-        {/* 手机登录 */}
+        {/* 手机登录 - 暖棕色主按钮 */}
         <TouchableOpacity
           style={[styles.loginButton, styles.primaryButton]}
           onPress={handlePhoneLogin}
-          activeOpacity={0.8}
+          activeOpacity={0.85}
         >
-          <View style={[styles.buttonIcon, { backgroundColor: '#667eea' }]}>
+          <View style={[styles.buttonIcon, { backgroundColor: COLORS.primaryDark }]}>
             <FontAwesome6 name="phone" size={20} color="#fff" />
           </View>
           <Text style={styles.primaryButtonText}>手机号登录</Text>
           <FontAwesome6 name="chevron-right" size={16} color="rgba(255,255,255,0.6)" />
         </TouchableOpacity>
 
-        {/* 邮箱登录 */}
+        {/* 邮箱登录 - 白底棕色边框 */}
         <TouchableOpacity
           style={[styles.loginButton, styles.secondaryButton]}
           onPress={handleEmailLogin}
-          activeOpacity={0.8}
+          activeOpacity={0.85}
         >
-          <View style={[styles.buttonIcon, { backgroundColor: '#764ba2' }]}>
-            <FontAwesome6 name="envelope" size={18} color="#fff" />
+          <View style={[styles.buttonIcon, { backgroundColor: COLORS.accent }]}>
+            <FontAwesome6 name="envelope" size={18} color={COLORS.primaryDark} />
           </View>
           <Text style={styles.secondaryButtonText}>邮箱账号登录</Text>
-          <FontAwesome6 name="chevron-right" size={16} color="#999" />
+          <FontAwesome6 name="chevron-right" size={16} color={COLORS.textMuted} />
         </TouchableOpacity>
 
         {/* 分隔线 */}
@@ -279,9 +281,9 @@ export default function AuthSelectScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView contentContainerStyle={styles.modalScrollContent}>
-            <View style={[styles.modalContent, { backgroundColor: '#fff' }]}>
+            <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: '#333' }]}>手机号登录</Text>
+                <Text style={styles.modalTitle}>手机号登录</Text>
                 <TouchableOpacity onPress={() => setShowPhoneModal(false)}>
                   <FontAwesome6 name="times" size={20} color="#999" />
                 </TouchableOpacity>
@@ -314,7 +316,7 @@ export default function AuthSelectScreen() {
               {/* 手机号输入 */}
               <View style={styles.inputContainer}>
                 <TextInput
-                  style={[styles.input, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                  style={styles.input}
                   placeholder="请输入手机号"
                   placeholderTextColor="#999"
                   value={phone}
@@ -328,7 +330,7 @@ export default function AuthSelectScreen() {
               <View style={styles.inputContainer}>
                 <View style={styles.codeRow}>
                   <TextInput
-                    style={[styles.input, styles.codeInput, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                    style={[styles.input, styles.codeInput]}
                     placeholder="请输入验证码"
                     placeholderTextColor="#999"
                     value={code}
@@ -348,9 +350,9 @@ export default function AuthSelectScreen() {
                 </View>
               </View>
 
-              {/* 登录按钮 */}
+              {/* 登录按钮 - 暖棕色 */}
               <TouchableOpacity
-                style={[styles.submitButton, { backgroundColor: '#667eea' }]}
+                style={styles.submitButton}
                 onPress={handlePhoneLoginConfirm}
                 disabled={isLoading}
               >
@@ -377,9 +379,9 @@ export default function AuthSelectScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView contentContainerStyle={styles.modalScrollContent}>
-            <View style={[styles.modalContent, { backgroundColor: '#fff' }]}>
+            <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: '#333' }]}>邮箱登录</Text>
+                <Text style={styles.modalTitle}>邮箱登录</Text>
                 <TouchableOpacity onPress={() => setShowEmailModal(false)}>
                   <FontAwesome6 name="times" size={20} color="#999" />
                 </TouchableOpacity>
@@ -388,7 +390,7 @@ export default function AuthSelectScreen() {
               {/* 邮箱输入 */}
               <View style={styles.inputContainer}>
                 <TextInput
-                  style={[styles.input, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                  style={styles.input}
                   placeholder="请输入邮箱"
                   placeholderTextColor="#999"
                   value={email}
@@ -401,7 +403,7 @@ export default function AuthSelectScreen() {
               {/* 密码输入 */}
               <View style={styles.inputContainer}>
                 <TextInput
-                  style={[styles.input, { backgroundColor: '#f5f5f5', color: '#333' }]}
+                  style={styles.input}
                   placeholder="请输入密码"
                   placeholderTextColor="#999"
                   value={password}
@@ -411,9 +413,9 @@ export default function AuthSelectScreen() {
                 />
               </View>
 
-              {/* 登录按钮 */}
+              {/* 登录按钮 - 暖棕色 */}
               <TouchableOpacity
-                style={[styles.submitButton, { backgroundColor: '#764ba2' }]}
+                style={styles.submitButton}
                 onPress={handleEmailLoginConfirm}
                 disabled={isLoading}
               >
@@ -434,7 +436,7 @@ export default function AuthSelectScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9ff',
+    backgroundColor: COLORS.bgLight,
   },
   // 顶部装饰
   headerDecor: {
@@ -450,20 +452,18 @@ const styles = StyleSheet.create({
     width: 300,
     height: 300,
     borderRadius: 150,
-    backgroundColor: '#667eea',
+    backgroundColor: COLORS.primary + '15',
     top: -150,
     right: -100,
-    opacity: 0.1,
   },
   decorCircle2: {
     position: 'absolute',
     width: 200,
     height: 200,
     borderRadius: 100,
-    backgroundColor: '#764ba2',
+    backgroundColor: COLORS.primaryDark + '10',
     top: -50,
     left: -80,
-    opacity: 0.1,
   },
   // 顶部
   header: {
@@ -478,10 +478,10 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 20,
-    backgroundColor: '#667eea',
+    backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#667eea',
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.3,
     shadowRadius: 16,
@@ -490,12 +490,12 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#333',
+    color: COLORS.text,
     marginBottom: 8,
   },
   appDesc: {
     fontSize: 15,
-    color: '#666',
+    color: COLORS.textMuted,
   },
   // 内容区
   content: {
@@ -512,12 +512,17 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   primaryButton: {
-    backgroundColor: '#667eea',
+    backgroundColor: COLORS.primary,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 5,
   },
   secondaryButton: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+    backgroundColor: COLORS.white,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary + '50',
   },
   buttonIcon: {
     width: 40,
@@ -537,7 +542,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     fontWeight: '600',
-    color: '#333',
+    color: COLORS.primaryDark,
   },
   // 分隔线
   divider: {
@@ -548,10 +553,10 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: COLORS.primary + '30',
   },
   dividerText: {
-    color: '#999',
+    color: COLORS.textMuted,
     fontSize: 13,
     marginHorizontal: 16,
   },
@@ -574,7 +579,7 @@ const styles = StyleSheet.create({
   },
   socialName: {
     fontSize: 12,
-    color: '#666',
+    color: COLORS.textMuted,
   },
   // 底部
   footer: {
@@ -583,11 +588,11 @@ const styles = StyleSheet.create({
   },
   registerText: {
     fontSize: 14,
-    color: '#666',
+    color: COLORS.textMuted,
     marginBottom: 16,
   },
   registerLink: {
-    color: '#667eea',
+    color: '#5B8DEF',
     fontWeight: '600',
   },
   skipButton: {
@@ -596,7 +601,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 14,
-    color: '#999',
+    color: COLORS.textMuted,
   },
   // 弹窗
   modalOverlay: {
@@ -609,6 +614,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
+    backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -623,6 +629,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: '600',
+    color: COLORS.text,
   },
   countryRow: {
     flexDirection: 'row',
@@ -639,9 +646,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
   },
   countryButtonActive: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: COLORS.accent,
     borderWidth: 1,
-    borderColor: '#667eea',
+    borderColor: COLORS.primary,
   },
   countryFlag: {
     fontSize: 16,
@@ -649,20 +656,22 @@ const styles = StyleSheet.create({
   },
   countryCode: {
     fontSize: 14,
-    color: '#666',
+    color: COLORS.textMuted,
   },
   countryCodeActive: {
-    color: '#667eea',
+    color: COLORS.primaryDark,
     fontWeight: '600',
   },
   inputContainer: {
     marginBottom: 16,
   },
   input: {
+    backgroundColor: '#f5f5f5',
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
+    color: COLORS.text,
   },
   codeRow: {
     flexDirection: 'row',
@@ -672,7 +681,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   codeButton: {
-    backgroundColor: '#667eea',
+    backgroundColor: COLORS.primary,
     borderRadius: 12,
     paddingHorizontal: 16,
     justifyContent: 'center',
@@ -686,10 +695,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   submitButton: {
-    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   submitButtonText: {
     color: '#fff',

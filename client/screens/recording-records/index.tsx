@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -14,6 +14,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { createStyles } from './styles';
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from '@/contexts/AuthContext';
 
 const STORAGE_KEYS = {
   TOKEN: 'auth_token',
@@ -38,6 +39,16 @@ export default function RecordingRecordsScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
+  const { isAuthenticated } = useAuth();
+
+  // 组件挂载守卫
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const [records, setRecords] = useState<RecordingRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,11 +58,22 @@ export default function RecordingRecordsScreen() {
   // 加载录音记录列表
   const loadRecords = async () => {
     try {
+      if (!isMountedRef.current) return;
+
+      // 游客/未登录：不请求录音记录
+      if (!isAuthenticated) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
       setLoading(true);
       
       // 获取 token
       const token = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
       
+      if (!isMountedRef.current) return;
+
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records`,
         {
@@ -61,23 +83,38 @@ export default function RecordingRecordsScreen() {
         }
       );
 
+      if (!isMountedRef.current) return;
+
       if (response.ok) {
         const data = await response.json();
-        setRecords(data.data || []);
+        if (isMountedRef.current) {
+          setRecords(data?.data || []);
+        }
       } else {
-        Alert.alert('错误', '加载录音记录失败');
+        if (isMountedRef.current) {
+          Alert.alert('错误', '加载录音记录失败');
+        }
       }
     } catch (error) {
       console.error('加载录音记录失败:', error);
-      Alert.alert('错误', '加载录音记录失败');
+      if (isMountedRef.current) {
+        Alert.alert('错误', '加载录音记录失败');
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   // 删除记录
   const handleDelete = async (id: number) => {
+    // 游客/未登录：不允许删除
+    if (!isAuthenticated) {
+      Alert.alert('提示', '请先登录后再操作');
+      return;
+    }
     console.log('handleDelete called with id:', id);
     // 使用 setTimeout 确保 Alert 在下一个渲染周期执行
     setTimeout(() => {
@@ -251,25 +288,30 @@ export default function RecordingRecordsScreen() {
                     )}
                   </View>
 
-                  {isProcessed(record) && (
+                  {isProcessed(record) && (() => {
+                    const parsedKeywords: string[] = Array.isArray(record.keywords)
+                      ? record.keywords
+                      : (() => { try { return JSON.parse(record.keywords || '[]'); } catch { return []; } })();
+                    return (
                     <View style={styles.recordFooter}>
                       <View style={styles.keywordsContainer}>
-                        {(Array.isArray(record.keywords) ? record.keywords : JSON.parse(record.keywords || '[]')).slice(0, 3).map((keyword, index) => (
+                        {parsedKeywords.slice(0, 3).map((keyword, index) => (
                           <View key={index} style={styles.keywordTag}>
                             <ThemedText variant="small" color={theme.primary}>
                               {keyword}
                             </ThemedText>
                           </View>
                         ))}
-                        {(Array.isArray(record.keywords) ? record.keywords : JSON.parse(record.keywords || '[]')).length > 3 && (
+                        {parsedKeywords.length > 3 && (
                           <ThemedText variant="small" color={theme.textMuted}>
-                            +{(Array.isArray(record.keywords) ? record.keywords : JSON.parse(record.keywords || '[]')).length - 3}
+                            +{parsedKeywords.length - 3}
                           </ThemedText>
                         )}
                       </View>
                       <FontAwesome6 name="chevron-right" size={16} color={theme.textMuted} />
                     </View>
-                  )}
+                    );
+                  })()}
                 </View>
               </TouchableOpacity>
             </View>

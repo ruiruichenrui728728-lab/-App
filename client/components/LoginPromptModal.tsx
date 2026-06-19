@@ -15,7 +15,14 @@ import { useRouter } from 'expo-router';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useGuestMode } from '@/contexts/GuestModeContext';
 
-const { width } = Dimensions.get('window');
+const getScreenWidth = (): number => {
+  try {
+    return Dimensions.get('window').width;
+  } catch {
+    return 375;
+  }
+};
+const width = getScreenWidth();
 
 export default function LoginPromptModal() {
   const router = useRouter();
@@ -23,7 +30,8 @@ export default function LoginPromptModal() {
 
   const handleGoToLogin = () => {
     closeLoginPrompt();
-    router.push('/auth');
+    // 游客次数用完 → 引导到 Welcome 选择进入方式，而不是直接到登录页
+    router.push('/welcome');
   };
 
   return (

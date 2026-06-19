@@ -22,6 +22,16 @@ import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } fro
 import { TaskStorage } from '@/utils/taskStorage';
 import { StudyTask, PlanPeriod, DEFAULT_SUBJECTS } from '@/types/studyTask';
 
+// 安全的 JSON 解析，避免 "Cannot read properties of undefined" 错误
+const safeJsonParse = (jsonStr: string | undefined | null, fallback: any = []): any => {
+  if (!jsonStr) return fallback;
+  try {
+    return JSON.parse(jsonStr);
+  } catch {
+    return fallback;
+  }
+};
+
 type RecordingRecord = {
   id: number;
   text: string;
@@ -58,6 +68,15 @@ export default function RecordingRecordDetailScreen() {
   const router = useSafeRouter();
   const { id } = useSafeSearchParams<{ id: string }>();
 
+  // 组件挂载状态守卫，防止卸载后执行 setState
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const [record, setRecord] = useState<RecordingRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -75,6 +94,11 @@ export default function RecordingRecordDetailScreen() {
 
   // 重新翻译状态
   const [translationResult, setTranslationResult] = useState('');
+  // 用 ref 跟踪最新翻译结果，避免 SSE 回调中的闭包陷阱
+  const translationResultRef = useRef('');
+  useEffect(() => {
+    translationResultRef.current = translationResult;
+  }, [translationResult]);
 
   // 对话状态
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
@@ -166,9 +190,14 @@ export default function RecordingRecordDetailScreen() {
         }
       );
 
+      if (!response.ok) {
+        setChatMessages((prev) => [...prev, { role: 'assistant', content: '服务异常，请稍后重试。' }]);
+        return;
+      }
+
       const data = await response.json();
 
-      if (data.success && data.answer) {
+      if (data?.success && data?.answer) {
         setChatMessages((prev) => [...prev, { role: 'assistant', content: data.answer }]);
       } else {
         setChatMessages((prev) => [...prev, { role: 'assistant', content: '抱歉，回答失败了，请重试。' }]);
@@ -199,11 +228,17 @@ export default function RecordingRecordDetailScreen() {
 
       if (response.ok) {
         const data = await response.json();
-        setRecord(data.data);
+        const recordData = data?.data;
+        if (!recordData) {
+          Alert.alert('错误', '记录数据为空');
+          router.canGoBack() && router.back();
+          return;
+        }
+        setRecord(recordData);
         // 初始化编辑状态
-        setEditText(data.data.text);
-        setEditKeywords((Array.isArray(data.data.keywords) ? data.data.keywords : JSON.parse(data.data.keywords || '[]')).join(', '));
-        setEditMindmap(data.data.mindmap);
+        setEditText(recordData?.text ?? '');
+        setEditKeywords((Array.isArray(recordData?.keywords) ? recordData.keywords : safeJsonParse(recordData?.keywords, [])).join(', '));
+        setEditMindmap(recordData?.mindmap ?? '');
       } else {
         Alert.alert('错误', '加载记录失败');
         router.canGoBack() && router.back();
@@ -247,7 +282,9 @@ export default function RecordingRecordDetailScreen() {
 
       if (response.ok) {
         const data = await response.json();
-        setRecord(data.data);
+        if (data?.data) {
+          setRecord(data.data);
+        }
         Alert.alert('成功', '保存成功');
       } else {
         Alert.alert('错误', '保存失败');
@@ -342,9 +379,9 @@ export default function RecordingRecordDetailScreen() {
 
     try {
       // 解析关键词
-      const keywords = Array.isArray(record.keywords)
+      const keywords = Array.isArray(record?.keywords)
         ? record.keywords
-        : JSON.parse(record.keywords || '[]');
+        : safeJsonParse(record?.keywords, []);
 
       // 构建文档内容
       const sections: any[] = [
@@ -645,7 +682,7 @@ export default function RecordingRecordDetailScreen() {
         sse.close();
         setTranslating(false);
         // 保存翻译结果
-        saveTranslationResult(translationResult, targetLanguage);
+        saveTranslationResult(translationResultRef.current, targetLanguage);
         return;
       }
 

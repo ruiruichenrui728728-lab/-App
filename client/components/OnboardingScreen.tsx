@@ -1,247 +1,220 @@
 /**
- * 功能介绍页 (Onboarding)
- * 5页功能介绍卡片轮播
+ * StudyMate 精简引导收尾页 (Onboarding)
+ * 仅1页功能介绍 + 选择进入方式，仅在游客/新用户第一次进入主页时展示1次。
+ * 退出登录后不再触发任何引导页。
  */
-import React, { useRef, useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   Animated,
   TouchableOpacity,
+  Modal,
   Dimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome6 } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const getScreenSize = (): { width: number; height: number } => {
+  try {
+    const { width, height } = Dimensions.get('window');
+    return { width, height };
+  } catch {
+    return { width: 375, height: 667 };
+  }
+};
+const { width: SCREEN_WIDTH } = getScreenSize();
 
-// 功能介绍数据
-const ONBOARDING_DATA = [
-  {
-    id: '1',
-    title: '智能录音',
-    subtitle: '一键录制会议内容',
-    description: '高精度语音识别，实时转文字，再也不担心错过重点',
-    icon: 'microphone-lines',
-    color: '#6366F1',
-    gradient: ['#EEF2FF', '#E0E7FF'],
-  },
-  {
-    id: '2',
-    title: '关键词提取',
-    subtitle: '自动生成知识点',
-    description: 'AI 智能分析录音内容，自动提取关键词汇和核心概念',
-    icon: 'lightbulb',
-    color: '#F59E0B',
-    gradient: ['#FEF3C7', '#FDE68A'],
-  },
-  {
-    id: '3',
-    title: '思维导图',
-    subtitle: '可视化知识结构',
-    description: '自动生成思维导图，帮你理清知识脉络，加深理解记忆',
-    icon: 'sitemap',
-    color: '#10B981',
-    gradient: ['#D1FAE5', '#A7F3D0'],
-  },
-  {
-    id: '4',
-    title: '拍照翻译',
-    subtitle: '即拍即翻',
-    description: '拍下课本、讲义或 PPT，快速识别文字并翻译，支持多语言',
-    icon: 'camera',
-    color: '#D4A574',
-    gradient: ['#FFF5E6', '#FAF0E6'],
-  },
-  {
-    id: '5',
-    title: '学习打卡',
-    subtitle: '养成好习惯',
-    description: '记录每日学习时长，设定学习目标，让自律成为习惯',
-    icon: 'calendar-check',
-    color: '#8B5CF6',
-    gradient: ['#EDE9FE', '#DDD6FE'],
-  },
-];
-
-// 单个功能卡片
-interface OnboardingCardProps {
-  data: typeof ONBOARDING_DATA[0];
-  index: number;
-}
-
-function OnboardingCard({ data, index }: OnboardingCardProps) {
-  return (
-    <View style={[styles.card, { backgroundColor: data.gradient[0] }]}>
-      {/* 装饰圆形 */}
-      <View style={[styles.cardDecor, { backgroundColor: data.color + '15' }]} />
-      <View style={[styles.cardDecor2, { backgroundColor: data.color + '10' }]} />
-      
-      {/* 图标区域 */}
-      <View style={[styles.iconContainer, { backgroundColor: data.color + '20' }]}>
-        <View style={[styles.iconCircle, { backgroundColor: data.color }]}>
-          <FontAwesome6 name={data.icon as any} size={32} color="#fff" solid />
-        </View>
-      </View>
-
-      {/* 文字区域 */}
-      <View style={styles.textContainer}>
-        <Text style={[styles.cardTitle, { color: data.color }]}>{data.title}</Text>
-        <Text style={styles.cardSubtitle}>{data.subtitle}</Text>
-        <Text style={styles.cardDescription}>{data.description}</Text>
-      </View>
-
-      {/* 底部页码 */}
-      <View style={styles.pageIndicator}>
-        <Text style={styles.pageText}>
-          {index + 1} / {ONBOARDING_DATA.length}
-        </Text>
-      </View>
-    </View>
-  );
-}
+/** 游客引导标记 key（与 SplashScreen 共享） */
+export const HAS_SEEN_GUEST_GUIDE_KEY = 'has_seen_guest_guide';
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const flatListRef = useRef<FlatList>(null);
+  const [showEntryModal, setShowEntryModal] = useState(false);
 
-  // 处理滚动更新当前索引
-  const handleScroll = Animated.event(
-    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-    {
-      useNativeDriver: false,
-      listener: (event: any) => {
-        const index = Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-        setCurrentIndex(index);
-      },
-    }
-  );
+  // 入场动画
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(40)).current;
+  const iconScale = useRef(new Animated.Value(0.5)).current;
+  const btnFade = useRef(new Animated.Value(0)).current;
 
-  // 渲染底部指示器
-  const renderIndicator = () => {
-    return (
-      <View style={styles.indicatorContainer}>
-        {ONBOARDING_DATA.map((item, index) => {
-          const inputRange = [
-            (index - 1) * SCREEN_WIDTH,
-            index * SCREEN_WIDTH,
-            (index + 1) * SCREEN_WIDTH,
-          ];
+  useEffect(() => {
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.timing(iconScale, { toValue: 1, duration: 500, useNativeDriver: true }),
+      ]),
+      Animated.timing(slideAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
+      Animated.timing(btnFade, { toValue: 1, duration: 300, useNativeDriver: true }),
+    ]).start();
+  }, []);
 
-          const dotWidth = scrollX.interpolate({
-            inputRange,
-            outputRange: [8, 24, 8],
-            extrapolate: 'clamp',
-          });
-
-          const opacity = scrollX.interpolate({
-            inputRange,
-            outputRange: [0.4, 1, 0.4],
-            extrapolate: 'clamp',
-          });
-
-          return (
-            <Animated.View
-              key={index}
-              style={[
-                styles.indicator,
-                {
-                  width: dotWidth,
-                  opacity,
-                  backgroundColor:
-                    index === currentIndex ? item.color : '#D1D5DB',
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
-    );
-  };
-
-  // 完成引导
-  const handleComplete = async () => {
+  // 立即开启 - 游客模式进入APP主页
+  const handleGuestStart = async () => {
     try {
-      await AsyncStorage.setItem('has_seen_onboarding', 'true');
+      await AsyncStorage.setItem(HAS_SEEN_GUEST_GUIDE_KEY, 'true');
     } catch {}
-    router.replace('/auth');
+    router.replace('/(tabs)');
   };
 
-  // 跳过引导
-  const handleSkip = () => {
-    router.replace('/auth');
+  // 注册/登录 → 弹出选择进入方式弹窗
+  const handleLoginEntry = () => {
+    setShowEntryModal(true);
   };
 
-  // 下一步
-  const handleNext = () => {
-    if (currentIndex < ONBOARDING_DATA.length - 1) {
-      flatListRef.current?.scrollToIndex({
-        index: currentIndex + 1,
-        animated: true,
-      });
-    }
+  // 弹窗内：游客模式
+  const handleModalGuest = async () => {
+    setShowEntryModal(false);
+    try {
+      await AsyncStorage.setItem(HAS_SEEN_GUEST_GUIDE_KEY, 'true');
+    } catch {}
+    router.replace('/(tabs)');
+  };
+
+  // 弹窗内：登录/注册
+  const handleModalLogin = () => {
+    setShowEntryModal(false);
+    router.replace('/auth');
   };
 
   return (
     <View style={styles.container}>
-      {/* 跳过按钮 */}
-      <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-        <Text style={styles.skipText}>跳过</Text>
-        <FontAwesome6 name="chevron-right" size={14} color="#999" />
-      </TouchableOpacity>
+      {/* 装饰圆 */}
+      <View style={styles.decorCircle1} />
+      <View style={styles.decorCircle2} />
 
-      {/* 轮播卡片 */}
-      <FlatList
-        ref={flatListRef}
-        data={ONBOARDING_DATA}
-        renderItem={({ item, index }) => (
-          <OnboardingCard data={item} index={index} />
-        )}
-        keyExtractor={(item) => item.id}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-        bounces={false}
-        getItemLayout={(data, index) => ({
-          length: SCREEN_WIDTH,
-          offset: SCREEN_WIDTH * index,
-          index,
-        })}
-      />
+      {/* 内容区 */}
+      <View style={styles.content}>
+        {/* 图标 */}
+        <Animated.View
+          style={[
+            styles.iconContainer,
+            { opacity: fadeAnim, transform: [{ scale: iconScale }] },
+          ]}
+        >
+          <View style={styles.iconCircle}>
+            <FontAwesome6 name="rocket" size={40} color="#fff" />
+          </View>
+        </Animated.View>
 
-      {/* 底部区域 */}
-      <View style={styles.bottomContainer}>
-        {/* 指示器 */}
-        {renderIndicator()}
+        {/* 标题 */}
+        <Animated.Text
+          style={[
+            styles.title,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+          ]}
+        >
+          StudyMate
+        </Animated.Text>
+        <Animated.Text
+          style={[
+            styles.subtitle,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+          ]}
+        >
+          选择开启方式，开始你的智慧学习之旅
+        </Animated.Text>
 
-        {/* 按钮 */}
-        <View style={styles.buttonContainer}>
-          {currentIndex === ONBOARDING_DATA.length - 1 ? (
-            <TouchableOpacity
-              style={[styles.mainButton, { backgroundColor: '#667eea' }]}
-              onPress={handleComplete}
-            >
-              <Text style={styles.mainButtonText}>开始使用</Text>
-              <FontAwesome6 name="arrow-right" size={16} color="#fff" />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={[styles.mainButton, { backgroundColor: '#667eea' }]}
-              onPress={handleNext}
-            >
-              <Text style={styles.mainButtonText}>下一步</Text>
-              <FontAwesome6 name="arrow-right" size={16} color="#fff" />
-            </TouchableOpacity>
-          )}
-        </View>
+        {/* 功能列表 */}
+        <Animated.View
+          style={[
+            styles.featureList,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+          ]}
+        >
+          <View style={styles.featureItem}>
+            <FontAwesome6 name="microphone-lines" size={18} color="#D4A574" />
+            <Text style={styles.featureText}>课堂录音转写 · AI 智能笔记</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <FontAwesome6 name="brain" size={18} color="#10B981" />
+            <Text style={styles.featureText}>艾宾浩斯科学复习 · 错题管理</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <FontAwesome6 name="camera" size={18} color="#8B5CF6" />
+            <Text style={styles.featureText}>拍照搜题 · 智能解答</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <FontAwesome6 name="heart-pulse" size={18} color="#F59E0B" />
+            <Text style={styles.featureText}>温情陪伴 · 成长守护</Text>
+          </View>
+        </Animated.View>
+
+        {/* 按钮区 */}
+        <Animated.View style={{ opacity: btnFade, width: '100%', gap: 14 }}>
+          {/* 主按钮 - 立即开启 → 游客模式进入 */}
+          <TouchableOpacity
+            style={styles.startButton}
+            onPress={handleGuestStart}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.startButtonText}>立即开启</Text>
+            <FontAwesome6 name="arrow-right" size={16} color="#fff" />
+          </TouchableOpacity>
+
+          {/* 副按钮 - 注册/登录账号 → 弹出选择弹窗 */}
+          <TouchableOpacity
+            style={styles.loginEntryButton}
+            onPress={handleLoginEntry}
+            activeOpacity={0.85}
+          >
+            <FontAwesome6 name="sign-in-alt" size={15} color="#D4A574" />
+            <Text style={styles.loginEntryButtonText}>注册/登录账号</Text>
+          </TouchableOpacity>
+        </Animated.View>
       </View>
+
+      {/* 选择进入方式弹窗 */}
+      <Modal
+        visible={showEntryModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowEntryModal(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            {/* 图标 */}
+            <View style={styles.modalIcon}>
+              <FontAwesome6 name="rocket" size={32} color="#D4A574" />
+            </View>
+
+            <Text style={styles.modalTitle}>选择进入方式</Text>
+            <Text style={styles.modalDesc}>选择适合你的方式开始使用</Text>
+
+            {/* 登录/注册按钮 */}
+            <TouchableOpacity
+              style={styles.modalLoginBtn}
+              onPress={handleModalLogin}
+              activeOpacity={0.85}
+            >
+              <FontAwesome6 name="user-plus" size={16} color="#fff" />
+              <Text style={styles.modalLoginText}>登录 / 注册账号</Text>
+            </TouchableOpacity>
+
+            {/* 游客模式按钮 */}
+            <TouchableOpacity
+              style={styles.modalGuestBtn}
+              onPress={handleModalGuest}
+              activeOpacity={0.85}
+            >
+              <FontAwesome6 name="ghost" size={15} color="#D4A574" />
+              <Text style={styles.modalGuestText}>游客模式体验</Text>
+            </TouchableOpacity>
+
+            {/* 取消 */}
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setShowEntryModal(false)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.modalCloseText}>稍后再说</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -249,127 +222,202 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-  },
-  skipButton: {
-    position: 'absolute',
-    top: 50,
-    right: 24,
-    zIndex: 10,
-    flexDirection: 'row',
+    backgroundColor: '#FFFDF8',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
-    borderRadius: 16,
+    paddingHorizontal: 32,
   },
-  skipText: {
-    fontSize: 13,
-    color: '#666',
-    marginRight: 4,
-  },
-  // 卡片样式
-  card: {
-    width: SCREEN_WIDTH,
-    paddingHorizontal: 24,
-    paddingTop: 60,
-    paddingBottom: 30,
-  },
-  cardDecor: {
+  decorCircle1: {
     position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    top: 120,
-    right: -30,
+    width: 250,
+    height: 250,
+    borderRadius: 125,
+    backgroundColor: '#D4A57415',
+    top: -80,
+    right: -80,
   },
-  cardDecor2: {
+  decorCircle2: {
     position: 'absolute',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    top: 220,
-    left: -20,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: '#10B98110',
+    bottom: -40,
+    left: -60,
+  },
+  content: {
+    alignItems: 'center',
+    width: '100%',
   },
   iconContainer: {
-    alignItems: 'center',
     marginBottom: 24,
   },
   iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: '#D4A574',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowColor: '#D4A574',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 8,
   },
-  textContainer: {
-    alignItems: 'center',
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#1C1917',
+    marginBottom: 8,
   },
-  cardTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    marginBottom: 6,
+  subtitle: {
+    fontSize: 16,
+    color: '#78716c',
+    marginBottom: 36,
   },
-  cardSubtitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 12,
+  featureList: {
+    width: '100%',
+    marginBottom: 40,
+    gap: 16,
   },
-  cardDescription: {
-    fontSize: 15,
-    color: '#666',
-    textAlign: 'center',
-    lineHeight: 22,
-    paddingHorizontal: 16,
-  },
-  pageIndicator: {
-    position: 'absolute',
-    bottom: 16,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  pageText: {
-    fontSize: 12,
-    color: '#999',
-  },
-  // 底部区域
-  bottomContainer: {
-    paddingHorizontal: 24,
-    paddingBottom: 40,
-  },
-  indicatorContainer: {
+  featureItem: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
-    gap: 8,
+    gap: 14,
+    backgroundColor: '#fff',
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  indicator: {
-    height: 6,
-    borderRadius: 3,
+  featureText: {
+    fontSize: 15,
+    color: '#444',
+    flex: 1,
   },
-  buttonContainer: {
-    alignItems: 'center',
-  },
-  mainButton: {
+  startButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 16,
+    backgroundColor: '#D4A574',
+    borderRadius: 16,
     gap: 8,
+    shadowColor: '#D4A574',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
   },
-  mainButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
+  startButtonText: {
+    fontSize: 18,
+    fontWeight: '700',
     color: '#fff',
+  },
+  loginEntryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    paddingVertical: 15,
+    borderWidth: 1.5,
+    borderColor: '#D4A57450',
+  },
+  loginEntryButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#D4A574',
+  },
+  // 弹窗样式
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalContainer: {
+    width: '82%',
+    maxWidth: 320,
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    padding: 30,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#FFF5E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1C1917',
+    marginBottom: 6,
+  },
+  modalDesc: {
+    fontSize: 13,
+    color: '#78716c',
+    marginBottom: 22,
+  },
+  modalLoginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+    backgroundColor: '#D4A574',
+    borderRadius: 14,
+    paddingVertical: 15,
+    marginBottom: 11,
+  },
+  modalLoginText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalGuestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    width: '100%',
+    backgroundColor: '#FFF5E6',
+    borderRadius: 14,
+    paddingVertical: 13,
+    borderWidth: 1.5,
+    borderColor: '#D4A57440',
+    borderStyle: 'dashed',
+    marginBottom: 14,
+  },
+  modalGuestText: {
+    color: '#D4A574',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  modalCloseBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  modalCloseText: {
+    color: '#bbb',
+    fontSize: 14,
   },
 });

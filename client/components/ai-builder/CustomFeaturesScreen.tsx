@@ -23,6 +23,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { FontAwesome6 } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/contexts/AuthContext';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 const TOKEN_KEY = 'auth_token';
@@ -64,6 +65,7 @@ export const AIBuilderScreen: React.FC = () => {
   const { theme } = useTheme();
   const router = useSafeRouter();
   const insets = useSafeAreaInsets();
+  const { isAuthenticated } = useAuth();
 
   // 状态
   const [features, setFeatures] = useState<CustomFeature[]>([]);
@@ -95,6 +97,12 @@ export const AIBuilderScreen: React.FC = () => {
 
   // 加载功能列表
   const loadFeatures = useCallback(async () => {
+    // 游客/未登录：不请求 AI Builder 功能
+    if (!isAuthenticated) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const headers = await getAuthHeaders();
       const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/features`, {
@@ -110,7 +118,7 @@ export const AIBuilderScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     loadFeatures();
@@ -144,7 +152,7 @@ export const AIBuilderScreen: React.FC = () => {
       if (response.ok) {
         const data = await response.json();
         setGeneratedFeature(data);
-        setNewName(data.name);
+        setNewName(data?.name);
         await loadFeatures();
         Alert.alert('成功', '智能指令已生成！');
       } else {
