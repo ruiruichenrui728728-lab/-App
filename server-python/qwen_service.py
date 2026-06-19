@@ -11,14 +11,34 @@ from config import get_settings
 settings = get_settings()
 
 
+def _get_dynamic_api_config() -> dict:
+    """获取动态 API 配置（用户保存的优先，回退到 .env）"""
+    try:
+        from routes.config import get_dynamic_api_config
+        return get_dynamic_api_config()
+    except ImportError:
+        return {
+            "dashscope_api_key": settings.DASHSCOPE_API_KEY,
+            "dashscope_model": settings.QWEN_TEXT_MODEL or "qwen-plus",
+        }
+
+
 class QwenService:
     """千问 AI 服务封装"""
     
     def __init__(self):
-        self.api_key = settings.DASHSCOPE_API_KEY
         self.base_url = "https://dashscope.aliyuncs.com/api/v1"
-        self.text_model = settings.QWEN_TEXT_MODEL
         self.vision_model = settings.QWEN_VISION_MODEL
+    
+    @property
+    def api_key(self) -> str:
+        """动态获取 API Key（支持运行时配置更改）"""
+        return _get_dynamic_api_config().get("dashscope_api_key", "")
+    
+    @property
+    def text_model(self) -> str:
+        """动态获取文本模型名"""
+        return _get_dynamic_api_config().get("dashscope_model", "qwen-plus")
     
     def _get_headers(self) -> dict:
         """获取请求头"""

@@ -30,6 +30,9 @@ from routes.learning import router as learning_router
 # AI Builder 路由
 from routes.ai_builder import router as ai_builder_router
 
+# Config 路由
+from routes.config import router as config_router
+
 settings = get_settings()
 
 
@@ -131,6 +134,9 @@ app.include_router(learning_router)
 
 # 注册 AI Builder 路由
 app.include_router(ai_builder_router)
+
+# 注册 Config 路由
+app.include_router(config_router)
 
 
 @app.get("/api/v1/health", tags=["健康检查"])
