@@ -94,3 +94,7 @@ server/uploads/
 
 # 数据库文件
 server/data/*.db
+server-python/data/*.db
+
+# Node compile cache
+client/node-compile-cache/
