@@ -12,6 +12,7 @@ from database import get_db
 from models import Note, KnowledgeCard
 from schemas import (
     NoteCreate, NoteUpdate, NoteResponse, NoteAnalyzeResponse,
+    NoteCreateAndAnalyzeResponse,
     KnowledgeCardCreate
 )
 from qwen_learning_service import LearningAIService
@@ -142,12 +143,12 @@ def delete_note(
 
 
 @router.post("/{note_id}/analyze", response_model=NoteAnalyzeResponse, summary="AI 分析笔记")
-def analyze_note(
+async def analyze_note(
     note_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """调用 AI 分析笔记，提取知识点并生成知识卡片"""
+    """调用 AI 分析笔记，提取知识点并自动生成知识卡片"""
     note = db.query(Note).filter(
         Note.id == note_id,
         Note.user_id == current_user.id
@@ -156,9 +157,31 @@ def analyze_note(
     if not note:
         raise HTTPException(status_code=404, detail="笔记不存在")
     
-    # 调用 AI 服务分析
+    if note.is_processed:
+        # 已分析过，直接返回已有卡片
+        existing_cards = db.query(KnowledgeCard).filter(
+            KnowledgeCard.note_id == note_id,
+            KnowledgeCard.user_id == current_user.id
+        ).all()
+        return NoteAnalyzeResponse(
+            summary=note.summary or "",
+            knowledge_points=[{
+                "title": c.title,
+                "content": c.content,
+                "difficulty": c.difficulty,
+                "keywords": c.keywords or [],
+            } for c in existing_cards],
+            keywords=note.keywords or [],
+            questions=[],
+            cards_count=len(existing_cards),
+        )
+    
+    # 调用 AI 服务分析（修复：await 异步调用）
     ai_service = LearningAIService()
-    analysis_result = ai_service.analyze_note(note.content)
+    analysis_result = await ai_service.analyze_note(note.content)
+    
+    # 提取 AI 返回的分类
+    category = analysis_result.get("category", "通用")
     
     # 更新笔记的 AI 分析结果
     note.summary = analysis_result.get("summary", "")
@@ -166,7 +189,7 @@ def analyze_note(
     note.is_processed = True
     note.updated_at = datetime.utcnow()
     
-    # 生成知识卡片
+    # 自动生成知识卡片
     knowledge_points = analysis_result.get("knowledge_points", [])
     created_cards = []
     
@@ -178,9 +201,10 @@ def analyze_note(
             content=point.get("content", ""),
             difficulty=point.get("difficulty", 3),
             keywords=point.get("keywords", []),
+            category=category,
         )
         db.add(card)
-        created_cards.append(point)
+        created_cards.append(card)
     
     db.commit()
     
@@ -188,7 +212,71 @@ def analyze_note(
         summary=note.summary,
         knowledge_points=knowledge_points,
         keywords=note.keywords,
-        questions=analysis_result.get("questions", [])
+        questions=analysis_result.get("questions", []),
+        cards_count=len(created_cards),
+    )
+
+
+@router.post("/create-and-analyze", response_model=NoteCreateAndAnalyzeResponse, summary="创建笔记并自动 AI 分析")
+async def create_and_analyze(
+    note_data: NoteCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """一键创建笔记 + 自动 AI 分析 + 生成知识卡片（单次请求）"""
+    # 1. 创建笔记
+    note = Note(
+        user_id=current_user.id,
+        title=note_data.title,
+        content=note_data.content,
+        source_type=note_data.source_type,
+        source_url=note_data.source_url,
+    )
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    
+    # 2. 立即调用 AI 分析
+    ai_service = LearningAIService()
+    analysis_result = await ai_service.analyze_note(note.content)
+    
+    category = analysis_result.get("category", "通用")
+    
+    note.summary = analysis_result.get("summary", "")
+    note.keywords = analysis_result.get("keywords", [])
+    note.is_processed = True
+    note.updated_at = datetime.utcnow()
+    
+    # 3. 自动生成知识卡片
+    knowledge_points = analysis_result.get("knowledge_points", [])
+    created_cards = []
+    
+    for point in knowledge_points:
+        card = KnowledgeCard(
+            note_id=note.id,
+            user_id=current_user.id,
+            title=point.get("title", ""),
+            content=point.get("content", ""),
+            difficulty=point.get("difficulty", 3),
+            keywords=point.get("keywords", []),
+            category=category,
+        )
+        db.add(card)
+        created_cards.append(card)
+    
+    db.commit()
+    db.refresh(note)
+    
+    return NoteCreateAndAnalyzeResponse(
+        note=note_to_response(note),
+        analysis=NoteAnalyzeResponse(
+            summary=note.summary or "",
+            knowledge_points=knowledge_points,
+            keywords=note.keywords or [],
+            questions=analysis_result.get("questions", []),
+            cards_count=len(created_cards),
+        ),
+        message=f"笔记已创建并自动分析完成，生成了 {len(created_cards)} 张知识卡片",
     )
 
 

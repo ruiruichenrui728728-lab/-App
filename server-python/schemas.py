@@ -182,6 +182,14 @@ class NoteAnalyzeResponse(BaseModel):
     knowledge_points: List[dict]
     keywords: List[str]
     questions: List[dict]
+    cards_count: int = 0
+
+
+class NoteCreateAndAnalyzeResponse(BaseModel):
+    """创建笔记并自动分析后，返回笔记 + 生成的卡片"""
+    note: NoteResponse
+    analysis: NoteAnalyzeResponse
+    message: str
 
 
 # 知识卡片 Schemas

@@ -194,8 +194,27 @@ export const NotesApi = {
     knowledge_points: any[];
     keywords: string[];
     questions: any[];
+    cards_count: number;
   }> {
     return apiRequest(`/api/v1/notes/${id}/analyze`, { method: 'POST' });
+  },
+
+  // 创建笔记 + 自动 AI 分析（一键操作）
+  async createAndAnalyze(data: { title: string; content: string; source_type?: string }): Promise<{
+    note: Note;
+    analysis: {
+      summary: string;
+      knowledge_points: any[];
+      keywords: string[];
+      questions: any[];
+      cards_count: number;
+    };
+    message: string;
+  }> {
+    return apiRequest('/api/v1/notes/create-and-analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   },
 };
 

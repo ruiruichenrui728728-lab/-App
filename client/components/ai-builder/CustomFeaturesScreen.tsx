@@ -138,6 +138,7 @@ export const AIBuilderScreen: React.FC = () => {
     }
 
     setIsGenerating(true);
+    setGeneratedFeature(null);
     try {
       const headers = await getAuthHeaders();
       const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/generate`, {
@@ -152,18 +153,23 @@ export const AIBuilderScreen: React.FC = () => {
       if (response.ok) {
         const data = await response.json();
         setGeneratedFeature(data);
-        setNewName(data?.name);
+        setNewName(data?.name || '');
         await loadFeatures();
-        Alert.alert('成功', '智能指令已生成！');
       } else {
-        Alert.alert('生成失败', '请稍后重试');
+        Alert.alert('生成失败', '请检查AI API Key是否已配置，或稍后重试');
       }
     } catch (error) {
       console.error('Generate error:', error);
-      Alert.alert('错误', '网络错误，请检查连接');
+      Alert.alert('错误', '网络错误，请检查后端服务是否启动');
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  // 重新生成（用户可以修改 prompt 后重试）
+  const handleRegenerate = () => {
+    setGeneratedFeature(null);
+    // prompt 保留在输入框中，用户可修改后再次点击生成
   };
 
   // 删除功能
@@ -207,173 +213,94 @@ export const AIBuilderScreen: React.FC = () => {
     );
   };
 
-  // 使用功能 - 根据功能类型启动对应功能
+  // 使用功能 - 根据 AI 生成的配置智能启动
   const handleUseFeature = async (feature: CustomFeature) => {
     console.log('点击了使用按钮, feature:', feature);
     
-    // 关闭详情弹窗
     setShowDetailModal(false);
     
-    // 根据功能名称或类型判断功能
-    const isPomodoro = feature.feature_type === 'habit' || 
-                       feature.name.includes('番茄') || 
-                       feature.name.includes('专注') ||
-                       feature.name.includes('计时');
-    const isCheckIn = feature.feature_type === 'check_in' || 
-                      feature.name.includes('打卡') ||
-                      feature.name.includes('习惯');
-    const isStudy = feature.feature_type === 'study' ||
-                    feature.name.includes('学习') ||
-                    feature.name.includes('背单词');
-    const isMeditation = feature.name.includes('冥想') ||
-                         feature.name.includes('放松');
-    
-    // 番茄钟功能 - 导航到专注计时器页面
-    if (isPomodoro) {
-      const config = feature.generated_config || {};
-      const focusMinutes = config.focus_duration_minutes || config.focusDuration || 25;
-      const breakMinutes = config.break_duration_minutes || config.breakDuration || 5;
-      
-      Alert.alert(
-        '🍅 启动番茄钟',
-        `准备开始专注！\n\n专注时长：${focusMinutes} 分钟\n休息时长：${breakMinutes} 分钟\n\n是否现在开始？`,
-        [
-          { text: '取消', style: 'cancel' },
-          { 
-            text: '开始专注', 
-            onPress: () => {
-              // 导航到番茄钟页面
-              router.push('/focus-timer');
-            }
-          },
-        ]
-      );
+    const config = feature.generated_config || {};
+    const ft = feature.feature_type;
+    const name = feature.name || '';
+
+    // 优先使用 AI 生成的 config_params 中的参数
+    const params = config.config_params || {};
+    const focusMinutes = params.focus_duration_minutes || 25;
+    const breakMinutes = params.break_duration_minutes || 5;
+
+    // 根据 feature_type 区分行为
+    switch (ft) {
+      case 'habit':
+        // 习惯/番茄钟类 → 导航到专注页面或执行操作
+        if (name.includes('番茄') || name.includes('专注') || name.includes('计时')) {
+          Alert.alert(
+            '🍅 启动番茄钟',
+            `准备开始专注！\n\n专注时长：${focusMinutes} 分钟\n休息时长：${breakMinutes} 分钟\n\n是否现在开始？`,
+            [
+              { text: '取消', style: 'cancel' },
+              { text: '开始专注', onPress: () => router.push('/focus-timer') },
+            ]
+          );
+        } else {
+          // 其他习惯类 → 通用执行
+          performUseAction(feature, '✅ 习惯打卡', '今日习惯已记录！坚持就是胜利');
+        }
+        break;
+
+      case 'check_in':
+        performUseAction(feature, '✅ 打卡', '今日打卡成功！继续加油 💪');
+        break;
+
+      case 'reminder':
+        Alert.alert(
+          '⏰ 设置提醒',
+          `「${name}」的提醒已激活\n\n${config.triggers?.[0]?.description || '到时间会通知你'}`,
+          [{ text: '好的' }]
+        );
+        break;
+
+      case 'goal':
+        performUseAction(feature, '🏆 目标行动', '已记录进度，继续向目标前进！');
+        break;
+
+      case 'analytics':
+        performUseAction(feature, '📊 查看统计', '统计数据已更新');
+        break;
+
+      default:
+        // 通用处理
+        performUseAction(feature, '✨ 启动功能', `「${name}」已启动`);
+        break;
     }
-    // 打卡功能
-    else if (isCheckIn) {
-      Alert.alert(
-        '✅ 打卡',
-        `是否记录今日打卡？`,
-        [
-          { text: '取消', style: 'cancel' },
-          { 
-            text: '打卡', 
-            onPress: async () => {
-              try {
-                const headers = await getAuthHeaders();
-                const response = await fetch(
-                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
-                  {
-                    method: 'POST',
-                    headers,
-                  }
-                );
-                if (response.ok) {
-                  await loadFeatures();
-                  Alert.alert('🎉 打卡成功', '坚持就是胜利！');
-                }
-              } catch (error) {
-                Alert.alert('🎉 打卡成功', '坚持就是胜利！');
+  };
+
+  // 通用"使用"操作：调用后端 API + 显示提示
+  const performUseAction = async (feature: CustomFeature, title: string, message: string) => {
+    Alert.alert(
+      title,
+      `是否立即使用「${feature.name}」？`,
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '确认',
+          onPress: async () => {
+            try {
+              const headers = await getAuthHeaders();
+              const response = await fetch(
+                `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
+                { method: 'POST', headers }
+              );
+              if (response.ok) {
+                await loadFeatures();
+                Alert.alert('🎉 成功', message);
               }
+            } catch (error) {
+              Alert.alert('🎉 成功', message);
             }
           },
-        ]
-      );
-    }
-    // 学习功能
-    else if (isStudy) {
-      Alert.alert(
-        '📚 学习功能',
-        `即将启动「${feature.name}」\n\n是否开始学习？`,
-        [
-          { text: '取消', style: 'cancel' },
-          { 
-            text: '开始学习', 
-            onPress: async () => {
-              try {
-                const headers = await getAuthHeaders();
-                const response = await fetch(
-                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
-                  {
-                    method: 'POST',
-                    headers,
-                  }
-                );
-                if (response.ok) {
-                  await loadFeatures();
-                  // 导航到学习相关页面（如果有的话）
-                  Alert.alert('✨ 学习开始', '祝你学习愉快！');
-                }
-              } catch (error) {
-                Alert.alert('✨ 学习开始', '祝你学习愉快！');
-              }
-            }
-          },
-        ]
-      );
-    }
-    // 冥想放松功能
-    else if (isMeditation) {
-      Alert.alert(
-        '🧘 冥想放松',
-        `即将启动「${feature.name}」\n\n深呼吸，放松身心...`,
-        [
-          { text: '取消', style: 'cancel' },
-          { 
-            text: '开始冥想', 
-            onPress: async () => {
-              try {
-                const headers = await getAuthHeaders();
-                const response = await fetch(
-                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
-                  {
-                    method: 'POST',
-                    headers,
-                  }
-                );
-                if (response.ok) {
-                  await loadFeatures();
-                  Alert.alert('🌟 冥想中', '放松身心，感受当下...');
-                }
-              } catch (error) {
-                Alert.alert('🌟 冥想中', '放松身心，感受当下...');
-              }
-            }
-          },
-        ]
-      );
-    }
-    // 其他功能
-    else {
-      Alert.alert(
-        '✨ 启动功能',
-        `即将启动「${feature.name}」`,
-        [
-          { text: '取消', style: 'cancel' },
-          { 
-            text: '启动', 
-            onPress: async () => {
-              try {
-                const headers = await getAuthHeaders();
-                const response = await fetch(
-                  `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
-                  {
-                    method: 'POST',
-                    headers,
-                  }
-                );
-                if (response.ok) {
-                  await loadFeatures();
-                  Alert.alert('成功', '功能已使用');
-                }
-              } catch (error) {
-                Alert.alert('错误', '功能启动失败');
-              }
-            }
-          },
-        ]
-      );
-    }
+        },
+      ]
+    );
   };
 
   // 保存配置
@@ -660,18 +587,90 @@ export const AIBuilderScreen: React.FC = () => {
               </View>
 
               {/* 生成的预览 */}
-              {generatedFeature && (
+              {isGenerating && (
                 <View style={[styles.previewCard, { backgroundColor: theme.background }]}>
-                  <ThemedText style={styles.previewTitle}>✅ 已生成</ThemedText>
-                  <ThemedText style={styles.previewName}>{generatedFeature.name}</ThemedText>
-                  <ThemedText style={styles.previewDesc}>
-                    {generatedFeature.description}
-                  </ThemedText>
-                  <View style={styles.previewConfig}>
-                    <ThemedText style={styles.configLabel}>配置预览：</ThemedText>
-                    <Text style={styles.configText}>
-                      {JSON.stringify(generatedFeature.generated_config, null, 2)}
+                  <View style={styles.generatingRow}>
+                    <ActivityIndicator color={theme.primary} size="small" />
+                    <ThemedText style={styles.generatingHint}>
+                      AI 正在理解你的需求，为你量身定制功能...
+                    </ThemedText>
+                  </View>
+                </View>
+              )}
+
+              {generatedFeature && !isGenerating && (
+                <View style={[styles.previewCard, { backgroundColor: theme.primary + '10', borderColor: theme.primary + '30', borderWidth: 1 }]}>
+                  <View style={styles.previewHeader}>
+                    <Text style={styles.previewEmoji}>
+                      {getTypeInfo(generatedFeature.feature_type).icon}
                     </Text>
+                    <View style={styles.previewHeaderText}>
+                      <ThemedText style={styles.previewName}>{generatedFeature.name}</ThemedText>
+                      <View style={[styles.typeBadge, { backgroundColor: getTypeInfo(generatedFeature.feature_type).color + '20' }]}>
+                        <ThemedText style={[styles.typeBadgeText, { color: getTypeInfo(generatedFeature.feature_type).color }]}>
+                          {getTypeInfo(generatedFeature.feature_type).label}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+
+                  {generatedFeature.description && (
+                    <ThemedText style={styles.previewDesc}>
+                      {generatedFeature.description}
+                    </ThemedText>
+                  )}
+
+                  {/* 配置参数预览 */}
+                  {generatedFeature.generated_config?.config_params && (
+                    <View style={styles.paramsPreview}>
+                      <ThemedText style={styles.paramsTitle}>⚙️ 智能参数</ThemedText>
+                      {Object.entries(generatedFeature.generated_config.config_params as Record<string, any>).map(([key, value]) => (
+                        <View key={key} style={styles.paramRow}>
+                          <ThemedText style={styles.paramKey}>{key}</ThemedText>
+                          <ThemedText style={styles.paramValue}>{String(value)}</ThemedText>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  {/* Actions 和 Triggers 预览 */}
+                  {(generatedFeature.generated_config?.actions?.length > 0 || generatedFeature.generated_config?.triggers?.length > 0) && (
+                    <View style={styles.actionsPreview}>
+                      {generatedFeature.generated_config?.actions?.length > 0 && (
+                        <View style={styles.previewSection}>
+                          <ThemedText style={styles.previewSectionTitle}>🎬 可执行操作</ThemedText>
+                          {generatedFeature.generated_config.actions.map((action: any, i: number) => (
+                            <Text key={i} style={styles.actionItem}>• {action.description || action.type}</Text>
+                          ))}
+                        </View>
+                      )}
+                      {generatedFeature.generated_config?.triggers?.length > 0 && (
+                        <View style={styles.previewSection}>
+                          <ThemedText style={styles.previewSectionTitle}>⏰ 自动触发</ThemedText>
+                          {generatedFeature.generated_config.triggers.map((trigger: any, i: number) => (
+                            <Text key={i} style={styles.actionItem}>• {trigger.description || trigger.type}</Text>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  )}
+
+                  {/* 操作按钮 */}
+                  <View style={styles.previewActions}>
+                    <TouchableOpacity
+                      style={[styles.previewBtn, { backgroundColor: '#00b894' }]}
+                      onPress={() => setShowCreateModal(false)}
+                    >
+                      <FontAwesome6 name="check" size={14} color="#fff" />
+                      <Text style={styles.previewBtnText}>完成</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.previewBtn, { backgroundColor: theme.primary }]}
+                      onPress={handleRegenerate}
+                    >
+                      <FontAwesome6 name="rotate-right" size={14} color="#fff" />
+                      <Text style={styles.previewBtnText}>不满意，重试</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               )}
@@ -1175,10 +1174,28 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 16,
   },
-  previewTitle: {
+  generatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  generatingHint: {
     fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
+    opacity: 0.7,
+    flex: 1,
+    lineHeight: 20,
+  },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 12,
+  },
+  previewHeaderText: {
+    flex: 1,
+  },
+  previewEmoji: {
+    fontSize: 40,
   },
   previewName: {
     fontSize: 18,
@@ -1189,9 +1206,71 @@ const styles = StyleSheet.create({
     fontSize: 14,
     opacity: 0.7,
     marginBottom: 12,
+    lineHeight: 20,
   },
-  previewConfig: {
+  paramsPreview: {
+    marginTop: 4,
+    marginBottom: 8,
+    padding: 12,
+    backgroundColor: 'rgba(0,0,0,0.03)',
+    borderRadius: 10,
+  },
+  paramsTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  paramRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  paramKey: {
+    fontSize: 13,
+    opacity: 0.6,
+    fontFamily: 'monospace',
+  },
+  paramValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#D4A574',
+  },
+  actionsPreview: {
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  previewSection: {
+    marginBottom: 8,
+  },
+  previewSectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  actionItem: {
+    fontSize: 13,
+    opacity: 0.7,
+    paddingVertical: 2,
+    paddingLeft: 4,
+  },
+  previewActions: {
+    flexDirection: 'row',
+    gap: 10,
     marginTop: 8,
+  },
+  previewBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 6,
+  },
+  previewBtnText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   configLabel: {
     fontSize: 13,

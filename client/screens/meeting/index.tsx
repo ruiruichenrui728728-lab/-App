@@ -109,7 +109,7 @@ export default function MeetingRecordingScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
-  const { recordFeatureUsage, getFeatureUsageCount } = useGuestMode();
+  const { recordFeatureUsage } = useGuestMode();
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -233,6 +233,7 @@ export default function MeetingRecordingScreen() {
   // Web Speech API 识别引用
   const webSpeechRef = useRef<SpeechRecognition | null>(null);
   const isRecordingRef = useRef(false); // 使用 ref 追踪录音状态，避免异步问题
+  const webFinalTranscriptRef = useRef(''); // 累积 Web Speech API 最终识别结果
 
   // 实时识别文本滚动引用
   const realtimeScrollViewRef = useRef<ScrollView>(null);
@@ -440,6 +441,7 @@ export default function MeetingRecordingScreen() {
               const transcript = event.results[i][0].transcript;
               if (event.results[i].isFinal) {
                 finalTranscript += transcript + ' ';
+                webFinalTranscriptRef.current = finalTranscript;
                 const newSegment: RealTimeSegment = {
                   id: Date.now().toString(),
                   text: transcript,
@@ -459,13 +461,32 @@ export default function MeetingRecordingScreen() {
           };
 
           recognition.onerror = (event: any) => {
+            // aborted 错误通常是已有新的识别实例在运行，忽略即可
+            if (event.error === 'aborted') {
+              console.log('Speech recognition aborted (expected on restart)');
+              return;
+            }
+            // no-speech 表示用户没说话，正常情况
+            if (event.error === 'no-speech') {
+              console.log('Speech recognition: no speech detected');
+              return;
+            }
             console.error('Speech recognition error:', event.error);
           };
 
           recognition.onend = () => {
             // 使用 ref 追踪状态，避免异步问题
             if (isRecordingRef.current) {
-              recognition.start();
+              // 延迟重启避免 "aborted" 错误
+              setTimeout(() => {
+                if (isRecordingRef.current) {
+                  try {
+                    recognition.start();
+                  } catch (e: any) {
+                    console.log('Speech recognition restart failed:', e.message);
+                  }
+                }
+              }, 250);
             }
           };
 
@@ -491,6 +512,7 @@ export default function MeetingRecordingScreen() {
 
       setIsRecording(true);
       isRecordingRef.current = true; // 同步更新 ref
+      webFinalTranscriptRef.current = ''; // 重置 Web 累积文本
       setRecordingTime(0);
       setRealTimeSegments([]);
       setResult(null);
@@ -575,10 +597,12 @@ export default function MeetingRecordingScreen() {
         formData.append('file', file as any);
       }
 
-      if (realTimeSegments.length > 0) {
-        const fullText = realTimeSegments.map(seg => seg.text).join(' ');
-        formData.append('fullText', fullText);
-        console.log('发送 fullText 到后端:', fullText);
+      // 优先使用 realTimeSegments state，如果为空则回退到 Web ref 累积文本
+      const segmentsText = realTimeSegments.map(seg => seg.text).join(' ');
+      const finalText = segmentsText || webFinalTranscriptRef.current || '';
+      if (finalText) {
+        formData.append('fullText', finalText);
+        console.log('发送 fullText 到后端:', finalText);
       } else {
         console.log('警告: realTimeSegments 为空，fullText 不会被发送');
       }

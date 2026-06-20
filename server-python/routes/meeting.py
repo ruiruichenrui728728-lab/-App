@@ -3,10 +3,11 @@ import json
 import uuid
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends, Response
 from fastapi.responses import StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from typing import Optional
 
 from database import get_db
-from models import RecordingRecord
+from models import RecordingRecord, User
 from schemas import MessageResponse, ErrorResponse
 from config import get_settings
 from qwen_service import QwenService
@@ -14,6 +15,21 @@ from qwen_service import QwenService
 router = APIRouter(prefix="/api/v1/meeting", tags=["会议处理"])
 settings = get_settings()
 qwen_service = QwenService()
+security = HTTPBearer(auto_error=False)
+
+
+async def get_optional_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+    db=Depends(get_db)
+) -> Optional[User]:
+    """可选认证：有 token 则解析用户，无 token 则返回 None"""
+    if credentials is None:
+        return None
+    try:
+        from routes.auth import get_current_user
+        return await get_current_user(credentials, db)
+    except Exception:
+        return None
 
 # 语言名称映射
 LANGUAGE_NAMES = {
@@ -79,7 +95,8 @@ async def process_meeting(
     file: Optional[UploadFile] = File(None),
     target_language: str = Form("en-US"),
     full_text: Optional[str] = Form(None),
-    db=Depends(get_db)
+    db=Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user)
 ):
     """完整处理接口：转文字、提取关键词、翻译（SSE流式响应）"""
     async def generate():
@@ -116,22 +133,26 @@ async def process_meeting(
                 translation_text += chunk
                 yield f"data: {json.dumps({'type': 'translation', 'content': chunk}, ensure_ascii=False)}\n\n"
             
-            # 保存录音记录到数据库
-            try:
-                record = RecordingRecord(
-                    text=text,
-                    keywords=json.dumps(keywords, ensure_ascii=False),
-                    mindmap=mindmap_text,
-                    translation=translation_text,
-                    target_language=target_language,
-                    audio_url="",
-                    file_key=""
-                )
-                db.add(record)
-                db.commit()
-                print("录音记录已保存到数据库")
-            except Exception as db_error:
-                print(f"保存录音记录失败: {db_error}")
+            # 保存录音记录到数据库（仅登录用户保存，且绑定 user_id）
+            if current_user is not None:
+                try:
+                    record = RecordingRecord(
+                        user_id=current_user.id,
+                        text=text,
+                        keywords=json.dumps(keywords, ensure_ascii=False),
+                        mindmap=mindmap_text,
+                        translation=translation_text,
+                        target_language=target_language,
+                        audio_url="",
+                        file_key=""
+                    )
+                    db.add(record)
+                    db.commit()
+                    print(f"录音记录已保存到数据库 (用户: {current_user.username})")
+                except Exception as db_error:
+                    print(f"保存录音记录失败: {db_error}")
+            else:
+                print("游客模式：录音记录未保存到数据库")
             
             yield "data: [DONE]\n\n"
             
@@ -235,12 +256,18 @@ async def update_meeting_record(
     mindmap: Optional[str] = None,
     translation: Optional[str] = None,
     target_language: Optional[str] = None,
-    db=Depends(get_db)
+    db=Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user)
 ):
-    """更新录音记录"""
+    """更新录音记录（仅记录所有者可更新）"""
     record = db.query(RecordingRecord).filter(RecordingRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
+    
+    # 检查所有权：记录有 user_id 时，仅所有者可更新
+    if record.user_id is not None:
+        if current_user is None or record.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="无权操作此记录")
     
     if text is not None:
         record.text = text

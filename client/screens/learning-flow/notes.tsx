@@ -43,6 +43,12 @@ export default function NotesScreen() {
   const [newContent, setNewContent] = useState('');
   const [images, setImages] = useState<string[]>([]); // 图片 URI 列表
   const [creating, setCreating] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeResult, setAnalyzeResult] = useState<{
+    summary: string;
+    cardsCount: number;
+    keywords: string[];
+  } | null>(null);
 
   // 获取笔记列表
   const fetchNotes = useCallback(async () => {
@@ -143,7 +149,7 @@ export default function NotesScreen() {
     );
   };
 
-  // 创建笔记
+  // 创建笔记 + 自动 AI 分析
   const handleCreateNote = async () => {
     if (!newTitle.trim()) {
       Alert.alert('提示', '请填写标题');
@@ -156,6 +162,7 @@ export default function NotesScreen() {
     }
 
     setCreating(true);
+    setIsAnalyzing(true);
     try {
       // 构建内容：文本 + 图片描述
       let fullContent = newContent.trim();
@@ -164,7 +171,8 @@ export default function NotesScreen() {
         fullContent += `\n\n[包含 ${imageCount} 张图片，请在后续查看]`;
       }
 
-      await NotesApi.create({
+      // 一键创建笔记 + AI 分析
+      const result = await NotesApi.createAndAnalyze({
         title: newTitle.trim(),
         content: fullContent,
       });
@@ -173,12 +181,29 @@ export default function NotesScreen() {
       setNewTitle('');
       setNewContent('');
       setImages([]);
+      
+      // 展示分析结果
+      setAnalyzeResult({
+        summary: result.analysis.summary,
+        cardsCount: result.analysis.cards_count,
+        keywords: result.analysis.keywords,
+      });
+      
       await fetchNotes();
-      Alert.alert('成功', '笔记创建成功！');
+      
+      Alert.alert(
+        '✨ 笔记创建成功！',
+        `AI 已自动分析完成，生成了 ${result.analysis.cards_count} 张知识卡片`,
+        [
+          { text: '查看卡片', onPress: () => router.push('/learning-flow/cards') },
+          { text: '好的', style: 'cancel' },
+        ]
+      );
     } catch (error: any) {
       Alert.alert('创建失败', error.message || '请稍后重试');
     } finally {
       setCreating(false);
+      setIsAnalyzing(false);
     }
   };
 
@@ -413,7 +438,12 @@ export default function NotesScreen() {
                 disabled={creating}
               >
                 {creating ? (
-                  <ActivityIndicator color="#fff" />
+                  <View style={styles.createButtonContent}>
+                    <ActivityIndicator color="#fff" size="small" />
+                    <Text style={styles.createButtonText}>
+                      {isAnalyzing ? 'AI 分析中...' : '创建中...'}
+                    </Text>
+                  </View>
                 ) : (
                   <View style={styles.createButtonContent}>
                     <Ionicons name="create-outline" size={20} color="#fff" />
