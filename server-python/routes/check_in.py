@@ -211,12 +211,24 @@ def get_check_in_calendar(
         CheckIn.date <= month_end
     ).all()
     
-    # 构建打卡日期集合
-    checked_dates = {check_in.date.day for check_in in check_ins}
+    # 构建打卡详情（含每天完成的任务数）
+    daily_details = {}
+    for ci in check_ins:
+        daily_details[ci.date.day] = {
+            "cards_reviewed": ci.cards_reviewed or 0,
+            "questions_solved": ci.questions_solved or 0,
+            "time_spent": ci.time_spent or 0,
+            "notes_count": ci.notes_count or 0,
+            "new_cards_added": ci.new_cards_added or 0,
+            "streak_days": ci.streak_days or 0,
+        }
+    
+    checked_days = sorted(daily_details.keys())
     
     return {
         "year": year,
         "month": month,
-        "checked_days": sorted(list(checked_dates)),
+        "checked_days": checked_days,
+        "daily_details": daily_details,
         "total_days": month_end.day,
     }

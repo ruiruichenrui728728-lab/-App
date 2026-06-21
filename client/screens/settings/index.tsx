@@ -15,6 +15,7 @@ import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
+import { useSkin } from '@/contexts/SkinContext';
 import { useTranslation, LANGUAGES, Language } from '@/i18n';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 
@@ -39,6 +40,7 @@ const FONT_SIZES = [
 export default function SettingsScreen() {
   const router = useSafeRouter();
   const { theme } = useTheme();
+  const { palette } = useSkin();
   const { t, language, setLanguage, getNativeLanguageName } = useTranslation();
   const [settings, setSettings] = useState(defaultSettings);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
@@ -165,7 +167,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen>
+    <Screen backgroundColor={palette.background}>
       <View style={styles.header}>
         <TouchableOpacity 
           onPress={() => {
@@ -185,73 +187,73 @@ export default function SettingsScreen() {
 
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* 个性化设置 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Personal Settings</Text>
+        <View style={[styles.section, { shadowColor: palette.primary }]}>
+          <Text style={[styles.sectionTitle, { color: palette.primary }]}>Personal Settings</Text>
           
           <TouchableOpacity style={styles.menuItem} onPress={() => setShowFontSizeModal(true)}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="font" size={18} color={theme.primary} />
+              <FontAwesome6 name="font" size={18} color={palette.primary} />
               <Text style={styles.menuText}>{t('settings.fontSize')}</Text>
             </View>
             <View style={styles.menuRight}>
-              <Text style={styles.menuValue}>{getFontSizeLabel(settings.fontSize)}</Text>
+              <Text style={[styles.menuValue, { color: palette.primary }]}>{getFontSizeLabel(settings.fontSize)}</Text>
               <FontAwesome6 name="chevron-right" size={14} color="#ccc" />
             </View>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.menuItem} onPress={() => setShowLanguageModal(true)}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="language" size={18} color={theme.primary} />
+              <FontAwesome6 name="language" size={18} color={palette.primary} />
               <Text style={styles.menuText}>{t('settings.language')}</Text>
             </View>
             <View style={styles.menuRight}>
-              <Text style={styles.menuValue}>{getNativeLanguageName(language)}</Text>
+              <Text style={[styles.menuValue, { color: palette.primary }]}>{getNativeLanguageName(language)}</Text>
               <FontAwesome6 name="chevron-right" size={14} color="#ccc" />
             </View>
           </TouchableOpacity>
 
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="moon" size={18} color={theme.primary} />
+              <FontAwesome6 name="moon" size={18} color={palette.primary} />
               <Text style={styles.menuText}>{t('settings.theme')}</Text>
             </View>
             <View style={styles.menuRight}>
-              <Text style={styles.menuValue}>{getThemeModeLabel(settings.themeMode)}</Text>
+              <Text style={[styles.menuValue, { color: palette.primary }]}>{getThemeModeLabel(settings.themeMode)}</Text>
             </View>
           </View>
 
           <View style={styles.themeButtons}>
             <TouchableOpacity 
-              style={[styles.themeButton, settings.themeMode === 'light' && styles.themeButtonActive]}
+              style={[styles.themeButton, settings.themeMode === 'light' && { backgroundColor: palette.primary }]}
               onPress={() => handleThemeModeChange('light')}
             >
               <FontAwesome6 name="sun" size={16} color={settings.themeMode === 'light' ? '#fff' : '#666'} />
-              <Text style={[styles.themeButtonText, settings.themeMode === 'light' && styles.themeButtonTextActive]}>{t('settings.themeLight')}</Text>
+              <Text style={[styles.themeButtonText, settings.themeMode === 'light' && { color: '#fff', fontWeight: '500' as const }]}>{t('settings.themeLight')}</Text>
             </TouchableOpacity>
             <TouchableOpacity 
-              style={[styles.themeButton, settings.themeMode === 'dark' && styles.themeButtonActive]}
+              style={[styles.themeButton, settings.themeMode === 'dark' && { backgroundColor: palette.primary }]}
               onPress={() => handleThemeModeChange('dark')}
             >
               <FontAwesome6 name="moon" size={16} color={settings.themeMode === 'dark' ? '#fff' : '#666'} />
-              <Text style={[styles.themeButtonText, settings.themeMode === 'dark' && styles.themeButtonTextActive]}>{t('settings.themeDark')}</Text>
+              <Text style={[styles.themeButtonText, settings.themeMode === 'dark' && { color: '#fff', fontWeight: '500' as const }]}>{t('settings.themeDark')}</Text>
             </TouchableOpacity>
             <TouchableOpacity 
-              style={[styles.themeButton, settings.themeMode === 'system' && styles.themeButtonActive]}
+              style={[styles.themeButton, settings.themeMode === 'system' && { backgroundColor: palette.primary }]}
               onPress={() => handleThemeModeChange('system')}
             >
               <FontAwesome6 name="circle-half-stroke" size={16} color={settings.themeMode === 'system' ? '#fff' : '#666'} />
-              <Text style={[styles.themeButtonText, settings.themeMode === 'system' && styles.themeButtonTextActive]}>{t('settings.themeSystem')}</Text>
+              <Text style={[styles.themeButtonText, settings.themeMode === 'system' && { color: '#fff', fontWeight: '500' as const }]}>{t('settings.themeSystem')}</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* 通知设置 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notification</Text>
+        <View style={[styles.section, { shadowColor: palette.primary }]}>
+          <Text style={[styles.sectionTitle, { color: palette.primary }]}>Notification</Text>
           
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="bell" size={18} color={theme.primary} />
+              <FontAwesome6 name="bell" size={18} color={palette.primary} />
               <Text style={styles.menuText}>Notifications</Text>
             </View>
             <Switch
@@ -260,14 +262,14 @@ export default function SettingsScreen() {
                 saveSettings({ ...settings, notificationEnabled: value });
                 Toast.show({ type: 'success', text1: t('common.success'), text2: value ? 'Enabled' : 'Disabled' });
               }}
-              trackColor={{ false: '#ccc', true: theme.primary }}
+              trackColor={{ false: '#ccc', true: palette.primary }}
               thumbColor="#fff"
             />
           </View>
 
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="volume-high" size={18} color={theme.primary} />
+              <FontAwesome6 name="volume-high" size={18} color={palette.primary} />
               <Text style={styles.menuText}>{t('settings.sound')}</Text>
             </View>
             <Switch
@@ -276,22 +278,22 @@ export default function SettingsScreen() {
                 saveSettings({ ...settings, soundEnabled: value });
                 Toast.show({ type: 'success', text1: t('common.success'), text2: value ? 'Enabled' : 'Disabled' });
               }}
-              trackColor={{ false: '#ccc', true: theme.primary }}
+              trackColor={{ false: '#ccc', true: palette.primary }}
               thumbColor="#fff"
             />
           </View>
         </View>
 
         {/* 存储管理 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Storage</Text>
+        <View style={[styles.section, { shadowColor: palette.primary }]}>
+          <Text style={[styles.sectionTitle, { color: palette.primary }]}>Storage</Text>
           
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="hard-drive" size={18} color={theme.primary} />
+              <FontAwesome6 name="hard-drive" size={18} color={palette.primary} />
               <Text style={styles.menuText}>Cache</Text>
             </View>
-            <Text style={styles.menuValue}>{cacheSize}</Text>
+            <Text style={[styles.menuValue, { color: palette.primary }]}>{cacheSize}</Text>
           </View>
 
           <TouchableOpacity style={styles.clearCacheButton} onPress={clearCache}>
@@ -301,46 +303,46 @@ export default function SettingsScreen() {
         </View>
 
         {/* API配置 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>AI API Settings</Text>
+        <View style={[styles.section, { shadowColor: palette.primary }]}>
+          <Text style={[styles.sectionTitle, { color: palette.primary }]}>AI API Settings</Text>
           
           <TouchableOpacity style={styles.menuItem} onPress={() => setShowApiConfig(true)}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="key" size={18} color={theme.primary} />
+              <FontAwesome6 name="key" size={18} color={palette.primary} />
               <Text style={styles.menuText}>API Key</Text>
             </View>
             <View style={styles.menuRight}>
-              <Text style={styles.menuValue}>{apiKeyDisplay || 'Not configured'}</Text>
+              <Text style={[styles.menuValue, { color: palette.primary }]}>{apiKeyDisplay || 'Not configured'}</Text>
               <FontAwesome6 name="chevron-right" size={14} color="#ccc" />
             </View>
           </TouchableOpacity>
 
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="microchip" size={18} color={theme.primary} />
+              <FontAwesome6 name="microchip" size={18} color={palette.primary} />
               <Text style={styles.menuText}>Model</Text>
             </View>
-            <Text style={styles.menuValue}>{apiModel}</Text>
+            <Text style={[styles.menuValue, { color: palette.primary }]}>{apiModel}</Text>
           </View>
         </View>
 
         {/* 关于 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('settings.about')}</Text>
+        <View style={[styles.section, { shadowColor: palette.primary }]}>
+          <Text style={[styles.sectionTitle, { color: palette.primary }]}>{t('settings.about')}</Text>
           
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="circle-info" size={18} color={theme.primary} />
+              <FontAwesome6 name="circle-info" size={18} color={palette.primary} />
               <Text style={styles.menuText}>{t('settings.version')}</Text>
             </View>
-            <Text style={styles.menuValue}>v{appVersion}</Text>
+            <Text style={[styles.menuValue, { color: palette.primary }]}>v{appVersion}</Text>
           </View>
 
           <TouchableOpacity style={styles.menuItem} onPress={() => {
             Toast.show({ type: 'info', text1: 'StudyMate', text2: 'Smart study companion' });
           }}>
             <View style={styles.menuLeft}>
-              <FontAwesome6 name="heart" size={18} color={theme.primary} />
+              <FontAwesome6 name="heart" size={18} color={palette.primary} />
               <Text style={styles.menuText}>About Us</Text>
             </View>
             <FontAwesome6 name="chevron-right" size={14} color="#ccc" />
@@ -365,7 +367,7 @@ export default function SettingsScreen() {
                   {t(item.labelKey)}
                 </Text>
                 {settings.fontSize === item.value && (
-                  <FontAwesome6 name="check" size={16} color={theme.primary} />
+                  <FontAwesome6 name="check" size={16} color={palette.primary} />
                 )}
               </TouchableOpacity>
             ))}
@@ -394,7 +396,7 @@ export default function SettingsScreen() {
                   {item.nativeName}
                 </Text>
                 {language === item.code && (
-                  <FontAwesome6 name="check" size={16} color={theme.primary} />
+                  <FontAwesome6 name="check" size={16} color={palette.primary} />
                 )}
               </TouchableOpacity>
             ))}
@@ -433,7 +435,7 @@ export default function SettingsScreen() {
               placeholderTextColor="#999"
             />
             
-            <TouchableOpacity style={styles.saveButton} onPress={saveApiConfig}>
+            <TouchableOpacity style={[styles.saveButton, { backgroundColor: palette.primary }]} onPress={saveApiConfig}>
               <Text style={styles.saveButtonText}>保存</Text>
             </TouchableOpacity>
             
@@ -453,7 +455,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF9F0',
   },
   header: {
     flexDirection: 'row',
@@ -482,7 +483,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderRadius: 16,
     overflow: 'hidden',
-    shadowColor: '#D4A574',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -490,7 +490,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 13,
-    color: '#D4A574',
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
@@ -519,7 +518,6 @@ const styles = StyleSheet.create({
   },
   menuValue: {
     fontSize: 14,
-    color: '#D4A574',
   },
   themeButtons: {
     flexDirection: 'row',
@@ -535,18 +533,11 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: '#FFF9F0',
-  },
-  themeButtonActive: {
-    backgroundColor: '#D4A574',
+    backgroundColor: '#F5F5F5',
   },
   themeButtonText: {
     fontSize: 13,
     color: '#666',
-  },
-  themeButtonTextActive: {
-    color: '#fff',
-    fontWeight: '500',
   },
   clearCacheButton: {
     flexDirection: 'row',
@@ -640,7 +631,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
   },
   saveButton: {
-    backgroundColor: '#D4A574',
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',

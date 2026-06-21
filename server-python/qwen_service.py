@@ -49,7 +49,7 @@ class QwenService:
     
     async def chat(
         self, 
-        messages: List[Dict[str, str]], 
+        messages: Union[str, List[Dict[str, str]]], 
         temperature: float = 0.3,
         stream: bool = False
     ) -> Union[str, AsyncGenerator[str, None]]:
@@ -57,7 +57,7 @@ class QwenService:
         通用对话接口
         
         Args:
-            messages: 消息列表 [{"role": "user", "content": "..."}]
+            messages: 消息列表 [{"role": "user", "content": "..."}] 或直接传入字符串（自动转为 user 消息）
             temperature: 温度参数 (0-1)
             stream: 是否流式返回
         
@@ -65,6 +65,10 @@ class QwenService:
             非流式: 返回完整响应字符串
             流式: 返回异步生成器
         """
+        # 兼容字符串参数：自动转为 user 消息
+        if isinstance(messages, str):
+            messages = [{"role": "user", "content": messages}]
+        
         if not self.api_key:
             if stream:
                 async def error_gen():

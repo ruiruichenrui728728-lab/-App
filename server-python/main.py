@@ -40,7 +40,7 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时
-    print("🚀 启动会议录音应用后端服务...")
+    print("[INFO] Starting meeting recording app backend...")
     
     # 确保上传目录存在
     upload_dir = os.path.join(os.getcwd(), "uploads")
@@ -53,12 +53,12 @@ async def lifespan(app: FastAPI):
     
     # 创建数据库表
     create_tables()
-    print(f"✅ 数据库初始化完成: {settings.DATABASE_PATH}")
+    print(f"[INFO] Database initialized: {settings.DATABASE_PATH}")
     
     yield
     
     # 关闭时
-    print("👋 关闭会议录音应用后端服务...")
+    print("[INFO] Shutting down meeting recording app backend...")
 
 
 # 创建 FastAPI 应用

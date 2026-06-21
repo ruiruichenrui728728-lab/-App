@@ -151,6 +151,11 @@ export default function NotesScreen() {
 
   // 创建笔记 + 自动 AI 分析
   const handleCreateNote = async () => {
+    if (!isAuthenticated) {
+      Alert.alert('提示', '请先登录后再创建笔记');
+      return;
+    }
+
     if (!newTitle.trim()) {
       Alert.alert('提示', '请填写标题');
       return;
@@ -201,6 +206,7 @@ export default function NotesScreen() {
       );
     } catch (error: any) {
       Alert.alert('创建失败', error.message || '请稍后重试');
+      console.error('创建笔记错误:', error);
     } finally {
       setCreating(false);
       setIsAnalyzing(false);

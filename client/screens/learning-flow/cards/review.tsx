@@ -1,9 +1,12 @@
 /**
  * 全链路学习流 - 知识卡片复习页面
  * 基于艾宾浩斯遗忘曲线的智能复习
+ * - 可随时返回
+ * - 复习完成后显示随机英文名言鼓励
+ * - 打卡统计 + 分享图片
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,11 +16,16 @@ import {
   Animated,
   Dimensions,
   Alert,
+  Modal,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { ThemedView } from '../../../components/ThemedView';
 import { ThemedText } from '../../../components/ThemedText';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { getRandomQuote } from '../../../utils/quotes';
+import CheckInShareCard from '../../../components/study/CheckInShareCard';
 
 // ==================== 类型定义 ====================
 
@@ -94,6 +102,7 @@ const mockCards: KnowledgeCard[] = [
 
 export default function CardReviewScreen() {
   const { theme } = useTheme();
+  const router = useRouter();
   const [session, setSession] = useState<ReviewSession>({
     currentIndex: 0,
     totalCards: mockCards.length,
@@ -102,7 +111,14 @@ export default function CardReviewScreen() {
   });
   const [showAnswer, setShowAnswer] = useState(false);
   const [flipAnim] = useState(new Animated.Value(0));
-  const [cards, setCards] = useState<KnowledgeCard[]>(mockCards);
+  const [cards] = useState<KnowledgeCard[]>(mockCards);
+  
+  // 完成状态
+  const [isComplete, setIsComplete] = useState(false);
+  const [completeQuote, setCompleteQuote] = useState('');
+  const [totalTimeSpent, setTotalTimeSpent] = useState(0);
+  const [showShareCard, setShowShareCard] = useState(false);
+  const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
 
   // ==================== 翻转动画 ====================
 
@@ -126,11 +142,26 @@ export default function CardReviewScreen() {
     outputRange: ['180deg', '360deg'],
   });
 
+  // ==================== 返回确认 ====================
+
+  const handleGoBack = () => {
+    const completedCount = session.results.size;
+    if (completedCount > 0 && !isComplete) {
+      setExitConfirmVisible(true);
+    } else {
+      router.back();
+    }
+  };
+
+  const confirmExit = () => {
+    setExitConfirmVisible(false);
+    router.back();
+  };
+
   // ==================== 复习结果处理 ====================
 
-  const handleReviewResult = async (result: ReviewResult) => {
+  const handleReviewResult = useCallback(async (result: ReviewResult) => {
     const currentCard = cards?.[session.currentIndex];
-    // 防护：如果卡片不存在（越界），直接返回
     if (!currentCard) return;
     
     // 记录结果
@@ -149,22 +180,39 @@ export default function CardReviewScreen() {
     
     // 移动到下一张
     if (session.currentIndex < session.totalCards - 1) {
-      setSession({
-        ...session,
-        currentIndex: session.currentIndex + 1,
+      setSession(prev => ({
+        ...prev,
+        currentIndex: prev.currentIndex + 1,
         results: newResults,
         startTime: Date.now(),
-      });
+      }));
       setShowAnswer(false);
       flipAnim.setValue(0);
     } else {
       // 复习完成
-      Alert.alert(
-        '🎉 复习完成！',
-        `已完成 ${session.totalCards} 张卡片的复习\n用时 ${Math.floor(timeSpent / 60)} 分 ${timeSpent % 60} 秒`,
-        [{ text: '返回', onPress: () => {} }]
-      );
+      const finalTimeSpent = Math.floor((Date.now() - (session.startTime - timeSpent * 1000)) / 1000);
+      setSession(prev => ({
+        ...prev,
+        results: newResults,
+      }));
+      setTotalTimeSpent(finalTimeSpent);
+      setIsComplete(true);
+      setCompleteQuote(getRandomQuote());
     }
+  }, [cards, session]);
+
+  // ==================== 统计计算 ====================
+
+  const getStats = () => {
+    const results = session.results;
+    let easyCount = 0, goodCount = 0, hardCount = 0, againCount = 0;
+    results.forEach((v) => {
+      if (v === 'easy') easyCount++;
+      else if (v === 'good') goodCount++;
+      else if (v === 'hard') hardCount++;
+      else if (v === 'again') againCount++;
+    });
+    return { easyCount, goodCount, hardCount, againCount };
   };
 
   // ==================== 渲染 ====================
@@ -173,21 +221,166 @@ export default function CardReviewScreen() {
   const completedCount = session.results.size;
 
   // 防护：如果卡片不存在，显示空状态
-  if (!currentCard) {
+  if (!currentCard && !isComplete) {
     return (
       <ThemedView style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <Ionicons name="close" size={28} color={theme.text} />
+          </TouchableOpacity>
+          <View style={{ width: 28 }} />
+        </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ThemedText>暂无复习卡片</ThemedText>
+          <ThemedText style={{ fontSize: 16, opacity: 0.6 }}>暂无复习卡片</ThemedText>
         </View>
       </ThemedView>
     );
   }
 
+  // ==================== 完成页面 ====================
+  if (isComplete) {
+    const { easyCount, goodCount, hardCount, againCount } = getStats();
+    const masteryRate = session.totalCards > 0
+      ? Math.round(((easyCount + goodCount) / session.totalCards) * 100)
+      : 0;
+    const minutes = Math.floor(totalTimeSpent / 60);
+    const seconds = totalTimeSpent % 60;
+
+    return (
+      <ThemedView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.completeContainer}>
+          {/* 顶部大图标 */}
+          <View style={styles.completeIconArea}>
+            <Text style={styles.completeEmoji}>
+              {masteryRate >= 90 ? '🏆' : masteryRate >= 70 ? '🌟' : masteryRate >= 50 ? '💪' : '📚'}
+            </Text>
+            <ThemedText style={styles.completeTitle}>🎉 复习完成！</ThemedText>
+            <ThemedText style={styles.completeSubtitle}>
+              {masteryRate >= 90
+                ? 'Excellent! You truly mastered today\'s material!'
+                : masteryRate >= 70
+                ? 'Great job! You\'re making solid progress!'
+                : masteryRate >= 50
+                ? 'Good effort! Keep pushing forward!'
+                : 'Every review brings you closer to mastery!'}
+            </ThemedText>
+          </View>
+
+          {/* 统计卡片 */}
+          <View style={styles.statsCard}>
+            <View style={styles.statsRow}>
+              <View style={styles.statBox}>
+                <Text style={styles.statNumber}>{session.totalCards}</Text>
+                <Text style={styles.statDesc}>复习卡片</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={[styles.statNumber, { color: '#69DB7C' }]}>{easyCount + goodCount}</Text>
+                <Text style={styles.statDesc}>已掌握</Text>
+              </View>
+              <View style={styles.statBox}>
+                <Text style={[styles.statNumber, { color: '#8B5CF6' }]}>{masteryRate}%</Text>
+                <Text style={styles.statDesc}>掌握率</Text>
+              </View>
+            </View>
+            <View style={styles.statsDivider} />
+            <View style={styles.statsRow}>
+              <View style={styles.miniStat}>
+                <View style={[styles.miniDot, { backgroundColor: '#4D96FF' }]} />
+                <Text style={styles.miniLabel}>简单 {easyCount}</Text>
+              </View>
+              <View style={styles.miniStat}>
+                <View style={[styles.miniDot, { backgroundColor: '#69DB7C' }]} />
+                <Text style={styles.miniLabel}>一般 {goodCount}</Text>
+              </View>
+              <View style={styles.miniStat}>
+                <View style={[styles.miniDot, { backgroundColor: '#FFA94D' }]} />
+                <Text style={styles.miniLabel}>困难 {hardCount}</Text>
+              </View>
+              <View style={styles.miniStat}>
+                <View style={[styles.miniDot, { backgroundColor: '#FF6B6B' }]} />
+                <Text style={styles.miniLabel}>忘记 {againCount}</Text>
+              </View>
+            </View>
+            <View style={styles.timeBox}>
+              <Ionicons name="time-outline" size={14} color="#9CA3AF" />
+              <Text style={styles.timeBoxText}>用时 {minutes}分{seconds}秒</Text>
+            </View>
+          </View>
+
+          {/* 名言 */}
+          <View style={styles.quoteCard}>
+            <Ionicons name="chatbubble-ellipses" size={24} color="#8B5CF6" style={styles.quoteIcon} />
+            <Text style={styles.quoteText}>{completeQuote}</Text>
+          </View>
+
+          {/* 底部按钮 */}
+          <View style={styles.completeButtons}>
+            <TouchableOpacity
+              style={styles.shareBtn}
+              onPress={() => setShowShareCard(true)}
+            >
+              <Ionicons name="share-social" size={22} color="#fff" />
+              <Text style={styles.shareBtnText}>打卡分享</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => router.back()}
+            >
+              <Ionicons name="arrow-back" size={20} color="#6B7280" />
+              <Text style={styles.backBtnText}>返回</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+
+        {/* 分享卡片 Modal */}
+        <Modal visible={showShareCard} transparent animationType="fade">
+          <CheckInShareCard
+            totalCards={session.totalCards}
+            easyCount={easyCount}
+            goodCount={goodCount}
+            hardCount={hardCount}
+            againCount={againCount}
+            timeSpent={totalTimeSpent}
+            quote={completeQuote}
+            onClose={() => setShowShareCard(false)}
+          />
+        </Modal>
+
+        {/* 退出确认 Modal */}
+        <Modal visible={exitConfirmVisible} transparent animationType="fade">
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>确定要退出吗？</Text>
+              <Text style={styles.modalMessage}>
+                你已经复习了 {completedCount} 张卡片，退出后进度不会保存。
+              </Text>
+              <View style={styles.modalButtons}>
+                <TouchableOpacity
+                  style={styles.modalCancelBtn}
+                  onPress={() => setExitConfirmVisible(false)}
+                >
+                  <Text style={styles.modalCancelText}>继续复习</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modalConfirmBtn}
+                  onPress={confirmExit}
+                >
+                  <Text style={styles.modalConfirmText}>退出</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </ThemedView>
+    );
+  }
+
+  // ==================== 复习中页面 ====================
   return (
     <ThemedView style={styles.container}>
       {/* 顶部进度 */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => {}}>
+        <TouchableOpacity onPress={handleGoBack} style={styles.headerBtn}>
           <Ionicons name="close" size={28} color={theme.text} />
         </TouchableOpacity>
         <View style={styles.progressInfo}>
@@ -240,7 +433,7 @@ export default function CardReviewScreen() {
 
               <View style={styles.cardContent}>
                 <ThemedText style={styles.cardTitle}>{currentCard.title}</ThemedText>
-                <ThemedText style={styles.tapHint}>点击显示答案</ThemedText>
+                <ThemedText style={styles.tapHint}>👆 点击显示答案</ThemedText>
               </View>
 
               <View style={styles.cardFooter}>
@@ -318,6 +511,32 @@ export default function CardReviewScreen() {
           </View>
         </View>
       )}
+
+      {/* 退出确认 Modal */}
+      <Modal visible={exitConfirmVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>确定要退出吗？</Text>
+            <Text style={styles.modalMessage}>
+              你已经复习了 {completedCount} 张卡片，退出后进度不会保存。
+            </Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setExitConfirmVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>继续复习</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={confirmExit}
+              >
+                <Text style={styles.modalConfirmText}>退出</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 }
@@ -325,25 +544,25 @@ export default function CardReviewScreen() {
 // ==================== 辅助函数 ====================
 
 const getDifficultyStyle = (difficulty: number) => {
-  const colors = {
+  const colors: Record<number, { backgroundColor: string; color: string }> = {
     1: { backgroundColor: '#69DB7C20', color: '#69DB7C' },
     2: { backgroundColor: '#4D96FF20', color: '#4D96FF' },
     3: { backgroundColor: '#FFE66D20', color: '#FFE66D' },
     4: { backgroundColor: '#FFA94D20', color: '#FFA94D' },
     5: { backgroundColor: '#FF6B6B20', color: '#FF6B6B' },
   };
-  return colors[difficulty as keyof typeof colors] || colors[3];
+  return colors[difficulty] || colors[3];
 };
 
 const getDifficultyLabel = (difficulty: number) => {
-  const labels = {
+  const labels: Record<number, string> = {
     1: '非常简单',
     2: '简单',
     3: '中等',
     4: '困难',
     5: '非常困难',
   };
-  return labels[difficulty as keyof typeof labels] || '中等';
+  return labels[difficulty] || '中等';
 };
 
 // ==================== 样式 ====================
@@ -369,6 +588,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 8,
+  },
+  headerBtn: {
+    padding: 4,
   },
   progressInfo: {
     alignItems: 'center',
@@ -401,7 +623,7 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 24,
     padding: 24,
-    backfaceVisibility: 'hidden',
+    backfaceVisibility: 'hidden' as const,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -529,5 +751,197 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 13,
     fontWeight: '600',
+  },
+
+  // ==================== 完成页面样式 ====================
+  completeContainer: {
+    flexGrow: 1,
+    padding: 24,
+    paddingBottom: 40,
+  },
+  completeIconArea: {
+    alignItems: 'center',
+    marginTop: 20,
+    marginBottom: 24,
+  },
+  completeEmoji: {
+    fontSize: 64,
+    marginBottom: 12,
+  },
+  completeTitle: {
+    fontSize: 26,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  completeSubtitle: {
+    fontSize: 15,
+    opacity: 0.7,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  statsCard: {
+    backgroundColor: '#F5F3FF',
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+  },
+  statBox: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
+  statDesc: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  statsDivider: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+    marginVertical: 16,
+  },
+  miniStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  miniDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  miniLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  timeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 12,
+  },
+  timeBoxText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+  },
+  quoteCard: {
+    backgroundColor: '#F8F7FF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: '#8B5CF6',
+  },
+  quoteIcon: {
+    marginTop: 2,
+  },
+  quoteText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#4B5563',
+    fontStyle: 'italic',
+    lineHeight: 22,
+  },
+  completeButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  shareBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#8B5CF6',
+    borderRadius: 16,
+    paddingVertical: 16,
+    gap: 8,
+  },
+  shareBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    gap: 6,
+  },
+  backBtnText: {
+    color: '#6B7280',
+    fontSize: 15,
+    fontWeight: '500',
+  },
+
+  // ==================== Modal 样式 ====================
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 24,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 8,
+  },
+  modalMessage: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#EF4444',
+  },
+  modalConfirmText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });

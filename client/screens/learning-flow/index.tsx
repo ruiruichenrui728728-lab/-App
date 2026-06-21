@@ -20,9 +20,9 @@ import { ThemedView } from '../../components/ThemedView';
 import { ThemedText } from '../../components/ThemedText';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { LearningApi, CheckInApi, CardsApi, WrongQuestionsApi } from '../../utils/learningApi';
+import { LearningApi, CheckInApi } from '../../utils/learningApi';
 
-// ==================== 类型定义 ====================
+// ==================== 类型 ====================
 
 interface TodayStats {
   cardsToReview: number;
@@ -34,11 +34,6 @@ interface TodayStats {
   isCheckedIn: boolean;
 }
 
-interface MotivationalMessage {
-  message: string;
-  emoji: string;
-}
-
 // ==================== 组件 ====================
 
 export default function LearningFlowScreen() {
@@ -47,6 +42,7 @@ export default function LearningFlowScreen() {
   const { isAuthenticated } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [checkingIn, setCheckingIn] = useState(false);
   const [stats, setStats] = useState<TodayStats>({
     cardsToReview: 0,
     questionsToReview: 0,
@@ -56,35 +52,20 @@ export default function LearningFlowScreen() {
     masteryRate: 0,
     isCheckedIn: false,
   });
-  const [motivation, setMotivation] = useState<MotivationalMessage>({
-    message: '坚持学习，成就更好的自己！',
-    emoji: '📚',
-  });
 
   // ==================== 获取数据 ====================
 
   const fetchData = useCallback(async () => {
-    if (!isAuthenticated) {
-      setLoading(false);
-      return;
-    }
-
     try {
-      // 并行获取所有数据
-      const [overview, cardsStats, questionsStats, checkInStats] = await Promise.all([
-        LearningApi.getOverview().catch(() => null),
-        CardsApi.getStats().catch(() => null),
-        WrongQuestionsApi.getDueCount().catch(() => ({ count: 0 })),
-        CheckInApi.getStats().catch(() => null),
-      ]);
-
+      const overview = await LearningApi.getOverview().catch(() => null);
       if (overview) {
-        // 计算今日进度
         const totalToday = overview.cards_to_review_today + overview.questions_to_review_today;
-        const completedToday = overview.today_check_in 
+        const completedToday = overview.today_check_in
           ? overview.today_check_in.cards_reviewed + overview.today_check_in.questions_solved
           : 0;
-        const progress = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : (overview.today_check_in ? 100 : 0);
+        const progress = totalToday > 0
+          ? Math.round((completedToday / totalToday) * 100)
+          : overview.today_check_in ? 100 : 0;
 
         setStats({
           cardsToReview: overview.cards_to_review_today,
@@ -96,28 +77,14 @@ export default function LearningFlowScreen() {
           isCheckedIn: !!overview.today_check_in,
         });
       }
-
-      // 更新激励语
-      if (overview?.motivational_message) {
-        const [emoji, ...messageParts] = overview.motivational_message.split(' ');
-        setMotivation({
-          emoji: emoji || '📚',
-          message: messageParts.join(' ') || '坚持学习，成就更好的自己！',
-        });
-      }
     } catch (error) {
       console.error('获取学习数据失败:', error);
-      // 使用默认值
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  // ==================== 刷新数据 ====================
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -125,70 +92,59 @@ export default function LearningFlowScreen() {
     setRefreshing(false);
   };
 
-  // ==================== 打卡操作 ====================
+  // ==================== 打卡 ====================
 
   const handleCheckIn = async () => {
-    if (!isAuthenticated) {
-      Alert.alert('提示', '请先登录后再打卡');
+    if (stats.isCheckedIn) {
+      Alert.alert('已打卡', '今天已经打过卡了！');
       return;
     }
-
+    if (checkingIn) return;
+    setCheckingIn(true);
     try {
       await CheckInApi.checkIn({
         cards_reviewed: stats.cardsToReview,
         questions_solved: stats.questionsToReview,
       });
-      
       setStats(prev => ({
         ...prev,
         todayProgress: 100,
         streakDays: prev.streakDays + 1,
         isCheckedIn: true,
       }));
-      
       Alert.alert('🎉 打卡成功！', '继续保持，明天见！');
     } catch (error: any) {
-      if (error.message?.includes('已打卡')) {
-        Alert.alert('提示', '今日已打卡');
-      } else {
-        Alert.alert('打卡失败', error.message || '请稍后重试');
-      }
+      Alert.alert('打卡失败', error.message || '请稍后重试');
+    } finally {
+      setCheckingIn(false);
     }
   };
 
-  // ==================== 渲染 ====================
+  // ==================== 加载状态 ====================
 
   if (loading) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={[styles.loadingText, { color: theme.text }]}>加载中...</Text>
         </View>
       </ThemedView>
     );
   }
 
+  // ==================== 渲染 ====================
+
   return (
     <ThemedView style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {/* 激励语 */}
-        <View style={[styles.motivationCard, { backgroundColor: theme.primary + '15' }]}>
-          <Text style={styles.motivationEmoji}>{motivation.emoji}</Text>
-          <ThemedText style={styles.motivationText}>{motivation.message}</ThemedText>
-        </View>
-
-        {/* 今日概览 */}
+        {/* 今日任务 */}
         <View style={styles.section}>
           <ThemedText style={styles.sectionTitle}>📋 今日任务</ThemedText>
-          
+
           <View style={styles.statsGrid}>
-            {/* 待复习卡片 */}
             <TouchableOpacity
               style={[styles.statCard, { backgroundColor: theme.cardBackground }]}
               onPress={() => router.push('/learning-flow/cards/review')}
@@ -200,7 +156,6 @@ export default function LearningFlowScreen() {
               <ThemedText style={styles.statLabel}>待复习卡片</ThemedText>
             </TouchableOpacity>
 
-            {/* 待复习错题 */}
             <TouchableOpacity
               style={[styles.statCard, { backgroundColor: theme.cardBackground }]}
               onPress={() => router.push('/learning-flow/wrong-questions')}
@@ -213,7 +168,7 @@ export default function LearningFlowScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* 今日进度 */}
+          {/* 进度条 */}
           <View style={[styles.progressCard, { backgroundColor: theme.cardBackground }]}>
             <View style={styles.progressHeader}>
               <ThemedText style={styles.progressTitle}>今日进度</ThemedText>
@@ -222,15 +177,7 @@ export default function LearningFlowScreen() {
               </ThemedText>
             </View>
             <View style={[styles.progressBar, { backgroundColor: theme.border }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { 
-                    width: `${stats.todayProgress}%`,
-                    backgroundColor: theme.primary
-                  }
-                ]}
-              />
+              <View style={[styles.progressFill, { width: `${stats.todayProgress}%`, backgroundColor: theme.primary }]} />
             </View>
           </View>
 
@@ -238,19 +185,15 @@ export default function LearningFlowScreen() {
           <TouchableOpacity
             style={[
               styles.checkInButton,
-              { 
+              {
                 backgroundColor: stats.isCheckedIn ? '#4ECDC4' : theme.primary,
-                opacity: stats.isCheckedIn ? 0.7 : 1
-              }
+                opacity: stats.isCheckedIn ? 0.7 : 1,
+              },
             ]}
             onPress={handleCheckIn}
-            disabled={stats.isCheckedIn}
+            disabled={stats.isCheckedIn || checkingIn}
           >
-            <Ionicons 
-              name={stats.isCheckedIn ? "checkmark-circle" : "add-circle"} 
-              size={24} 
-              color="#fff" 
-            />
+            <Ionicons name={stats.isCheckedIn ? 'checkmark-circle' : 'add-circle'} size={24} color="#fff" />
             <Text style={styles.checkInText}>
               {stats.isCheckedIn ? '今日已完成' : '立即打卡'}
             </Text>
@@ -260,33 +203,24 @@ export default function LearningFlowScreen() {
         {/* 学习数据 */}
         <View style={styles.section}>
           <ThemedText style={styles.sectionTitle}>📊 学习数据</ThemedText>
-          
           <View style={[styles.dataCard, { backgroundColor: theme.cardBackground }]}>
             <View style={styles.dataRow}>
               <View style={styles.dataItem}>
-                <View style={[styles.dataIcon, { backgroundColor: '#FFE66D20' }]}>
-                  <Ionicons name="flame" size={20} color="#FFE66D" />
-                </View>
+                <Ionicons name="flame" size={22} color="#FFE66D" />
                 <View>
                   <ThemedText style={styles.dataNumber}>{stats.streakDays}</ThemedText>
                   <ThemedText style={styles.dataLabel}>连续天数</ThemedText>
                 </View>
               </View>
-
               <View style={styles.dataItem}>
-                <View style={[styles.dataIcon, { backgroundColor: '#6BCB7720' }]}>
-                  <Ionicons name="library" size={20} color="#6BCB77" />
-                </View>
+                <Ionicons name="library" size={22} color="#6BCB77" />
                 <View>
                   <ThemedText style={styles.dataNumber}>{stats.totalCards}</ThemedText>
                   <ThemedText style={styles.dataLabel}>知识卡片</ThemedText>
                 </View>
               </View>
-
               <View style={styles.dataItem}>
-                <View style={[styles.dataIcon, { backgroundColor: '#4D96FF20' }]}>
-                  <Ionicons name="trophy" size={20} color="#4D96FF" />
-                </View>
+                <Ionicons name="trophy" size={22} color="#4D96FF" />
                 <View>
                   <ThemedText style={styles.dataNumber}>{stats.masteryRate}%</ThemedText>
                   <ThemedText style={styles.dataLabel}>掌握率</ThemedText>
@@ -296,28 +230,15 @@ export default function LearningFlowScreen() {
           </View>
         </View>
 
-        {/* 快速入口 */}
+        {/* 快捷入口 — 精简为4个核心 */}
         <View style={styles.section}>
-          <ThemedText style={styles.sectionTitle}>🚀 快速入口</ThemedText>
-          
+          <ThemedText style={styles.sectionTitle}>🚀 快捷入口</ThemedText>
           <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={[styles.quickAction, { backgroundColor: theme.cardBackground }]}
-              onPress={() => router.push('/learning-flow/notes')}
-            >
-              <View style={[styles.quickIcon, { backgroundColor: '#9B59B620' }]}>
-                <Ionicons name="pencil" size={24} color="#9B59B6" />
-              </View>
-              <ThemedText style={styles.quickText}>记笔记</ThemedText>
-            </TouchableOpacity>
-
             <TouchableOpacity
               style={[styles.quickAction, { backgroundColor: theme.cardBackground }]}
               onPress={() => router.push('/learning-flow/cards')}
             >
-              <View style={[styles.quickIcon, { backgroundColor: '#3498DB20' }]}>
-                <Ionicons name="albums" size={24} color="#3498DB" />
-              </View>
+              <Ionicons name="albums" size={22} color="#3498DB" />
               <ThemedText style={styles.quickText}>知识卡片</ThemedText>
             </TouchableOpacity>
 
@@ -325,25 +246,28 @@ export default function LearningFlowScreen() {
               style={[styles.quickAction, { backgroundColor: theme.cardBackground }]}
               onPress={() => router.push('/learning-flow/wrong-questions')}
             >
-              <View style={[styles.quickIcon, { backgroundColor: '#E74C3C20' }]}>
-                <Ionicons name="alert-circle" size={24} color="#E74C3C" />
-              </View>
+              <Ionicons name="alert-circle" size={22} color="#E74C3C" />
               <ThemedText style={styles.quickText}>错题本</ThemedText>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.quickAction, { backgroundColor: theme.cardBackground }]}
+              onPress={() => router.push('/learning-flow/notes')}
+            >
+              <Ionicons name="pencil" size={22} color="#9B59B6" />
+              <ThemedText style={styles.quickText}>记笔记</ThemedText>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.quickAction, { backgroundColor: theme.cardBackground }]}
               onPress={() => router.push('/learning-flow/check-in')}
             >
-              <View style={[styles.quickIcon, { backgroundColor: '#2ECC7120' }]}>
-                <Ionicons name="calendar" size={24} color="#2ECC71" />
-              </View>
+              <Ionicons name="calendar" size={22} color="#2ECC71" />
               <ThemedText style={styles.quickText}>打卡记录</ThemedText>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* 底部留白 */}
         <View style={styles.bottomSpacer} />
       </ScrollView>
     </ThemedView>
@@ -353,166 +277,41 @@ export default function LearningFlowScreen() {
 // ==================== 样式 ====================
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-  },
-  motivationCard: {
-    margin: 16,
-    padding: 20,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  motivationEmoji: {
-    fontSize: 40,
-    marginRight: 16,
-  },
-  motivationText: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '600',
-    lineHeight: 24,
-  },
-  section: {
-    paddingHorizontal: 16,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  statCard: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  statIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  statNumber: {
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 12,
-    opacity: 0.6,
-    marginTop: 4,
-  },
-  progressCard: {
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  progressTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  progressPercent: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  progressBar: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
+  container: { flex: 1 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  section: { paddingHorizontal: 16, marginBottom: 24, marginTop: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
+
+  statsGrid: { flexDirection: 'row', gap: 12, marginBottom: 12 },
+  statCard: { flex: 1, padding: 16, borderRadius: 16, alignItems: 'center' },
+  statIcon: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+  statNumber: { fontSize: 28, fontWeight: '700' },
+  statLabel: { fontSize: 12, opacity: 0.6, marginTop: 4 },
+
+  progressCard: { padding: 16, borderRadius: 16, marginBottom: 12 },
+  progressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  progressTitle: { fontSize: 15, fontWeight: '600' },
+  progressPercent: { fontSize: 15, fontWeight: '700' },
+  progressBar: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4 },
+
   checkInButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 16,
-    gap: 8,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 16, borderRadius: 16, gap: 8,
   },
-  checkInText: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  dataCard: {
-    padding: 16,
-    borderRadius: 16,
-  },
-  dataRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  dataItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dataIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dataNumber: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  dataLabel: {
-    fontSize: 12,
-    opacity: 0.6,
-  },
-  quickActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
+  checkInText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+
+  dataCard: { padding: 16, borderRadius: 16 },
+  dataRow: { flexDirection: 'row', justifyContent: 'space-around' },
+  dataItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dataNumber: { fontSize: 20, fontWeight: '700' },
+  dataLabel: { fontSize: 12, opacity: 0.6 },
+
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quickAction: {
-    width: '47%',
-    padding: 16,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    width: '47%', padding: 16, borderRadius: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
   },
-  quickIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickText: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  bottomSpacer: {
-    height: 100,
-  },
+  quickText: { fontSize: 15, fontWeight: '500' },
+  bottomSpacer: { height: 100 },
 });

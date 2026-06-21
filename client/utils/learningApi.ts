@@ -137,17 +137,26 @@ async function apiRequest<T>(
     (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
   }
   
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  // 设置 60 秒超时
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
   
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: '请求失败' }));
-    throw new Error(error.detail || '请求失败');
+  try {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+    });
+    
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: '请求失败' }));
+      throw new Error(error.detail || '请求失败');
+    }
+    
+    return response.json();
+  } finally {
+    clearTimeout(timeoutId);
   }
-  
-  return response.json();
 }
 
 // ==================== 笔记 API ====================
@@ -407,6 +416,14 @@ export const CheckInApi = {
     year: number;
     month: number;
     checked_days: number[];
+    daily_details: Record<number, {
+      cards_reviewed: number;
+      questions_solved: number;
+      time_spent: number;
+      notes_count: number;
+      new_cards_added: number;
+      streak_days: number;
+    }>;
     total_days: number;
   }> {
     return apiRequest(`/api/v1/check-in/calendar?year=${year}&month=${month}`);

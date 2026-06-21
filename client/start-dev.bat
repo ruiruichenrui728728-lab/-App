@@ -1,6 +1,6 @@
 @echo off
 title Expo Development Server
-cd /d "e:\AIGC项目\meeting-recording-app-1\client"
+cd /d "%~dp0"
 
 REM 设置环境变量
 set EXPO_NO_TELEMETRY=1

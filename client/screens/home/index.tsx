@@ -9,10 +9,10 @@ import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
-import { useTheme } from '@/hooks/useTheme';
+import { useSkin } from '@/contexts/SkinContext';
 
 export default function HomeScreen() {
-  const { theme } = useTheme();
+  const { palette } = useSkin();
   const router = useSafeRouter();
 
   const features = [
@@ -20,27 +20,27 @@ export default function HomeScreen() {
       icon: 'microphone-lines',
       title: '会议记录',
       subtitle: '语音转文字 · 关键词提取',
-      color: '#F5A623',
-      bgColor: '#FFF8E7',
+      color: palette.primary,
+      bgColor: palette.accentLight,
       route: '/meeting-record',
     },
     {
       icon: 'camera',
       title: '智能搜题',
       subtitle: '拍照识别 · 智能解答',
-      color: '#6C5CE7',
-      bgColor: '#F0EFFF',
+      color: palette.primaryDark,
+      bgColor: palette.primaryLight,
       route: '/photo',
     },
   ];
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={[styles.container, { backgroundColor: palette.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Logo 区域 */}
         <View style={styles.logoSection}>
-          <ThemedText style={styles.logoText}>StudyMate</ThemedText>
-          <ThemedText style={styles.logoSubtitle}>你的一站式学习服务</ThemedText>
+          <ThemedText style={[styles.logoText, { color: palette.primary }]}>StudyMate</ThemedText>
+          <ThemedText style={[styles.logoSubtitle, { color: palette.textSecondary }]}>你的一站式学习服务</ThemedText>
         </View>
 
         {/* 功能卡片 */}
@@ -55,8 +55,8 @@ export default function HomeScreen() {
                 <FontAwesome6 name={item.icon} size={28} color={item.color} />
               </View>
               <View style={styles.cardContent}>
-                <ThemedText style={styles.cardTitle}>{item.title}</ThemedText>
-                <ThemedText style={styles.cardSubtitle}>{item.subtitle}</ThemedText>
+                <ThemedText style={[styles.cardTitle, { color: palette.textPrimary }]}>{item.title}</ThemedText>
+                <ThemedText style={[styles.cardSubtitle, { color: palette.textSecondary }]}>{item.subtitle}</ThemedText>
               </View>
               <FontAwesome6 name="arrow-right" size={20} color={item.color} />
             </TouchableOpacity>
@@ -84,12 +84,10 @@ const styles = StyleSheet.create({
   logoText: {
     fontSize: 36,
     fontWeight: '800',
-    color: '#F5A623',
     letterSpacing: 1,
   },
   logoSubtitle: {
     fontSize: 14,
-    color: '#999',
     marginTop: 8,
   },
   cardsSection: {
@@ -120,11 +118,9 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
   },
   cardSubtitle: {
     fontSize: 13,
-    color: '#999',
     marginTop: 4,
   },
 });

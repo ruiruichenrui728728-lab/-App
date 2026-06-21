@@ -10,7 +10,7 @@ import json
 from database import get_db
 from models import User, RecordingRecord
 from schemas import (
-    UserCreate, UserLogin, UserResponse, TokenResponse,
+    UserCreate, UserLogin, UserProfileUpdate, UserResponse, TokenResponse,
     MessageResponse, ErrorResponse
 )
 from config import get_settings
@@ -118,6 +118,12 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
             username=new_user.username,
             email=new_user.email,
             phone=new_user.phone,
+            bio=new_user.bio,
+            gender=new_user.gender,
+            birthday=new_user.birthday,
+            location=new_user.location,
+            avatar_url=new_user.avatar_url,
+            cover_url=new_user.cover_url,
             created_at=new_user.created_at,
             updated_at=new_user.updated_at,
             recording_count=0
@@ -159,6 +165,12 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
             username=user.username,
             email=user.email,
             phone=user.phone,
+            bio=user.bio,
+            gender=user.gender,
+            birthday=user.birthday,
+            location=user.location,
+            avatar_url=user.avatar_url,
+            cover_url=user.cover_url,
             created_at=user.created_at,
             updated_at=user.updated_at,
             recording_count=recording_count
@@ -178,7 +190,72 @@ async def get_current_user_info(
         username=current_user.username,
         email=current_user.email,
         phone=current_user.phone,
+        bio=current_user.bio,
+        gender=current_user.gender,
+        birthday=current_user.birthday,
+        location=current_user.location,
+        avatar_url=current_user.avatar_url,
+        cover_url=current_user.cover_url,
         created_at=current_user.created_at,
         updated_at=current_user.updated_at,
         recording_count=recording_count
+    )
+
+
+@router.put("/profile", response_model=MessageResponse)
+async def update_profile(
+    profile_data: UserProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """更新用户资料"""
+    update_fields = profile_data.model_dump(exclude_unset=True)
+
+    if not update_fields:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="没有需要更新的字段"
+        )
+
+    # 如果更新用户名，检查是否已被占用
+    if 'username' in update_fields and update_fields['username'] != current_user.username:
+        existing = db.query(User).filter(User.username == update_fields['username']).first()
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="该用户名已被使用"
+            )
+
+    # 如果更新生日，转换为 date 对象
+    if 'birthday' in update_fields and update_fields['birthday']:
+        from datetime import date
+        try:
+            update_fields['birthday'] = date.fromisoformat(update_fields['birthday'])
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="生日格式无效，应为 YYYY-MM-DD"
+            )
+
+    for field, value in update_fields.items():
+        setattr(current_user, field, value)
+
+    db.commit()
+    db.refresh(current_user)
+
+    return MessageResponse(
+        success=True,
+        message="资料更新成功",
+        data={
+            "id": current_user.id,
+            "username": current_user.username,
+            "email": current_user.email,
+            "phone": current_user.phone,
+            "bio": current_user.bio,
+            "gender": current_user.gender,
+            "birthday": current_user.birthday.isoformat() if current_user.birthday else None,
+            "location": current_user.location,
+            "avatar_url": current_user.avatar_url,
+            "cover_url": current_user.cover_url,
+        }
     )

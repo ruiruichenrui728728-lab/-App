@@ -19,11 +19,28 @@ class UserLogin(BaseModel):
     password: str = Field(..., min_length=1, description="密码")
 
 
+class UserProfileUpdate(BaseModel):
+    username: Optional[str] = Field(None, min_length=3, description="用户名")
+    phone: Optional[str] = Field(None, description="手机号")
+    bio: Optional[str] = Field(None, max_length=500, description="简介")
+    gender: Optional[str] = Field(None, pattern="^(male|female|other)$", description="性别")
+    birthday: Optional[str] = Field(None, description="生日 YYYY-MM-DD")
+    location: Optional[str] = Field(None, max_length=100, description="所在地")
+    avatar_url: Optional[str] = Field(None, description="头像URL")
+    cover_url: Optional[str] = Field(None, description="封面URL")
+
+
 class UserResponse(BaseModel):
     id: int
     username: str
     email: str
     phone: Optional[str] = None
+    bio: Optional[str] = None
+    gender: Optional[str] = None
+    birthday: Optional[date] = None
+    location: Optional[str] = None
+    avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     recording_count: int = 0

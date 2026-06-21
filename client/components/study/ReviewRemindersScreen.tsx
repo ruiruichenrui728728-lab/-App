@@ -430,19 +430,13 @@ export const ReviewRemindersScreen: React.FC = () => {
           <ThemedText style={[styles.statNumber, { color: EBBINGHAUS_COLORS.primary }]}>
             {stats.todayReviews}
           </ThemedText>
-          <ThemedText style={styles.statLabel}>今日复习</ThemedText>
+          <ThemedText style={styles.statLabel}>今日待复习</ThemedText>
         </View>
         <View style={styles.statItem}>
           <ThemedText style={[styles.statNumber, { color: EBBINGHAUS_COLORS.secondary }]}>
-            {stats.pendingReminders}
-          </ThemedText>
-          <ThemedText style={styles.statLabel}>待复习</ThemedText>
-        </View>
-        <View style={styles.statItem}>
-          <ThemedText style={[styles.statNumber, { color: EBBINGHAUS_COLORS.success }]}>
             {stats.completedReminders}
           </ThemedText>
-          <ThemedText style={styles.statLabel}>已复习</ThemedText>
+          <ThemedText style={styles.statLabel}>已完成</ThemedText>
         </View>
         <View style={styles.statItem}>
           <ThemedText style={[styles.statNumber, { color: EBBINGHAUS_COLORS.accent }]}>

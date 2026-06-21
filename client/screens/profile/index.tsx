@@ -6,79 +6,26 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Alert,
   ActivityIndicator,
-  Linking,
   Modal,
   Pressable,
-  Dimensions,
-  Animated,
+  Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { FontAwesome6 } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
+import { useFocusEffect } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
-
-const getScreenWidth = (): number => {
-  try {
-    return Dimensions.get('window').width;
-  } catch {
-    return 375;
-  }
-};
-const width = getScreenWidth();
-
-// 装饰粒子
-const DECOR_PARTICLES = [
-  { x: 0.1, y: 0.2, size: 6, opacity: 0.4 },
-  { x: 0.85, y: 0.15, size: 8, opacity: 0.3 },
-  { x: 0.2, y: 0.7, size: 5, opacity: 0.5 },
-  { x: 0.9, y: 0.65, size: 7, opacity: 0.35 },
-  { x: 0.5, y: 0.85, size: 6, opacity: 0.4 },
-  { x: 0.75, y: 0.35, size: 4, opacity: 0.3 },
-  { x: 0.15, y: 0.5, size: 5, opacity: 0.45 },
-  { x: 0.65, y: 0.8, size: 6, opacity: 0.35 },
-];
-
-// 浮动光圈
-const FLOATING_RINGS = [
-  { size: 200, opacity: 0.08, top: -80, right: -80 },
-  { size: 150, opacity: 0.1, bottom: -60, left: -60 },
-  { size: 120, opacity: 0.06, top: 40, right: 20 },
-];
-
-// 根据用户名生成浅紫色系渐变颜色
-const generateUserGradient = (username: string): string[] => {
-  // 浅紫色系配色方案
-  const purpleGradients = [
-    ['#E8D5F2', '#D4B8E8', '#C09ADE', '#A87CD0'], // 薰衣草紫
-    ['#E0D4F5', '#C9B8EC', '#B39BE3', '#9D7EDA'], // 淡紫藤
-    ['#F0E6FA', '#DCD0F5', '#C8BAF0', '#B4A4EB'], // 浅丁香
-    ['#EBE0F8', '#D5C4F2', '#BFA8EC', '#A98CE6'], // 梦幻紫
-    ['#F5EDF9', '#E5D5F4', '#D5BDEF', '#C5A5EA'], // 藤蔓紫
-    ['#EDE4F8', '#D4C2EE', '#BCA0E4', '#A47EDA'], // 温柔紫
-    ['#F2E8FA', '#DED0F5', '#CAB8F0', '#B6A0EB'], // 薄荷紫
-    ['#E9E0F6', '#D1C2ED', '#B9A4E4', '#A186DB'], // 藕荷紫
-  ];
-  
-  // 使用用户名生成哈希索引
-  let hash = 0;
-  for (let i = 0; i < username.length; i++) {
-    hash = ((hash << 5) - hash) + username.charCodeAt(i);
-    hash = hash & hash;
-  }
-  const index = Math.abs(hash) % purpleGradients.length;
-  return purpleGradients[index];
-};
+import { useSkin } from '@/contexts/SkinContext';
 
 // 头像存储 key
 const AVATAR_STORAGE_KEY = 'user_avatar_uri';
+const COVER_STORAGE_KEY = 'user_cover_uri';
 
 interface UserInfo {
   id: number;
@@ -89,125 +36,55 @@ interface UserInfo {
   recordingCount: number;
 }
 
+// 菜单项配置
+const MENU_ITEMS = [
+  { key: 'ai-model', icon: 'robot', label: 'AI模型设置', route: '/ai-settings' },
+  { key: 'theme', icon: 'palette', label: '主题换肤', route: '/theme-settings' },
+  { key: 'backup', icon: 'cloud-arrow-up', label: '数据备份', route: '/backup' },
+  { key: 'help', icon: 'circle-question', label: '帮助中心', route: '/help' },
+  { key: 'about', icon: 'circle-info', label: '关于我们', route: '/about' },
+  { key: 'settings', icon: 'gear', label: '设置', route: '/settings' },
+];
+
 export default function ProfileScreen() {
   const router = useSafeRouter();
   const { user, token, logout, isAuthenticated } = useAuth();
   const { theme } = useTheme();
+  const { skin, palette } = useSkin();
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  
-  // 自定义弹窗状态
+
+  // 弹窗状态
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-  const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [coverUri, setCoverUri] = useState<string | null>(null);
 
-  // 加载保存的头像
-  const loadAvatar = useCallback(async () => {
+  // 加载保存的头像和封面（每次页面聚焦时重新加载）
+  const loadLocalMedia = useCallback(async () => {
     try {
-      const savedUri = await AsyncStorage.getItem(AVATAR_STORAGE_KEY);
-      if (savedUri) {
-        setAvatarUri(savedUri);
-      }
+      const [savedAvatar, savedCover] = await Promise.all([
+        AsyncStorage.getItem(AVATAR_STORAGE_KEY),
+        AsyncStorage.getItem(COVER_STORAGE_KEY),
+      ]);
+      setAvatarUri(savedAvatar);
+      setCoverUri(savedCover);
     } catch (error) {
-      console.error('加载头像失败:', error);
+      console.error('加载头像/封面失败:', error);
     }
   }, []);
 
-  // 选择头像
-  const pickImage = useCallback(async (useCamera: boolean) => {
-    setShowAvatarModal(false);
-    
-    try {
-      // 请求权限
-      if (useCamera) {
-        const { status } = await ImagePicker.requestCameraPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('提示', '需要相机权限才能拍照');
-          return;
-        }
-      } else {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('提示', '需要相册权限才能选择照片');
-          return;
-        }
-      }
+  // 页面聚焦时重新加载头像和封面
+  useFocusEffect(
+    useCallback(() => {
+      loadLocalMedia();
+    }, [loadLocalMedia])
+  );
 
-      setIsUploading(true);
-
-      const result = useCamera
-        ? await ImagePicker.launchCameraAsync({
-            mediaTypes: ['images'],
-            allowsEditing: true,
-            aspect: [1, 1],
-            quality: 0.8,
-          })
-        : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            allowsEditing: true,
-            aspect: [1, 1],
-            quality: 0.8,
-          });
-
-      if (!result.canceled && result.assets[0]) {
-        const uri = result.assets[0].uri;
-        setAvatarUri(uri);
-        await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
-        Toast.show({ type: 'success', text1: '头像更新成功' });
-      }
-    } catch (error) {
-      console.error('选择头像失败:', error);
-      Alert.alert('错误', '选择头像失败，请重试');
-    } finally {
-      setIsUploading(false);
-    }
-  }, []);
-
-  // 根据用户名生成渐变颜色
   const username = userInfo?.username || user?.username || '';
-  const gradientColors = React.useMemo(() => generateUserGradient(username), [username]);
-  const accentColor = gradientColors[3]; // 使用渐变最后一个颜色作为强调色
-
-  // 动画值
-  const floatAnim1 = useRef(new Animated.Value(0)).current;
-  const floatAnim2 = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  // 启动动画
-  useEffect(() => {
-    const floatLoop1 = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim1, { toValue: 1, duration: 3000, useNativeDriver: true }),
-        Animated.timing(floatAnim1, { toValue: 0, duration: 3000, useNativeDriver: true }),
-      ])
-    );
-    const floatLoop2 = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim2, { toValue: 1, duration: 4000, useNativeDriver: true }),
-        Animated.timing(floatAnim2, { toValue: 0, duration: 4000, useNativeDriver: true }),
-      ])
-    );
-    const pulseLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.1, duration: 2000, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
-      ])
-    );
-    floatLoop1.start();
-    floatLoop2.start();
-    pulseLoop.start();
-    return () => {
-      floatLoop1.stop();
-      floatLoop2.stop();
-      pulseLoop.stop();
-    };
-  }, []);
 
   const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
-  // 组件挂载状态引用，用于在异步操作中判断组件是否已卸载
+  // 组件挂载状态引用
   const isMountedRef = useRef(true);
   useEffect(() => {
     isMountedRef.current = true;
@@ -247,13 +124,11 @@ export default function ProfileScreen() {
   }, [token]);
 
   useEffect(() => {
-    // 游客模式 / 未登录：不请求用户信息
     if (!isAuthenticated || !token) {
       return;
     }
     fetchUserInfo();
-    loadAvatar();
-  }, [isAuthenticated, token, fetchUserInfo, loadAvatar]);
+  }, [isAuthenticated, token, fetchUserInfo]);
 
   const handleLogout = () => {
     setShowLogoutModal(true);
@@ -262,16 +137,17 @@ export default function ProfileScreen() {
   const confirmLogout = async () => {
     setShowLogoutModal(false);
     await logout();
-    // 退出登录后跳转到 Welcome 页面（选择进入方式），而不是直接到登录页
     router.replace('/welcome');
   };
 
-  const handleSettings = () => {
-    router.push('/settings');
-  };
-
-  const handleFeedback = () => {
-    setShowFeedbackModal(true);
+  const handleMenuPress = (route: string) => {
+    // 对于尚未实现的页面，给出提示
+    const implementedRoutes = ['/growth', '/settings', '/theme-settings'];
+    if (implementedRoutes.includes(route)) {
+      router.push(route);
+    } else {
+      Toast.show({ type: 'info', text1: '功能开发中', text2: '敬请期待' });
+    }
   };
 
   const formatDate = (dateString: string) => {
@@ -291,232 +167,135 @@ export default function ProfileScreen() {
   }
 
   return (
-    <Screen>
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        {/* 头部背景 */}
-        <LinearGradient
-          colors={gradientColors}
-          locations={[0, 0.3, 0.7, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        >
-          {/* 装饰性背景元素 */}
-          <View style={styles.headerDecorations}>
-            {/* 浮动光圈 */}
-            <Animated.View 
-              style={[
-                styles.floatingRing, 
-                styles.ring1,
-                { 
-                  transform: [{ 
-                    translateY: floatAnim1.interpolate({ inputRange: [0, 1], outputRange: [0, -15] })
-                  }]
-                }
-              ]} 
-            />
-            <Animated.View 
-              style={[
-                styles.floatingRing, 
-                styles.ring2,
-                { 
-                  transform: [{ 
-                    translateY: floatAnim2.interpolate({ inputRange: [0, 1], outputRange: [0, 10] })
-                  }]
-                }
-              ]} 
-            />
-            <Animated.View 
-              style={[
-                styles.floatingRing, 
-                styles.ring3,
-                { 
-                  opacity: pulseAnim.interpolate({ inputRange: [1, 1.1], outputRange: [0.15, 0.25] })
-                }
-              ]} 
-            />
-            
-            {/* 装饰粒子 */}
-            {DECOR_PARTICLES.map((particle, index) => (
-              <View
-                key={`particle-${index}`}
-                style={[
-                  styles.decorParticle,
-                  {
-                    left: particle.x * width,
-                    top: particle.y * 180,
-                    width: particle.size,
-                    height: particle.size,
-                    opacity: particle.opacity,
-                  },
-                ]}
+    <Screen backgroundColor={palette.background}>
+      <ScrollView style={[styles.container, { backgroundColor: palette.background }]} showsVerticalScrollIndicator={false}>
+        {/* ===== 顶部用户信息区：头像左上角 + 名字在头像旁 ===== */}
+        <View style={styles.topSection}>
+          {/* 封面背景 - 使用换肤配置 */}
+          {skin.type === 'custom' && skin.customImageUri ? (
+            <>
+              <Image
+                source={{ uri: skin.customImageUri }}
+                style={styles.topCover}
+                blurRadius={skin.blurRadius}
               />
-            ))}
-            
-            {/* 顶部光晕 */}
-            <View style={styles.topGlow} />
-            
-            {/* 底部渐变遮罩 */}
-            <View style={[styles.bottomFade, { backgroundColor: gradientColors[2] + '80' }]} />
-          </View>
+              {skin.blurRadius > 0 && Platform.OS === 'ios' && (
+                <BlurView intensity={skin.blurRadius} style={styles.topCover} tint="light" />
+              )}
+            </>
+          ) : coverUri ? (
+            <Image source={{ uri: coverUri }} style={styles.topCover} />
+          ) : (
+            <LinearGradient
+              colors={skin.customColors}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.topGradient}
+            />
+          )}
 
-          <View style={styles.headerContent}>
-            {/* 右上角邀请好友 */}
-            <TouchableOpacity 
-              style={styles.inviteButton} 
-              onPress={() => {
-                // TODO: 实现邀请好友逻辑
-                Toast.show({ type: 'info', text1: '邀请好友功能开发中' });
-              }}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.inviteIconText}>) </Text>
-              <Text style={styles.inviteText}>邀请好友</Text>
-              <FontAwesome6 name="chevron-right" size={12} color="rgba(255,255,255,0.8)" />
-            </TouchableOpacity>
-
-            {/* 用户头像 */}
-            <Animated.View 
-              style={[
-                styles.avatarContainer,
-                { transform: [{ scale: pulseAnim }] }
-              ]}
-            >
-              <TouchableOpacity onPress={() => setShowAvatarModal(true)} activeOpacity={0.8}>
+          <View style={styles.topContent}>
+            {/* 左侧：头像 + 名字 */}
+            <View style={styles.userInfoRow}>
+              <View style={styles.avatarWrapper}>
                 {avatarUri ? (
                   <Image source={{ uri: avatarUri }} style={styles.avatar} />
                 ) : (
-                  <Image
-                    source={require('@/assets/images/default-avatar.png')}
-                    style={styles.avatar}
-                  />
-                )}
-                {isUploading && (
-                  <View style={styles.uploadingOverlay}>
-                    <ActivityIndicator size="small" color="#fff" />
+                  <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: palette.accentLight }]}>
+                    <FontAwesome6 name="user" size={30} color={palette.primary} />
                   </View>
                 )}
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.avatarBadge, { backgroundColor: accentColor }]}
-                onPress={() => setShowAvatarModal(true)}
-              >
-                <FontAwesome6 name="camera" size={12} color="#fff" />
-              </TouchableOpacity>
-              {/* 头像光晕 */}
-              <View style={styles.avatarGlow} />
-            </Animated.View>
+              </View>
 
-            {/* 用户名 */}
-            <Text style={styles.username}>
-              {isAuthenticated ? (userInfo?.username || user?.username || '用户') : '游客'}
-            </Text>
-            <Text style={styles.email}>
-              {isAuthenticated ? (userInfo?.email || user?.email || '') : '登录后享受完整功能'}
-            </Text>
+              <View style={styles.nameColumn}>
+                <Text style={styles.username}>
+                  {isAuthenticated ? (userInfo?.username || user?.username || '用户') : '游客'}
+                </Text>
+                <Text style={styles.userSubtitle}>
+                  {isAuthenticated ? '' : '登录后享受完整功能'}
+                </Text>
+              </View>
+            </View>
+
+            {/* 右侧：编辑资料按钮 */}
+            <TouchableOpacity
+              style={styles.editProfileBtn}
+              onPress={() => router.push('/edit-profile')}
+              activeOpacity={0.7}
+            >
+              <FontAwesome6 name="pen-to-square" size={14} color="#fff" />
+              <Text style={styles.editProfileText}>编辑资料</Text>
+            </TouchableOpacity>
           </View>
-        </LinearGradient>
+        </View>
 
-        {/* 统计卡片 — 仅登录用户显示 */}
+        {/* ===== 统计卡片（仅登录用户） ===== */}
         {isAuthenticated && (
-          <View style={styles.statsCard}>
-            <View style={styles.statItem}>
-              <FontAwesome6 name="microphone-lines" size={24} color={theme.primary} />
-              <Text style={styles.statNumber}>{userInfo?.recordingCount || 0}</Text>
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <FontAwesome6 name="microphone-lines" size={22} color={palette.primary} />
+              <Text style={[styles.statNumber, { color: palette.textPrimary }]}>{userInfo?.recordingCount || 0}</Text>
               <Text style={styles.statLabel}>录音记录</Text>
             </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <FontAwesome6 name="calendar" size={24} color={theme.primary} />
-              <Text style={styles.statNumber}>{formatDate(userInfo?.createdAt || '')}</Text>
+            <View style={[styles.statCard, styles.statCardMiddle]}>
+              <FontAwesome6 name="brain" size={22} color={palette.primary} />
+              <Text style={[styles.statNumber, { color: palette.textPrimary }]}>--</Text>
+              <Text style={styles.statLabel}>已复习</Text>
+            </View>
+            <View style={styles.statCard}>
+              <FontAwesome6 name="calendar-check" size={22} color={palette.primary} />
+              <Text style={[styles.statNumber, { color: palette.textPrimary }]}>{formatDate(userInfo?.createdAt || '')}</Text>
               <Text style={styles.statLabel}>加入时间</Text>
             </View>
           </View>
         )}
 
-        {/* 个人信息 — 仅登录用户显示详细资料 */}
-        {isAuthenticated && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>个人信息</Text>
-            
-            <View style={styles.infoItem}>
-              <View style={styles.infoLeft}>
-                <FontAwesome6 name="user" size={18} color="#666" />
-                <Text style={styles.infoLabel}>用户名</Text>
-              </View>
-              <Text style={styles.infoValue}>{userInfo?.username || user?.username || '-'}</Text>
-            </View>
-
-            <View style={styles.infoItem}>
-              <View style={styles.infoLeft}>
-                <FontAwesome6 name="envelope" size={18} color="#666" />
-                <Text style={styles.infoLabel}>邮箱</Text>
-              </View>
-              <Text style={styles.infoValue}>{userInfo?.email || user?.email || '-'}</Text>
-            </View>
-
-            <View style={styles.infoItem}>
-              <View style={styles.infoLeft}>
-                <FontAwesome6 name="phone" size={18} color="#666" />
-                <Text style={styles.infoLabel}>手机号</Text>
-              </View>
-              <Text style={styles.infoValue}>{userInfo?.phone || '未绑定'}</Text>
-            </View>
-          </View>
-        )}
-
-        {/* 功能菜单 */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>功能</Text>
-          
-          {isAuthenticated && (
-            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/recording-records')}>
+        {/* ===== 菜单列表 ===== */}
+        <View style={styles.menuSection}>
+          {MENU_ITEMS.map((item, index) => (
+            <TouchableOpacity
+              key={item.key}
+              style={[
+                styles.menuItem,
+                index === MENU_ITEMS.length - 1 && styles.menuItemLast,
+              ]}
+              onPress={() => handleMenuPress(item.route)}
+              activeOpacity={0.6}
+            >
               <View style={styles.menuLeft}>
-                <FontAwesome6 name="clock-rotate-left" size={20} color={theme.primary} />
-                <Text style={styles.menuText}>我的录音记录</Text>
+                <View style={[styles.menuIconBox, { backgroundColor: getMenuIconBg(item.key, palette) }]}>
+                  <FontAwesome6 name={item.icon} size={16} color={getMenuIconColor(item.key, palette)} />
+                </View>
+                <Text style={[styles.menuLabel, { color: palette.textPrimary }]}>{item.label}</Text>
               </View>
-              <FontAwesome6 name="chevron-right" size={16} color="#ccc" />
+              <FontAwesome6 name="chevron-right" size={14} color="#C0C0C0" />
             </TouchableOpacity>
-          )}
-
-          <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
-            <View style={styles.menuLeft}>
-              <FontAwesome6 name="gear" size={20} color={theme.primary} />
-              <Text style={styles.menuText}>设置</Text>
-            </View>
-            <FontAwesome6 name="chevron-right" size={16} color="#ccc" />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuItem} onPress={handleFeedback}>
-            <View style={styles.menuLeft}>
-              <FontAwesome6 name="circle-question" size={20} color={theme.primary} />
-              <Text style={styles.menuText}>帮助与反馈</Text>
-            </View>
-            <FontAwesome6 name="chevron-right" size={16} color="#ccc" />
-          </TouchableOpacity>
+          ))}
         </View>
 
-        {/* 退出按钮 / 游客登录入口 */}
-        {isAuthenticated ? (
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-            <FontAwesome6 name="right-from-bracket" size={18} color="#EF4444" />
-            <Text style={styles.logoutText}>退出登录</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity 
-            style={[styles.logoutButton, { borderColor: theme.primary, borderWidth: 1 }]} 
-            onPress={() => router.replace('/welcome')}
-          >
-            <FontAwesome6 name="sign-in-alt" size={18} color={theme.primary} />
-            <Text style={[styles.logoutText, { color: theme.primary }]}>登录 / 注册</Text>
-          </TouchableOpacity>
-        )}
+        {/* ===== 退出登录 / 游客登录入口 ===== */}
+        <View style={styles.bottomSection}>
+          {isAuthenticated ? (
+            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+              <FontAwesome6 name="right-from-bracket" size={16} color="#EF4444" />
+              <Text style={styles.logoutText}>退出登录</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.logoutButton, styles.loginButton, { borderColor: palette.primary }]}
+              onPress={() => router.replace('/welcome')}
+            >
+              <FontAwesome6 name="sign-in-alt" size={16} color={palette.primary} />
+              <Text style={[styles.logoutText, { color: palette.primary }]}>登录 / 注册</Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
         {/* 底部留白 */}
-        <View style={styles.bottomSpace} />
+        <View style={{ height: 30 }} />
       </ScrollView>
 
-      {/* 退出登录确认弹窗 */}
+      {/* ===== 退出登录确认弹窗 ===== */}
       <Modal
         visible={showLogoutModal}
         transparent
@@ -528,14 +307,14 @@ export default function ProfileScreen() {
             <Text style={styles.modalTitle}>退出登录</Text>
             <Text style={styles.modalMessage}>确定要退出当前账号吗？</Text>
             <View style={styles.modalButtons}>
-              <TouchableOpacity 
-                style={[styles.modalButton, styles.modalButtonCancel]} 
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonCancel]}
                 onPress={() => setShowLogoutModal(false)}
               >
                 <Text style={styles.modalButtonCancelText}>取消</Text>
               </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.modalButton, styles.modalButtonConfirm]} 
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonConfirm]}
                 onPress={confirmLogout}
               >
                 <Text style={styles.modalButtonConfirmText}>确定</Text>
@@ -545,359 +324,218 @@ export default function ProfileScreen() {
         </Pressable>
       </Modal>
 
-      {/* 帮助与反馈弹窗 */}
-      <Modal
-        visible={showFeedbackModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowFeedbackModal(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowFeedbackModal(false)}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>帮助与反馈</Text>
-            <TouchableOpacity 
-              style={styles.modalOption} 
-              onPress={() => {
-                setShowFeedbackModal(false);
-                Linking.openURL('mailto:support@example.com?subject=StudyMate-用户反馈').catch(() => {
-                  Toast.show({ type: 'error', text1: '错误', text2: '无法打开邮件应用' });
-                });
-              }}
-            >
-              <FontAwesome6 name="envelope" size={18} color="#666" />
-              <Text style={styles.modalOptionText}>发送邮件</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.modalOption} 
-              onPress={() => {
-                setShowFeedbackModal(false);
-                Toast.show({ type: 'info', text1: '常见问题', text2: '录音: 点击首页按钮开始' });
-              }}
-            >
-              <FontAwesome6 name="circle-question" size={18} color="#666" />
-              <Text style={styles.modalOptionText}>常见问题</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.modalOption, styles.modalOptionLast]} 
-              onPress={() => setShowFeedbackModal(false)}
-            >
-              <Text style={[styles.modalOptionText, { color: '#999' }]}>关闭</Text>
-            </TouchableOpacity>
-          </View>
-        </Pressable>
-      </Modal>
-
-      {/* 头像选择弹窗 */}
-      <Modal
-        visible={showAvatarModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAvatarModal(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowAvatarModal(false)}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>更换头像</Text>
-            <TouchableOpacity 
-              style={styles.modalOption} 
-              onPress={() => pickImage(true)}
-            >
-              <FontAwesome6 name="camera" size={20} color="#666" />
-              <Text style={styles.modalOptionText}>拍照</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.modalOption} 
-              onPress={() => pickImage(false)}
-            >
-              <FontAwesome6 name="image" size={20} color="#666" />
-              <Text style={styles.modalOptionText}>从相册选择</Text>
-            </TouchableOpacity>
-            {avatarUri && (
-              <TouchableOpacity 
-                style={[styles.modalOption, styles.modalOptionLast]} 
-                onPress={async () => {
-                  setShowAvatarModal(false);
-                  setAvatarUri(null);
-                  await AsyncStorage.removeItem(AVATAR_STORAGE_KEY);
-                  Toast.show({ type: 'success', text1: '头像已移除' });
-                }}
-              >
-                <FontAwesome6 name="trash" size={20} color="#EF4444" />
-                <Text style={[styles.modalOptionText, { color: '#EF4444' }]}>移除头像</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity 
-              style={[styles.modalOption, styles.modalOptionLast]} 
-              onPress={() => setShowAvatarModal(false)}
-            >
-              <Text style={[styles.modalOptionText, { color: '#999' }]}>取消</Text>
-            </TouchableOpacity>
-          </View>
-        </Pressable>
-      </Modal>
     </Screen>
   );
+}
+
+// 菜单图标背景色 - 跟随主题
+function getMenuIconBg(_key: string, palette: import('@/contexts/SkinContext').SkinPalette): string {
+  return palette.accentLight;
+}
+
+// 菜单图标颜色 - 跟随主题
+function getMenuIconColor(_key: string, palette: import('@/contexts/SkinContext').SkinPalette): string {
+  return palette.primary;
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F5F5F7',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  headerGradient: {
-    paddingTop: 60,
-    paddingBottom: 30,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    overflow: 'hidden',
+
+  // ===== 顶部区域 =====
+  topSection: {
+    position: 'relative',
+    paddingTop: 50,
+    paddingBottom: 50,
+    paddingHorizontal: 20,
   },
-  headerDecorations: {
+  topCover: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    resizeMode: 'cover',
   },
-  floatingRing: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: '#fff',
-  },
-  ring1: {
-    width: 200,
-    height: 200,
-    top: -80,
-    right: -80,
-    opacity: 0.08,
-  },
-  ring2: {
-    width: 150,
-    height: 150,
-    bottom: -50,
-    left: -60,
-    opacity: 0.1,
-  },
-  ring3: {
-    width: 120,
-    height: 120,
-    top: 50,
-    right: 30,
-    opacity: 0.15,
-  },
-  decorParticle: {
-    position: 'absolute',
-    borderRadius: 10,
-    backgroundColor: '#fff',
-  },
-  topGlow: {
-    position: 'absolute',
-    top: -50,
-    left: width / 2 - 100,
-    width: 200,
-    height: 100,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: 100,
-  },
-  bottomFade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 80,
-  },
-  headerContent: {
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  inviteButton: {
+  topGradient: {
     position: 'absolute',
     top: 0,
+    left: 0,
     right: 0,
+    bottom: 0,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  topContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'space-between',
+  },
+  userInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  avatarWrapper: {
+    position: 'relative',
+    marginRight: 14,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.8)',
+  },
+  avatarPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nameColumn: {
+    flexDirection: 'column',
+  },
+  username: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  userSubtitle: {
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.75)',
+  },
+  editProfileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
-  inviteIconText: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.8)',
-  },
-  inviteText: {
-    fontSize: 14,
+  editProfileText: {
+    fontSize: 13,
     color: '#fff',
     fontWeight: '500',
   },
-  avatarContainer: {
-    position: 'relative',
-    marginBottom: 16,
-  },
-  avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    borderWidth: 3,
-    borderColor: '#fff',
-  },
-  avatarGlow: {
-    position: 'absolute',
-    top: -10,
-    left: -10,
-    right: -10,
-    bottom: -10,
-    borderRadius: 55,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    zIndex: -1,
-  },
-  uploadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: 45,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarBadge: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FF6B8A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  username: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 6,
-    textShadowColor: 'rgba(0, 0, 0, 0.3)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
-  email: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.9)',
-  },
-  statsCard: {
+
+  // ===== 统计卡片 =====
+  statsRow: {
     flexDirection: 'row',
-    backgroundColor: '#fff',
     marginHorizontal: 20,
-    marginTop: -20,
-    borderRadius: 16,
-    paddingVertical: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    marginTop: 16,
+    gap: 10,
   },
-  statItem: {
+  statCard: {
     flex: 1,
+    backgroundColor: '#FFF',
+    borderRadius: 14,
+    paddingVertical: 16,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  statCardMiddle: {
+    // 中间卡片无特殊样式
   },
   statNumber: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#1F2937',
     marginTop: 8,
   },
   statLabel: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: 11,
+    color: '#9CA3AF',
     marginTop: 4,
   },
-  statDivider: {
-    width: 1,
-    backgroundColor: '#eee',
-    marginVertical: 10,
-  },
-  section: {
-    backgroundColor: '#fff',
+
+  // ===== 菜单列表 =====
+  menuSection: {
+    backgroundColor: '#FFF',
     marginHorizontal: 20,
     marginTop: 20,
     borderRadius: 16,
     overflow: 'hidden',
-  },
-  sectionTitle: {
-    fontSize: 14,
-    color: '#999',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  infoItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f5f5f5',
-  },
-  infoLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  infoLabel: {
-    fontSize: 15,
-    color: '#666',
-  },
-  infoValue: {
-    fontSize: 15,
-    color: '#333',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
   },
   menuItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f5f5f5',
+    borderBottomColor: '#F3F4F6',
+  },
+  menuItemLast: {
+    borderBottomWidth: 0,
   },
   menuLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
-  menuText: {
+  menuIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  menuLabel: {
     fontSize: 15,
-    color: '#333',
+    color: '#1F2937',
+    fontWeight: '500',
+  },
+
+  // ===== 底部退出按钮 =====
+  bottomSection: {
+    marginHorizontal: 20,
+    marginTop: 24,
   },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#fff',
-    marginHorizontal: 20,
-    marginTop: 20,
-    paddingVertical: 16,
-    borderRadius: 16,
+    backgroundColor: '#FFF',
+    paddingVertical: 15,
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  loginButton: {
+    borderWidth: 1,
   },
   logoutText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#EF4444',
     fontWeight: '500',
   },
-  bottomSpace: {
-    height: 40,
-  },
+
+  // ===== Modal 弹窗 =====
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -949,22 +587,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#fff',
     fontWeight: '500',
-  },
-  modalOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f5f5f5',
-  },
-  modalOptionLast: {
-    borderBottomWidth: 0,
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  modalOptionText: {
-    fontSize: 15,
-    color: '#333',
   },
 });

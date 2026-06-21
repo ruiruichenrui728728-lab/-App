@@ -2,10 +2,10 @@ import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesome6 } from '@expo/vector-icons';
-import { useTheme } from '@/hooks/useTheme';
+import { useSkin } from '@/contexts/SkinContext';
 
 export default function TabLayout() {
-  const { theme, isDark } = useTheme();
+  const { palette } = useSkin();
   const insets = useSafeAreaInsets();
 
   return (
@@ -13,21 +13,21 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#F0F0F3',
-          borderTopColor: 'transparent',
+          backgroundColor: '#FFFFFF',
+          borderTopColor: palette.borderLight,
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
           height: Platform.OS === 'web' ? 60 : 50 + insets.bottom,
           paddingBottom: Platform.OS === 'web' ? 0 : insets.bottom,
           paddingTop: 12,
-          shadowColor: '#D1D9E6',
+          shadowColor: palette.primary,
           shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.5,
+          shadowOpacity: 0.15,
           shadowRadius: 8,
           elevation: 6,
         },
-        tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: '#B2BEC3',
+        tabBarActiveTintColor: palette.tabActive,
+        tabBarInactiveTintColor: palette.tabInactive,
         tabBarItemStyle: {
           height: Platform.OS === 'web' ? 60 : undefined,
         },

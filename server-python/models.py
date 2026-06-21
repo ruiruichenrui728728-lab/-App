@@ -14,6 +14,12 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=False, index=True)
     password = Column(String(255), nullable=False)
     phone = Column(String(50), nullable=True)
+    bio = Column(Text, nullable=True)
+    gender = Column(String(10), nullable=True)
+    birthday = Column(Date, nullable=True)
+    location = Column(String(100), nullable=True)
+    avatar_url = Column(Text, nullable=True)
+    cover_url = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
