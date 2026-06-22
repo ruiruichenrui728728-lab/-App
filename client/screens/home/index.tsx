@@ -9,8 +9,10 @@ import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
+import { useTheme } from '@/hooks/useTheme';
 import { useSkin } from '@/contexts/SkinContext';
 
+// ==================== 首页主组件 ====================
 export default function HomeScreen() {
   const { palette } = useSkin();
   const router = useSafeRouter();
@@ -32,11 +34,23 @@ export default function HomeScreen() {
       bgColor: palette.primaryLight,
       route: '/photo',
     },
+    {
+      icon: 'book-open',
+      title: '自习室',
+      subtitle: '番茄专注 · 班级同桌 · 复习计划',
+      color: '#E74C3C',
+      bgColor: '#E74C3C15',
+      route: '/study-room',
+    },
+
   ];
 
   return (
     <ThemedView style={[styles.container, { backgroundColor: palette.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Logo 区域 */}
         <View style={styles.logoSection}>
           <ThemedText style={[styles.logoText, { color: palette.primary }]}>StudyMate</ThemedText>
@@ -62,15 +76,16 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </View>
+
+        <View style={{ height: 40 }} />
       </ScrollView>
     </ThemedView>
   );
 }
 
+// ==================== 样式 ====================
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
@@ -79,7 +94,7 @@ const styles = StyleSheet.create({
   },
   logoSection: {
     alignItems: 'center',
-    marginBottom: 48,
+    marginBottom: 36,
   },
   logoText: {
     fontSize: 36,
@@ -91,13 +106,14 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   cardsSection: {
-    gap: 20,
+    gap: 16,
+    marginBottom: 24,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 20,
-    borderRadius: 20,
+    padding: 16,
+    borderRadius: 18,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -105,22 +121,22 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   iconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
   cardContent: {
     flex: 1,
-    marginLeft: 16,
+    marginLeft: 14,
   },
   cardTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
   },
   cardSubtitle: {
-    fontSize: 13,
-    marginTop: 4,
+    fontSize: 12,
+    marginTop: 3,
   },
 });

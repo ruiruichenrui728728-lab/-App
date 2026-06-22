@@ -69,6 +69,8 @@ export default function RootLayout() {
                   <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
                   <Stack.Screen name="ai-builder" options={{ title: "AI 建构" }} />
                   <Stack.Screen name="theme-settings" options={{ title: "主题换肤" }} />
+                  <Stack.Screen name="wrong-summary" options={{ title: "错题总结" }} />
+
                 </Stack>
                 <SafeToast />
                 {/* 登录提示弹窗 */}
