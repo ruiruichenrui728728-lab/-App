@@ -86,13 +86,16 @@ export const AIBuilderScreen: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   // 获取 token
-  const getAuthHeaders = async () => {
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
     try {
       const token = await AsyncStorage.getItem(TOKEN_KEY);
-      return token ? { Authorization: `Bearer ${token}` } : {};
+      if (token) {
+        return { Authorization: `Bearer ${token}` };
+      }
     } catch {
-      return {};
+      // 静默处理
     }
+    return {};
   };
 
   // 加载功能列表
@@ -105,9 +108,11 @@ export const AIBuilderScreen: React.FC = () => {
     }
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/features`, {
-        headers,
-      });
+      const fetchOptions: RequestInit = {};
+      if (Object.keys(headers).length > 0) {
+        fetchOptions.headers = headers;
+      }
+      const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/features`, fetchOptions);
       if (response.ok) {
         const data = await response.json();
         setFeatures(data);
@@ -141,14 +146,17 @@ export const AIBuilderScreen: React.FC = () => {
     setGeneratedFeature(null);
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/generate`, {
+      const fetchOptions: RequestInit = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...headers,
         },
         body: JSON.stringify({ prompt }),
-      });
+      };
+      if (Object.keys(headers).length > 0) {
+        (fetchOptions.headers as Record<string, string>)['Authorization'] = headers['Authorization'];
+      }
+      const response = await fetch(`${API_BASE_URL}/api/v1/ai-builder/generate`, fetchOptions);
 
       if (response.ok) {
         const data = await response.json();
@@ -188,12 +196,13 @@ export const AIBuilderScreen: React.FC = () => {
             console.log('确认删除, feature.id:', feature.id);
             try {
               const headers = await getAuthHeaders();
+              const fetchOptions: RequestInit = { method: 'DELETE' };
+              if (Object.keys(headers).length > 0) {
+                fetchOptions.headers = headers;
+              }
               const response = await fetch(
                 `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}`,
-                {
-                  method: 'DELETE',
-                  headers,
-                }
+                fetchOptions
               );
               console.log('删除响应状态:', response.status);
               if (response.ok) {
@@ -286,9 +295,13 @@ export const AIBuilderScreen: React.FC = () => {
           onPress: async () => {
             try {
               const headers = await getAuthHeaders();
+              const fetchOptions: RequestInit = { method: 'POST' };
+              if (Object.keys(headers).length > 0) {
+                fetchOptions.headers = headers;
+              }
               const response = await fetch(
                 `${API_BASE_URL}/api/v1/ai-builder/features/${feature.id}/use`,
-                { method: 'POST', headers }
+                fetchOptions
               );
               if (response.ok) {
                 await loadFeatures();
@@ -314,21 +327,24 @@ export const AIBuilderScreen: React.FC = () => {
     try {
       const headers = await getAuthHeaders();
       console.log('发送保存请求, featureId:', selectedFeature.id);
+      const fetchOptions: RequestInit = {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: selectedFeature.name,
+          description: selectedFeature.description,
+          status: selectedFeature.status,
+          generated_config: editingConfig,
+        }),
+      };
+      if (Object.keys(headers).length > 0) {
+        (fetchOptions.headers as Record<string, string>)['Authorization'] = headers['Authorization'];
+      }
       const response = await fetch(
         `${API_BASE_URL}/api/v1/ai-builder/features/${selectedFeature.id}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            ...headers,
-          },
-          body: JSON.stringify({
-            name: selectedFeature.name,
-            description: selectedFeature.description,
-            status: selectedFeature.status,
-            generated_config: editingConfig,
-          }),
-        }
+        fetchOptions
       );
       console.log('保存响应状态:', response.status);
       if (response.ok) {
@@ -1404,11 +1420,6 @@ const styles = StyleSheet.create({
   },
   configItem: {
     marginBottom: 16,
-  },
-  configLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: 8,
   },
   configInput: {
     borderWidth: 1,

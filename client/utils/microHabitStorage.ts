@@ -1,5 +1,5 @@
 import { StorageAdapter } from './storageAdapter';
-import { MicroHabit } from '@/types/studyTask';
+import { MicroHabit, MicroHabitCheckInProof } from '@/types/studyTask';
 import dayjs from 'dayjs';
 
 const MICRO_HABITS_KEY = '@micro_habits';
@@ -14,6 +14,7 @@ export class MicroHabitStorage {
         return habits.map((habit: any) => ({
           ...habit,
           createdAt: new Date(habit.createdAt),
+          proofs: Array.isArray(habit.proofs) ? habit.proofs : [],
         }));
       }
       return [];
@@ -33,13 +34,14 @@ export class MicroHabitStorage {
   }
 
   // 添加微习惯
-  static async addHabit(habit: Omit<MicroHabit, 'id' | 'createdAt' | 'completedDates'>): Promise<MicroHabit> {
+  static async addHabit(habit: Omit<MicroHabit, 'id' | 'createdAt' | 'completedDates' | 'proofs'>): Promise<MicroHabit> {
     const habits = await this.getHabits();
     const newHabit: MicroHabit = {
       ...habit,
       id: Date.now().toString(),
       createdAt: new Date(),
       completedDates: [],
+      proofs: [],
     };
     habits.push(newHabit);
     await this.saveHabits(habits);
@@ -63,8 +65,8 @@ export class MicroHabitStorage {
     await this.saveHabits(filtered);
   }
 
-  // 打卡
-  static async checkIn(habitId: string): Promise<boolean> {
+  // 打卡（需要验证数据：图片/文字说明）
+  static async checkIn(habitId: string, proof?: { images?: string[]; note?: string }): Promise<boolean> {
     const habits = await this.getHabits();
     const index = habits.findIndex((h) => h.id === habitId);
     if (index === -1) return false;
@@ -74,11 +76,22 @@ export class MicroHabitStorage {
 
     // 检查今天是否已打卡
     if (habit.completedDates.includes(today)) {
-      // 取消打卡
+      // 取消打卡：同时删除当天的验证记录
       habit.completedDates = habit.completedDates.filter((d) => d !== today);
+      if (habit.proofs) {
+        habit.proofs = habit.proofs.filter((p) => p.date !== today);
+      }
     } else {
-      // 添加打卡
+      // 添加打卡 + 验证数据
       habit.completedDates.push(today);
+      if (!habit.proofs) habit.proofs = [];
+      const checkInProof: MicroHabitCheckInProof = {
+        date: today,
+        images: proof?.images || [],
+        note: proof?.note || '',
+        checkedInAt: new Date().toISOString(),
+      };
+      habit.proofs.push(checkInProof);
     }
 
     await this.saveHabits(habits);

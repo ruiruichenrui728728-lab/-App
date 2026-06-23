@@ -338,6 +338,14 @@ export const MICRO_HABIT_CATEGORIES = [
   { id: 'social', name: '社交', icon: '👥' },
 ];
 
+// 微习惯打卡验证记录
+export interface MicroHabitCheckInProof {
+  date: string;           // 打卡日期 YYYY-MM-DD
+  images: string[];       // 上传的图片URI列表
+  note: string;           // 文字说明/心得
+  checkedInAt: string;    // 打卡时间 ISO字符串
+}
+
 // 微习惯
 export interface MicroHabit {
   id: string;
@@ -346,6 +354,7 @@ export interface MicroHabit {
   category: string;       // 分类ID
   createdAt: Date;
   completedDates: string[]; // 已打卡的日期列表 YYYY-MM-DD
+  proofs: MicroHabitCheckInProof[]; // 打卡验证记录
 }
 
 // 计算当前周期（10天为一个周期）

@@ -45,9 +45,11 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
   const [newTitle, setNewTitle] = useState('');
   const [newSubject, setNewSubject] = useState('');
   const [newMinutes, setNewMinutes] = useState('30');
+  const [newTimeSlot, setNewTimeSlot] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editMinutes, setEditMinutes] = useState('');
+  const [editTimeSlot, setEditTimeSlot] = useState('');
   const fadeAnim = useState(new Animated.Value(1))[0];
 
   const loadPlan = useCallback(async () => {
@@ -91,6 +93,7 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
       title: newTitle.trim(),
       subject: newSubject.trim() || '自定义',
       estimatedMinutes: parseInt(newMinutes) || 30,
+      timeSlot: newTimeSlot.trim() || undefined,
       completed: false,
       priority: 'medium',
       isPublic: true,
@@ -98,6 +101,7 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
     setNewTitle('');
     setNewSubject('');
     setNewMinutes('30');
+    setNewTimeSlot('');
     setShowAddForm(false);
     await loadPlan();
   };
@@ -118,6 +122,7 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
     setEditingId(item.id);
     setEditTitle(item.title);
     setEditMinutes(String(item.estimatedMinutes));
+    setEditTimeSlot(item.timeSlot || '');
   };
 
   // 保存编辑
@@ -126,6 +131,7 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
     await DailyPlanStorage.updatePlanItem(plan.id, editingId, {
       title: editTitle.trim(),
       estimatedMinutes: parseInt(editMinutes) || 30,
+      timeSlot: editTimeSlot.trim() || undefined,
     });
     setEditingId(null);
     await loadPlan();
@@ -224,16 +230,27 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
                   onChangeText={setNewMinutes}
                   keyboardType="number-pad"
                 />
-                <TouchableOpacity
-                  style={[styles.quickAddBtn, {
-                    backgroundColor: newTitle.trim() ? palette.primary : theme.border,
-                  }]}
-                  onPress={handleAdd}
-                  disabled={!newTitle.trim()}
-                >
-                  <Text style={styles.quickAddBtnText}>添加</Text>
-                </TouchableOpacity>
               </View>
+              <TextInput
+                style={[styles.quickInput, {
+                  backgroundColor: theme.background,
+                  color: theme.text,
+                  borderColor: theme.border,
+                }]}
+                placeholder="时间段（如：09:00-10:30）"
+                placeholderTextColor={theme.textMuted}
+                value={newTimeSlot}
+                onChangeText={setNewTimeSlot}
+              />
+              <TouchableOpacity
+                style={[styles.quickAddBtnFull, {
+                  backgroundColor: newTitle.trim() ? palette.primary : theme.border,
+                }]}
+                onPress={handleAdd}
+                disabled={!newTitle.trim()}
+              >
+                <Text style={styles.quickAddBtnText}>添加</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -301,6 +318,19 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
                     placeholder="分钟"
                     placeholderTextColor={theme.textMuted}
                   />
+                  <TextInput
+                    style={[styles.editSmallInput, {
+                      backgroundColor: theme.background,
+                      color: theme.text,
+                      borderColor: theme.border,
+                    }]}
+                    value={editTimeSlot}
+                    onChangeText={setEditTimeSlot}
+                    placeholder="时间段"
+                    placeholderTextColor={theme.textMuted}
+                  />
+                </View>
+                <View style={styles.editRow}>
                   <TouchableOpacity
                     style={[styles.editCancel, { borderColor: theme.border }]}
                     onPress={() => setEditingId(null)}
@@ -439,16 +469,27 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
                 onChangeText={setNewMinutes}
                 keyboardType="number-pad"
               />
-              <TouchableOpacity
-                style={[styles.quickAddBtn, {
-                  backgroundColor: newTitle.trim() ? palette.primary : theme.border,
-                }]}
-                onPress={handleAdd}
-                disabled={!newTitle.trim()}
-              >
-                <Text style={styles.quickAddBtnText}>添加</Text>
-              </TouchableOpacity>
             </View>
+            <TextInput
+              style={[styles.quickInput, {
+                backgroundColor: theme.background,
+                color: theme.text,
+                borderColor: theme.border,
+              }]}
+              placeholder="时间段（如：09:00-10:30）"
+              placeholderTextColor={theme.textMuted}
+              value={newTimeSlot}
+              onChangeText={setNewTimeSlot}
+            />
+            <TouchableOpacity
+              style={[styles.quickAddBtnFull, {
+                backgroundColor: newTitle.trim() ? palette.primary : theme.border,
+              }]}
+              onPress={handleAdd}
+              disabled={!newTitle.trim()}
+            >
+              <Text style={styles.quickAddBtnText}>添加</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity
@@ -620,6 +661,14 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  quickAddBtnFull: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
   },
   quickAddBtnText: {
     color: '#FFF',
