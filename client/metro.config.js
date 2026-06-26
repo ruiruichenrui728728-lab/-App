@@ -32,6 +32,22 @@ config.resolver.blockList = [
   /.*\.log$/,
 ];
 
+// 修复 react-native 0.81.5 缺失的 ReactDevToolsSettingsManager 模块
+const originalResolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (
+    moduleName === '../../src/private/devsupport/rndevtools/ReactDevToolsSettingsManager'
+  ) {
+    return {
+      filePath: path.resolve(__dirname, 'patches/react-native/src/private/devsupport/rndevtools/ReactDevToolsSettingsManager.js'),
+      type: 'sourceFile',
+    };
+  }
+  return originalResolveRequest
+    ? originalResolveRequest(context, moduleName, platform)
+    : context.resolveRequest(context, moduleName, platform);
+};
+
 // 配置项目路径
 config.projectRoot = __dirname;
 
@@ -50,7 +66,7 @@ config.bundler = {
 // 增加服务器超时时间
 config.server = {
   ...config.server,
-  port: 8081,
+  port: 8085,
   timing: {
     track: false,
   },

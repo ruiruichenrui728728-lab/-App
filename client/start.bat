@@ -1,15 +1,25 @@
 @echo off
-title Expo Development Server
-cd /d "e:\AIGC项目\meeting-recording-app-1\client"
+chcp 65001 >nul
+cd /d "%~dp0"
 
-REM 设置环境变量
-set EXPO_NO_TELEMETRY=1
-set EXPO_NO_PROGRESS=1
-set EXPO_OFFLINE=1
-
-echo ========================================
-echo Starting Expo (Offline Mode)
-echo ========================================
+echo ============================================
+echo   会议记录应用 - 一键启动
+echo ============================================
 echo.
 
-npx expo start --clear
+:: 检查 node_modules
+if not exist "node_modules\" (
+    echo [1/3] 检测到首次运行，正在安装依赖...
+    call npm install --legacy-peer-deps --ignore-scripts
+    echo.
+) else (
+    echo [1/3] 依赖已安装，跳过安装步骤。
+)
+
+echo [2/3] 启动 Expo Web 服务器 (端口 8085)...
+echo.
+
+:: 启动 Expo
+call npx expo start --web --port 8085 --clear
+
+pause
