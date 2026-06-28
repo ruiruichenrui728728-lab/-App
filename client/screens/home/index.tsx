@@ -27,6 +27,14 @@ export default function HomeScreen() {
       route: '/meeting-record',
     },
     {
+      icon: 'folder-open',
+      title: '录音记录',
+      subtitle: '查看已保存的录音纪要',
+      color: palette.primaryDark,
+      bgColor: palette.primaryLight,
+      route: '/recording-records',
+    },
+    {
       icon: 'camera',
       title: '智能搜题',
       subtitle: '拍照识别 · 智能解答',

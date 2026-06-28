@@ -51,8 +51,23 @@ export default function SettingsScreen() {
   // API配置
   const [showApiConfig, setShowApiConfig] = useState(false);
   const [apiKey, setApiKey] = useState('');
-  const [apiModel, setApiModel] = useState('qwen-plus');
-  const [apiKeyDisplay, setApiKeyDisplay] = useState('');
+  const [apiTextModel, setApiTextModel] = useState('qwen-plus');
+  const [apiVisionModel, setApiVisionModel] = useState('qwen-vl-plus');
+  const [apiKeyMasked, setApiKeyMasked] = useState('');
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [showModelPicker, setShowModelPicker] = useState<'text' | 'vision' | null>(null);
+  const [availableModels, setAvailableModels] = useState<{text: any[]; vision: any[]}>({
+    text: [
+      { value: 'qwen-turbo', label: 'Qwen Turbo（速度优先）' },
+      { value: 'qwen-plus', label: 'Qwen Plus（平衡）' },
+      { value: 'qwen-max', label: 'Qwen Max（效果优先）' },
+    ],
+    vision: [
+      { value: 'qwen-vl-plus', label: 'Qwen VL Plus' },
+      { value: 'qwen-vl-max', label: 'Qwen VL Max' },
+    ],
+  });
+  const [testingConnection, setTestingConnection] = useState(false);
   const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
   const loadSettings = async () => {
@@ -85,12 +100,32 @@ export default function SettingsScreen() {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/config/`);
       if (response.ok) {
-        const data = await response.json();
-        setApiKeyDisplay(data.dashscope_api_key || '');
-        setApiModel(data.dashscope_model || 'qwen-plus');
+        const result = await response.json();
+        const data = result.data;
+        if (data) {
+          setApiKeyMasked(data.api_key_masked || '');
+          setHasApiKey(data.has_api_key || false);
+          setApiTextModel(data.text_model || 'qwen-plus');
+          setApiVisionModel(data.vision_model || 'qwen-vl-plus');
+        }
       }
     } catch (error) {
       console.error('加载API配置失败:', error);
+    }
+  };
+
+  // 加载可用模型列表
+  const loadModels = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/config/models`);
+      if (response.ok) {
+        const result = await response.json();
+        if (result.data) {
+          setAvailableModels(result.data);
+        }
+      }
+    } catch (error) {
+      console.error('加载模型列表失败:', error);
     }
   };
 
@@ -104,7 +139,11 @@ export default function SettingsScreen() {
       const response = await fetch(`${API_BASE_URL}/api/v1/config/api`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ api_key: apiKey, model: apiModel }),
+        body: JSON.stringify({
+          api_key: apiKey,
+          text_model: apiTextModel,
+          vision_model: apiVisionModel,
+        }),
       });
       if (response.ok) {
         Toast.show({ type: 'success', text1: '成功', text2: 'API配置已保存' });
@@ -119,10 +158,33 @@ export default function SettingsScreen() {
     }
   };
 
+  // 测试 API 连接
+  const testApiConnection = async () => {
+    setTestingConnection(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/health`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ai_enabled) {
+          Toast.show({ type: 'success', text1: '连接成功', text2: 'AI API 已就绪' });
+        } else {
+          Toast.show({ type: 'info', text1: '已连接', text2: '后端在线，但 API Key 未配置' });
+        }
+      } else {
+        Toast.show({ type: 'error', text1: '连接失败', text2: '后端服务不可达' });
+      }
+    } catch (error) {
+      Toast.show({ type: 'error', text1: '连接失败', text2: '请确保后端服务已启动' });
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
   useEffect(() => {
     loadSettings();
     calculateCacheSize();
     loadApiConfig();
+    loadModels();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -171,9 +233,9 @@ export default function SettingsScreen() {
       <View style={styles.header}>
         <TouchableOpacity 
           onPress={() => {
-            try {
+            if (router.canGoBack()) {
               router.back();
-            } catch {
+            } else {
               router.replace('/(tabs)');
             }
           }} 
@@ -306,13 +368,16 @@ export default function SettingsScreen() {
         <View style={[styles.section, { shadowColor: palette.primary }]}>
           <Text style={[styles.sectionTitle, { color: palette.primary }]}>AI API Settings</Text>
           
-          <TouchableOpacity style={styles.menuItem} onPress={() => setShowApiConfig(true)}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => { setShowApiConfig(true); setApiKey(''); }}>
             <View style={styles.menuLeft}>
               <FontAwesome6 name="key" size={18} color={palette.primary} />
-              <Text style={styles.menuText}>API Key</Text>
+              <Text style={styles.menuText}>API Key (DashScope)</Text>
             </View>
             <View style={styles.menuRight}>
-              <Text style={[styles.menuValue, { color: palette.primary }]}>{apiKeyDisplay || 'Not configured'}</Text>
+              <View style={[styles.statusDot, { backgroundColor: hasApiKey ? '#10B981' : '#EF4444' }]} />
+              <Text style={[styles.menuValue, { color: palette.primary }]}>
+                {hasApiKey ? apiKeyMasked : 'Not configured'}
+              </Text>
               <FontAwesome6 name="chevron-right" size={14} color="#ccc" />
             </View>
           </TouchableOpacity>
@@ -320,10 +385,29 @@ export default function SettingsScreen() {
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
               <FontAwesome6 name="microchip" size={18} color={palette.primary} />
-              <Text style={styles.menuText}>Model</Text>
+              <Text style={styles.menuText}>Text Model</Text>
             </View>
-            <Text style={[styles.menuValue, { color: palette.primary }]}>{apiModel}</Text>
+            <Text style={[styles.menuValue, { color: palette.primary }]}>{apiTextModel}</Text>
           </View>
+
+          <View style={styles.menuItem}>
+            <View style={styles.menuLeft}>
+              <FontAwesome6 name="eye" size={18} color={palette.primary} />
+              <Text style={styles.menuText}>Vision Model</Text>
+            </View>
+            <Text style={[styles.menuValue, { color: palette.primary }]}>{apiVisionModel}</Text>
+          </View>
+
+          <TouchableOpacity 
+            style={[styles.testConnectionButton, { borderColor: palette.primary }]} 
+            onPress={testApiConnection}
+            disabled={testingConnection}
+          >
+            <FontAwesome6 name={testingConnection ? "spinner" : "plug"} size={14} color={palette.primary} />
+            <Text style={[styles.testConnectionText, { color: palette.primary }]}>
+              {testingConnection ? 'Testing...' : 'Test Connection'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* 关于 */}
@@ -411,39 +495,106 @@ export default function SettingsScreen() {
       )}
 
       {/* API配置弹窗 */}
-      <Modal visible={showApiConfig} transparent animationType="fade">
+      <Modal visible={showApiConfig} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { width: '90%', maxWidth: 360 }]}>
-            <Text style={styles.modalTitle}>API Configuration</Text>
+          <View style={[styles.configModal, { width: '90%', maxWidth: 400 }]}>
+            <Text style={styles.modalTitle}>AI API Configuration</Text>
+            <Text style={styles.modalSubtitle}>配置阿里云 DashScope API 参数</Text>
+
+            {/* 当前状态 */}
+            <View style={styles.configStatus}>
+              <View style={[styles.statusDot, { backgroundColor: hasApiKey ? '#10B981' : '#EF4444' }]} />
+              <Text style={styles.configStatusText}>
+                {hasApiKey ? `已配置 · ${apiKeyMasked}` : '未配置'}
+              </Text>
+            </View>
             
-            <Text style={styles.inputLabel}>API Key (百炼API密钥)</Text>
+            <Text style={styles.inputLabel}>API Key</Text>
             <TextInput
               style={styles.input}
               value={apiKey}
               onChangeText={setApiKey}
-              placeholder="请输入API Key"
+              placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
               placeholderTextColor="#999"
               secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
             />
+            <Text style={styles.inputHint}>在 dashscope.aliyun.com 获取 API Key</Text>
             
-            <Text style={styles.inputLabel}>Model (模型名)</Text>
-            <TextInput
-              style={styles.input}
-              value={apiModel}
-              onChangeText={setApiModel}
-              placeholder="qwen-plus"
-              placeholderTextColor="#999"
-            />
+            <Text style={styles.inputLabel}>Text Model</Text>
+            <TouchableOpacity 
+              style={styles.pickerButton}
+              onPress={() => setShowModelPicker('text')}
+            >
+              <Text style={styles.pickerButtonText}>{apiTextModel}</Text>
+              <FontAwesome6 name="chevron-down" size={12} color="#999" />
+            </TouchableOpacity>
             
-            <TouchableOpacity style={[styles.saveButton, { backgroundColor: palette.primary }]} onPress={saveApiConfig}>
-              <Text style={styles.saveButtonText}>保存</Text>
+            <Text style={styles.inputLabel}>Vision Model</Text>
+            <TouchableOpacity 
+              style={styles.pickerButton}
+              onPress={() => setShowModelPicker('vision')}
+            >
+              <Text style={styles.pickerButtonText}>{apiVisionModel}</Text>
+              <FontAwesome6 name="chevron-down" size={12} color="#999" />
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={[styles.saveButton, { backgroundColor: palette.primary }]} 
+              onPress={saveApiConfig}
+            >
+              <FontAwesome6 name="floppy-disk" size={16} color="#fff" />
+              <Text style={styles.saveButtonText}>  Save Config</Text>
             </TouchableOpacity>
             
             <TouchableOpacity 
               style={styles.modalCloseButton} 
-              onPress={() => { setShowApiConfig(false); setApiKey(''); }}
+              onPress={() => { setShowApiConfig(false); setShowModelPicker(null); }}
             >
-              <Text style={styles.modalCloseText}>取消</Text>
+              <Text style={styles.modalCloseText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 模型选择弹窗 */}
+      <Modal visible={!!showModelPicker} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.configModal, { width: '80%', maxWidth: 340 }]}>
+            <Text style={styles.modalTitle}>
+              {showModelPicker === 'text' ? 'Select Text Model' : 'Select Vision Model'}
+            </Text>
+            {(showModelPicker === 'text' ? availableModels.text : availableModels.vision).map((m: any) => (
+              <TouchableOpacity 
+                key={m.value}
+                style={[
+                  styles.modelOption,
+                  (showModelPicker === 'text' ? apiTextModel === m.value : apiVisionModel === m.value) && styles.modelOptionActive,
+                ]}
+                onPress={() => {
+                  if (showModelPicker === 'text') setApiTextModel(m.value);
+                  else setApiVisionModel(m.value);
+                  setShowModelPicker(null);
+                }}
+              >
+                <Text style={[
+                  styles.modelOptionText,
+                  (showModelPicker === 'text' ? apiTextModel === m.value : apiVisionModel === m.value) && styles.modelOptionTextActive,
+                ]}>
+                  {m.label}
+                </Text>
+                <Text style={styles.modelOptionValue}>{m.value}</Text>
+                {(showModelPicker === 'text' ? apiTextModel === m.value : apiVisionModel === m.value) && (
+                  <FontAwesome6 name="check" size={14} color={palette.primary} />
+                )}
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity 
+              style={styles.modalCloseButton} 
+              onPress={() => setShowModelPicker(null)}
+            >
+              <Text style={styles.modalCloseText}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -519,6 +670,26 @@ const styles = StyleSheet.create({
   menuValue: {
     fontSize: 14,
   },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  testConnectionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 14,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  testConnectionText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
   themeButtons: {
     flexDirection: 'row',
     paddingHorizontal: 16,
@@ -582,6 +753,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
+  modalSubtitle: {
+    fontSize: 13,
+    color: '#999',
+    textAlign: 'center',
+    marginTop: -10,
+    marginBottom: 16,
+  },
   modalOption: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -614,6 +792,27 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#999',
   },
+  // API Config Modal
+  configModal: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    maxHeight: '80%',
+  },
+  configStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: '#F8F9FA',
+    borderRadius: 10,
+    marginBottom: 16,
+  },
+  configStatusText: {
+    fontSize: 14,
+    color: '#666',
+  },
   inputLabel: {
     fontSize: 14,
     color: '#666',
@@ -627,14 +826,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    marginBottom: 16,
+    marginBottom: 4,
     backgroundColor: '#FAFAFA',
+  },
+  inputHint: {
+    fontSize: 12,
+    color: '#bbb',
+    marginBottom: 14,
+    marginLeft: 4,
+  },
+  pickerButton: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    marginBottom: 14,
+    backgroundColor: '#FAFAFA',
+  },
+  pickerButtonText: {
+    fontSize: 15,
+    color: '#333',
+  },
+  modelOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
+  modelOptionActive: {
+    backgroundColor: '#FFF9F0',
+  },
+  modelOptionText: {
+    fontSize: 15,
+    color: '#333',
+  },
+  modelOptionValue: {
+    fontSize: 13,
+    color: '#bbb',
+    flex: 1,
+    marginLeft: 8,
+  },
+  modelOptionTextActive: {
+    color: '#D4A574',
+    fontWeight: '600',
   },
   saveButton: {
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
+    flexDirection: 'row',
+    justifyContent: 'center',
   },
   saveButtonText: {
     color: '#fff',

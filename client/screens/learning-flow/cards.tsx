@@ -1,5 +1,6 @@
 /**
  * 全链路学习流 - 知识卡片列表页面
+ * 支持从会议记录导入生成知识卡片
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -11,14 +12,30 @@ import {
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
+  Modal,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemedView } from '../../components/ThemedView';
 import { ThemedText } from '../../components/ThemedText';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { CardsApi, KnowledgeCard } from '../../utils/learningApi';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
+const TOKEN_KEY = 'auth_token';
+
+interface MeetingRecord {
+  id: number;
+  title?: string;
+  text: string;
+  keywords: string[];
+  mindmap: string;
+  duration?: number;
+  createdAt: string;
+}
 
 export default function CardsScreen() {
   const router = useRouter();
@@ -27,6 +44,14 @@ export default function CardsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [cards, setCards] = useState<KnowledgeCard[]>([]);
+
+  // ===== 导入弹窗状态 =====
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [meetingRecords, setMeetingRecords] = useState<MeetingRecord[]>([]);
+  const [loadingRecords, setLoadingRecords] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<MeetingRecord | null>(null);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
   // 获取卡片列表
   const fetchCards = useCallback(async () => {
@@ -54,6 +79,74 @@ export default function CardsScreen() {
     setRefreshing(true);
     await fetchCards();
     setRefreshing(false);
+  };
+
+  // ===== 从会议记录导入 =====
+  const handleOpenImport = async () => {
+    if (!isAuthenticated) {
+      Alert.alert('未登录', '请先登录后再导入会议记录');
+      return;
+    }
+
+    setShowImportModal(true);
+    setLoadingRecords(true);
+    try {
+      const token = await AsyncStorage.getItem(TOKEN_KEY);
+      const response = await fetch(`${API_BASE_URL}/api/v1/records`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const records = (data?.data || data || []) as MeetingRecord[];
+        setMeetingRecords(records.filter((r) => r.text && r.text.length > 20));
+      } else {
+        setMeetingRecords([]);
+      }
+    } catch (e) {
+      console.error('获取会议记录失败:', e);
+      setMeetingRecords([]);
+    } finally {
+      setLoadingRecords(false);
+    }
+  };
+
+  const handleSelectRecord = (record: MeetingRecord) => {
+    setSelectedRecord(record);
+    setShowImportModal(false);
+    setShowConfirmModal(true);
+  };
+
+  const handleConfirmGenerate = async () => {
+    if (!selectedRecord) return;
+
+    setShowConfirmModal(false);
+    setShowImportModal(false);
+    setGenerating(true);
+
+    try {
+      const result = await CardsApi.generateFromMeeting(selectedRecord.id);
+      if (result.success) {
+        Alert.alert('生成成功', `已从会议记录生成 ${result.cards.length} 张知识卡片`, [
+          { text: '好的', onPress: () => fetchCards() },
+        ]);
+      } else {
+        Alert.alert('生成失败', result.message || '请重试');
+      }
+    } catch (e: any) {
+      console.error('生成知识卡片失败:', e);
+      Alert.alert('生成失败', e?.message || '网络错误，请检查后端服务是否启动');
+    } finally {
+      setGenerating(false);
+      setSelectedRecord(null);
+    }
+  };
+
+  // 格式化时长
+  const formatDuration = (seconds?: number) => {
+    if (!seconds) return '';
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
   // 获取难度颜色
@@ -117,11 +210,16 @@ export default function CardsScreen() {
     </TouchableOpacity>
   );
 
-  if (loading) {
+  if (loading || generating) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
+          {generating && (
+            <ThemedText style={styles.generatingText}>
+              AI 正在分析会议记录，生成知识卡片...
+            </ThemedText>
+          )}
         </View>
       </ThemedView>
     );
@@ -158,6 +256,15 @@ export default function CardsScreen() {
           </View>
           <Text style={styles.quickText}>添加卡片</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.quickAction}
+          onPress={handleOpenImport}
+        >
+          <View style={[styles.quickIcon, { backgroundColor: '#FFD93D20' }]}>
+            <Ionicons name="download-outline" size={20} color="#FFD93D" />
+          </View>
+          <Text style={styles.quickText}>会议导入</Text>
+        </TouchableOpacity>
       </View>
 
       {/* 卡片列表 */}
@@ -174,11 +281,140 @@ export default function CardsScreen() {
             <Ionicons name="albums-outline" size={64} color={theme.border} />
             <ThemedText style={styles.emptyText}>暂无知识卡片</ThemedText>
             <ThemedText style={styles.emptySubText}>
-              先创建笔记，AI会自动生成卡片
+              点击「会议导入」从已保存的会议记录中生成卡片，或创建笔记让 AI 自动生成
             </ThemedText>
           </View>
         }
       />
+
+      {/* ===== 会议记录选择弹窗 (底部抽屉) ===== */}
+      <Modal
+        visible={showImportModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          setShowImportModal(false);
+          setSelectedRecord(null);
+        }}
+      >
+        <View style={styles.bottomModalOverlay}>
+          <View style={[styles.bottomModalContent, { backgroundColor: '#FFFFFF' }]}>
+            {/* 顶部指示条 */}
+            <View style={styles.bottomModalHandle}>
+              <View style={[styles.bottomModalHandleBar, { backgroundColor: theme.border }]} />
+            </View>
+
+            <View style={styles.bottomModalHeader}>
+              <ThemedText style={styles.bottomModalTitle}>从会议记录导入</ThemedText>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowImportModal(false);
+                  setSelectedRecord(null);
+                }}
+                style={styles.bottomModalCloseBtn}
+              >
+                <Ionicons name="close" size={24} color={theme.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ThemedText style={styles.bottomModalSubtitle}>
+              选择一条会议记录，系统将自动提取知识点并生成知识卡片
+            </ThemedText>
+
+            {loadingRecords ? (
+              <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
+            ) : meetingRecords.length === 0 ? (
+              <View style={styles.noRecordsContainer}>
+                <Ionicons name="document-text-outline" size={48} color={theme.border} />
+                <ThemedText style={styles.noRecordsText}>暂无会议记录</ThemedText>
+                <ThemedText style={styles.noRecordsSubText}>
+                  请先录制并保存会议记录
+                </ThemedText>
+              </View>
+            ) : (
+              <FlatList
+                data={meetingRecords}
+                keyExtractor={(item) => item.id.toString()}
+                style={styles.bottomRecordList}
+                showsVerticalScrollIndicator={false}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[styles.bottomRecordItem, { backgroundColor: theme.background }]}
+                    onPress={() => handleSelectRecord(item)}
+                  >
+                    <View style={styles.recordItemLeft}>
+                      <View style={[styles.recordIcon, { backgroundColor: theme.primary + '15' }]}>
+                        <Ionicons name="mic" size={18} color={theme.primary} />
+                      </View>
+                    </View>
+                    <View style={styles.recordItemCenter}>
+                      <Text style={[styles.recordTitle, { color: theme.text }]} numberOfLines={1}>
+                        {item.title || `会议记录 ${item.id}`}
+                      </Text>
+                      <Text style={[styles.recordMeta, { color: theme.border }]}>
+                        {item.text?.length || 0} 字
+                        {item.duration ? ` · ${formatDuration(item.duration)}` : ''}
+                        {' · '}
+                        {new Date(item.createdAt).toLocaleDateString()}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color={theme.border} />
+                  </TouchableOpacity>
+                )}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===== 确认生成弹窗 ===== */}
+      <Modal
+        visible={showConfirmModal}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowConfirmModal(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={[styles.confirmModal, { backgroundColor: '#FFFFFF' }]}>
+            <View style={[styles.confirmIcon, { backgroundColor: theme.primary + '20' }]}>
+              <Ionicons name="sparkles" size={36} color={theme.primary} />
+            </View>
+            <ThemedText style={styles.confirmTitle}>确认生成知识卡片</ThemedText>
+
+            {selectedRecord && (
+              <View style={[styles.confirmRecordInfo, { backgroundColor: theme.background }]}>
+                <Text style={[styles.confirmRecordName, { color: theme.text }]} numberOfLines={2}>
+                  {selectedRecord.title || `会议记录 ${selectedRecord.id}`}
+                </Text>
+                <Text style={[styles.confirmRecordDetail, { color: theme.border }]}>
+                  {selectedRecord.text?.length || 0} 字 · 
+                  {selectedRecord.keywords?.length ? ` ${selectedRecord.keywords.length} 个关键词 ·` : ''}
+                  {selectedRecord.mindmap ? ' 含思维导图' : ''}
+                </Text>
+              </View>
+            )}
+
+            <ThemedText style={styles.confirmDesc}>
+              系统将根据会议内容自动分析并生成 3-8 张知识卡片，包括核心概念、讨论要点和行动项。
+            </ThemedText>
+
+            <View style={styles.confirmActions}>
+              <TouchableOpacity
+                style={[styles.confirmCancelBtn, { borderColor: '#E5E5E5' }]}
+                onPress={() => setShowConfirmModal(false)}
+              >
+                <Text style={[styles.confirmCancelText, { color: '#333333' }]}>取消</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmStartBtn, { backgroundColor: '#D4A574' }]}
+                onPress={handleConfirmGenerate}
+              >
+                <Text style={[styles.confirmStartText, { color: '#FFFFFF' }]}>开始生成</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 }
@@ -214,6 +450,12 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 16,
+  },
+  generatingText: {
+    fontSize: 16,
+    marginTop: 12,
+    textAlign: 'center',
   },
   quickActions: {
     flexDirection: 'row',
@@ -336,5 +578,173 @@ const styles = StyleSheet.create({
     opacity: 0.6,
     marginTop: 8,
     textAlign: 'center',
+    paddingHorizontal: 40,
+  },
+
+  // ===== 底部抽屉弹窗样式 =====
+  bottomModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  bottomModalContent: {
+    maxHeight: '75%',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+  bottomModalHandle: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  bottomModalHandleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+  },
+  bottomModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  bottomModalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  bottomModalCloseBtn: {
+    padding: 4,
+    marginRight: -4,
+  },
+  bottomModalSubtitle: {
+    fontSize: 14,
+    opacity: 0.6,
+    marginBottom: 20,
+    lineHeight: 20,
+  },
+  bottomRecordList: {
+    maxHeight: '100%',
+  },
+  bottomRecordItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 10,
+  },
+  recordIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noRecordsContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  noRecordsText: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginTop: 12,
+  },
+  noRecordsSubText: {
+    fontSize: 14,
+    opacity: 0.5,
+    marginTop: 4,
+  },
+  recordItemLeft: {
+    marginRight: 12,
+  },
+  recordItemCenter: {
+    flex: 1,
+  },
+  recordTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  recordMeta: {
+    fontSize: 12,
+  },
+
+  // ===== 确认弹窗 =====
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  confirmModal: {
+    width: '90%',
+    borderRadius: 20,
+    padding: 28,
+    alignItems: 'center',
+  },
+  confirmIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  confirmTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 16,
+  },
+  confirmRecordInfo: {
+    width: '100%',
+    padding: 14,
+    borderRadius: 10,
+    marginBottom: 14,
+  },
+  confirmRecordName: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  confirmRecordDetail: {
+    fontSize: 12,
+  },
+  confirmDesc: {
+    fontSize: 14,
+    opacity: 0.7,
+    textAlign: 'center',
+    marginBottom: 24,
+    lineHeight: 22,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    width: '100%',
+  },
+  confirmCancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    marginRight: 6,
+  },
+  confirmCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  confirmStartBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginLeft: 6,
+  },
+  confirmStartText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

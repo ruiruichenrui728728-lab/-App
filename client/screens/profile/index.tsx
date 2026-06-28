@@ -38,6 +38,7 @@ interface UserInfo {
 
 // 菜单项配置
 const MENU_ITEMS = [
+  { key: 'records', icon: 'folder-open', label: '录音记录', route: '/recording-records' },
   { key: 'ai-model', icon: 'robot', label: 'AI模型设置', route: '/ai-settings' },
   { key: 'theme', icon: 'palette', label: '主题换肤', route: '/theme-settings' },
   { key: 'backup', icon: 'cloud-arrow-up', label: '数据备份', route: '/backup' },

@@ -14,6 +14,12 @@ from fastapi.responses import JSONResponse
 from config import get_settings
 from database import create_tables
 from routes.ai_builder import router as ai_builder_router
+from routes.meeting import router as meeting_router
+from routes.config import router as config_router
+from routes.auth import router as auth_router
+from routes.records import router as records_router
+from routes.cards import router as cards_router
+from routes.learning import router as learning_router
 
 settings = get_settings()
 
@@ -46,6 +52,12 @@ app.add_middleware(
 
 # 注册路由
 app.include_router(ai_builder_router)
+app.include_router(meeting_router)
+app.include_router(config_router)
+app.include_router(auth_router)
+app.include_router(records_router)
+app.include_router(cards_router)
+app.include_router(learning_router)
 
 # 静态文件服务
 if os.path.isdir(settings.UPLOAD_DIR):
@@ -60,9 +72,10 @@ async def root():
 @app.get("/health")
 async def health_check():
     """健康检查"""
+    from api_config_manager import get_api_key
     return {
         "status": "ok",
-        "ai_enabled": bool(settings.DASHSCOPE_API_KEY and not settings.DASHSCOPE_API_KEY.startswith("sk-xxxx")),
+        "ai_enabled": bool(get_api_key()),
     }
 
 

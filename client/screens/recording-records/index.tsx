@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   ScrollView,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { FontAwesome6 } from '@expo/vector-icons';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
+import { useFocusEffect } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
@@ -167,9 +168,12 @@ export default function RecordingRecordsScreen() {
     loadRecords();
   };
 
-  useEffect(() => {
-    loadRecords();
-  }, []);
+  // 页面每次获得焦点时重新加载记录（从会议页跳转过来后能立即显示）
+  useFocusEffect(
+    useCallback(() => {
+      loadRecords();
+    }, [isAuthenticated])
+  );
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -222,13 +226,35 @@ export default function RecordingRecordsScreen() {
           </View>
         ) : records.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <FontAwesome6 name="microphone-slash" size={64} color={theme.textMuted} />
-            <ThemedText variant="body" color={theme.textMuted} style={styles.emptyText}>
-              暂无录音记录
-            </ThemedText>
-            <ThemedText variant="caption" color={theme.textSecondary} style={styles.emptyHint}>
-              点击&ldquo;会议/课程记录&rdquo;开始录音
-            </ThemedText>
+            {!isAuthenticated ? (
+              <>
+                <FontAwesome6 name="user-lock" size={64} color={theme.textMuted} />
+                <ThemedText variant="body" color={theme.textMuted} style={styles.emptyText}>
+                  请先登录
+                </ThemedText>
+                <ThemedText variant="caption" color={theme.textSecondary} style={styles.emptyHint}>
+                  登录后可查看和管理您的录音记录
+                </ThemedText>
+                <TouchableOpacity
+                  style={[styles.emptyButton, { backgroundColor: theme.primary }]}
+                  onPress={() => router.push('/profile')}
+                >
+                  <ThemedText variant="body" color="#FFFFFF">
+                    去登录
+                  </ThemedText>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <FontAwesome6 name="microphone-slash" size={64} color={theme.textMuted} />
+                <ThemedText variant="body" color={theme.textMuted} style={styles.emptyText}>
+                  暂无录音记录
+                </ThemedText>
+                <ThemedText variant="caption" color={theme.textSecondary} style={styles.emptyHint}>
+                  点击&ldquo;会议/课程记录&rdquo;开始录音
+                </ThemedText>
+              </>
+            )}
           </View>
         ) : (
           records.map((record) => (

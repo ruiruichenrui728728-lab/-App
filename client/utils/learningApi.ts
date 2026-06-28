@@ -487,6 +487,18 @@ export const CardsApi = {
   }> {
     return apiRequest('/api/v1/cards/stats/summary');
   },
+
+  // 从会议记录生成知识卡片
+  async generateFromMeeting(meetingId: number): Promise<{
+    success: boolean;
+    message: string;
+    cards: KnowledgeCard[];
+  }> {
+    return apiRequest('/api/v1/cards/generate-from-meeting', {
+      method: 'POST',
+      body: JSON.stringify({ meeting_id: meetingId }),
+    });
+  },
 };
 
 // ==================== 错题本 API ====================

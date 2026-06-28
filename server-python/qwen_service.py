@@ -16,19 +16,35 @@ DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 
 
 def _get_headers() -> dict:
-    """获取请求头"""
+    """获取请求头（优先使用动态运行时配置的 API Key）"""
+    api_key = _get_api_key()
     return {
-        "Authorization": f"Bearer {settings.DASHSCOPE_API_KEY}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
 
 
 def _get_api_key() -> str:
-    """获取 API Key，返回空字符串表示未配置"""
+    """获取 API Key（优先读运行时配置 > .env），返回空字符串表示未配置"""
+    from api_config_manager import get_api_key as _dynamic_key
+    dynamic = _dynamic_key()
+    if dynamic:
+        return dynamic
+
+    # fallback 到 .env
     key = settings.DASHSCOPE_API_KEY
     if not key or key.startswith("sk-xxxx"):
         return ""
     return key
+
+
+def _get_model_name(default_model: str = None) -> str:
+    """获取模型名称（优先读运行时配置 > .env）"""
+    from api_config_manager import get_text_model
+    model = get_text_model()
+    if model:
+        return model
+    return default_model or settings.QWEN_TEXT_MODEL or "qwen-plus"
 
 
 async def chat_completion(
@@ -58,7 +74,7 @@ async def chat_completion(
             f"{DASHSCOPE_BASE_URL}/chat/completions",
             headers=_get_headers(),
             json={
-                "model": settings.QWEN_TEXT_MODEL,
+                "model": _get_model_name(),
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message},
@@ -314,3 +330,385 @@ def _generate_module_fallback(prompt: str) -> dict:
             },
         },
     }
+
+
+# ============ 会议录音处理 ============
+
+SYSTEM_PROMPT_SUMMARY = """你是一个专业的会议纪要助手。请根据提供的会议转写文本，生成一份简洁清晰的会议摘要。
+
+格式要求：
+1. 【会议主题】：一句话概括会议的核心议题
+2. 【关键内容】：列出3-5个最重要的讨论要点
+3. 【决定事项】：列出会议中做出的决定（如有）
+4. 【待办事项】：列出需要跟进的事项和责任人（如能从文本中识别）
+
+请用中文回答，简洁明了。总长度控制在300字以内。"""
+
+SYSTEM_PROMPT_KEYWORDS = """你是一个关键词提取助手。请从提供的文本中提取出5-10个最重要的关键词。
+
+要求：
+1. 关键词应是文本中的核心概念、术语或专业名词
+2. 每个关键词2-6个字
+3. 按重要性排序
+4. 以 JSON 格式返回：{"keywords": ["关键词1", "关键词2", ...]}
+5. 只返回 JSON，不要包含其他内容"""
+
+SYSTEM_PROMPT_MINDMAP = """你是一个思维导图生成助手。请根据提供的会议文本，生成一个结构化的思维导图。
+
+格式要求（使用缩进表示层级）：
+会议主题
+  分主题1
+    要点1
+    要点2
+  分主题2
+    要点1
+    要点2
+  待办事项
+
+要求：
+1. 至少有2-3个主要分支
+2. 每个分支有2-4个子要点
+3. 内容简洁，每个节点不超过15个字
+4. 用中文输出"""
+
+SYSTEM_PROMPT_TRANSLATE = """你是一个翻译助手。请将以下中文文本翻译成目标语言。
+
+要求：
+1. 准确翻译，保持原文意思
+2. 专业术语使用标准翻译
+3. 保持段落结构
+4. 自然流畅"""
+
+SYSTEM_PROMPT_CHAT = """你是一个会议助手AI。请根据提供的会议内容回答问题。
+
+要求：
+1. 只根据提供的会议内容回答，不要编造信息
+2. 如果会议内容中没有相关信息，请明确说明
+3. 回答简洁准确"""
+
+SYSTEM_PROMPT_KNOWLEDGE_CARDS = """你是一个知识卡片生成助手。请根据提供的会议记录内容，提取出关键知识点，并生成结构化的知识卡片用于后续复习。
+
+请以 JSON 数组格式返回，每张卡片包含以下字段：
+[
+  {
+    "title": "卡片标题（简洁，不超过20字）",
+    "content": "卡片内容（核心概念、定义、要点、或行动项，50-200字）",
+    "difficulty": 1-5（难度：1=简单概念, 2=较易理解, 3=中等, 4=较难, 5=复杂专业）
+  }
+]
+
+要求：
+1. 生成 3-8 张知识卡片
+2. 标题要精炼，能一眼看出知识点
+3. 内容要包含核心概念的定义、关键数据、重要结论或行动项
+4. 根据内容的专业程度合理设置 difficulty
+5. 卡片之间应有一定的逻辑关联性
+6. 如果有明确的待办事项或行动项，也应生成相应卡片
+7. 只返回 JSON 数组，不要包含其他内容"""
+
+
+async def generate_summary(text: str) -> str:
+    """生成会议摘要"""
+    api_key = _get_api_key()
+    if not api_key:
+        return _generate_summary_fallback(text)
+
+    try:
+        return await chat_completion(
+            system_prompt=SYSTEM_PROMPT_SUMMARY,
+            user_message=text[:3000],
+            temperature=0.5,
+            max_tokens=512,
+        )
+    except Exception:
+        return _generate_summary_fallback(text)
+
+
+def _generate_summary_fallback(text: str) -> str:
+    """本地摘要降级方案"""
+    lines = text.strip().split('\n')
+    key_lines = [l for l in lines[:20] if len(l) > 10][:5]
+
+    summary_parts = ["【会议主题】"]
+    if key_lines:
+        summary_parts.append("根据录音内容分析，会议主要围绕以下议题展开讨论。")
+
+    summary_parts.append("\n【关键内容】")
+    for i, line in enumerate(key_lines[:3]):
+        summary_parts.append(f"{i + 1}. {line[:80]}...")
+
+    summary_parts.append("\n【决定事项】")
+    summary_parts.append("（请配置 AI API Key 以获取更准确的摘要）")
+
+    summary_parts.append("\n【待办事项】")
+    summary_parts.append("（请配置 AI API Key 以提取待办事项）")
+
+    return "\n".join(summary_parts)
+
+
+async def extract_keywords(text: str) -> list:
+    """提取关键词"""
+    api_key = _get_api_key()
+    if not api_key:
+        return _extract_keywords_fallback(text)
+
+    try:
+        response_text = await chat_completion(
+            system_prompt=SYSTEM_PROMPT_KEYWORDS,
+            user_message=text[:2000],
+            temperature=0.3,
+            max_tokens=256,
+        )
+        result = _extract_json(response_text)
+        return result.get("keywords", [])
+    except Exception:
+        return _extract_keywords_fallback(text)
+
+
+def _extract_keywords_fallback(text: str) -> list:
+    """本地关键词降级方案"""
+    import re
+    words = re.findall(r'[\u4e00-\u9fa5]{2,6}', text)
+    word_count = {}
+    for w in words:
+        word_count[w] = word_count.get(w, 0) + 1
+    stopwords = {'一个', '这个', '我们', '可以', '就是', '然后', '但是', '因为', '所以', '如果', '已经', '还是', '什么', '怎么', '这样', '那个', '都会', '之后', '之前', '没有'}
+    filtered = [(w, c) for w, c in word_count.items() if w not in stopwords and c > 1]
+    filtered.sort(key=lambda x: x[1], reverse=True)
+    top_keywords = [w for w, _ in filtered[:8]]
+    return top_keywords if top_keywords else ["会议", "讨论", "工作", "项目", "计划"]
+
+
+async def generate_mindmap(text: str) -> str:
+    """生成思维导图"""
+    api_key = _get_api_key()
+    if not api_key:
+        return _generate_mindmap_fallback(text)
+
+    try:
+        return await chat_completion(
+            system_prompt=SYSTEM_PROMPT_MINDMAP,
+            user_message=text[:3000],
+            temperature=0.6,
+            max_tokens=1024,
+        )
+    except Exception:
+        return _generate_mindmap_fallback(text)
+
+
+def _generate_mindmap_fallback(text: str) -> str:
+    """本地思维导图降级方案"""
+    return f"""会议录音
+  会议内容
+    录音已保存
+    转写文本共 {len(text)} 字
+  后续操作
+    查看关键词
+    AI 对话提问
+    保存到记录列表
+  （请配置 AI API Key 以生成完整思维导图）"""
+
+
+async def translate(text: str, target_language: str) -> str:
+    """翻译文本"""
+    api_key = _get_api_key()
+    if not api_key:
+        return f"[未配置 AI API Key，无法翻译到 {target_language}]"
+
+    lang_names = {
+        "en-US": "英语", "ja-JP": "日语", "ko-KR": "韩语",
+        "fr-FR": "法语", "de-DE": "德语", "es-ES": "西班牙语",
+        "it-IT": "意大利语", "ru-RU": "俄语", "pt-BR": "葡萄牙语",
+        "ar-SA": "阿拉伯语", "hi-IN": "印地语",
+    }
+    lang_name = lang_names.get(target_language, target_language)
+
+    try:
+        return await chat_completion(
+            system_prompt=f"{SYSTEM_PROMPT_TRANSLATE}\n目标语言：{lang_name}",
+            user_message=text[:3000],
+            temperature=0.3,
+            max_tokens=2048,
+        )
+    except Exception as e:
+        return f"[翻译失败: {str(e)}]"
+
+
+async def generate_knowledge_cards(meeting_content: str) -> list:
+    """根据会议内容生成知识卡片"""
+    api_key = _get_api_key()
+    if not api_key:
+        return _generate_cards_fallback(meeting_content)
+
+    try:
+        response_text = await chat_completion(
+            system_prompt=SYSTEM_PROMPT_KNOWLEDGE_CARDS,
+            user_message=meeting_content[:4000],
+            temperature=0.6,
+            max_tokens=2048,
+        )
+        result = _extract_json(response_text)
+        if isinstance(result, list) and len(result) > 0:
+            # 确保每张卡片有必要的字段
+            valid_cards = []
+            for card in result:
+                if isinstance(card, dict) and card.get("title"):
+                    valid_cards.append({
+                        "title": card["title"][:40],
+                        "content": card.get("content", "")[:500],
+                        "difficulty": max(1, min(5, card.get("difficulty", 2))),
+                    })
+            if valid_cards:
+                return valid_cards
+        # 如果格式不对，降级
+        return _generate_cards_fallback(meeting_content)
+    except Exception:
+        return _generate_cards_fallback(meeting_content)
+
+
+def _generate_cards_fallback(content: str) -> list:
+    """本地规则引擎降级：从会议内容提取知识点
+    优先使用真实会议文本，过滤掉 metadata 头部信息
+    """
+    import re
+
+    # 模板关键词（用于过滤 AI fallback 占位文本）
+    _TEMPLATE_KEYWORDS = [
+        "会议录音", "录音已保存", "转写文本共", "查看关键词",
+        "AI 对话", "保存到记录", "配置 AI API", "生成完整",
+        "请配置", "API Key",
+    ]
+
+    def _is_template(text: str) -> bool:
+        for kw in _TEMPLATE_KEYWORDS:
+            if kw in text:
+                return True
+        return False
+
+    # 剥离 metadata 头部（"会议主题："、"关键词："、"思维导图："、"会议内容："）
+    # 提取纯会议文本内容
+    pure_text = content
+    # 去掉 metadata 标签
+    pure_text = re.sub(r'会议主题：.*?\n', '\n', pure_text)
+    pure_text = re.sub(r'关键词：.*?\n', '\n', pure_text)
+    pure_text = re.sub(r'思维导图：[\s\S]*?(?=会议内容：|\Z)', '', pure_text)
+    pure_text = re.sub(r'会议内容：', '', pure_text)
+    pure_text = pure_text.strip()
+
+    # 按句号、问号、感叹号切分
+    raw_sentences = re.split(r'[。！？\n]+', pure_text)
+    sentences = [s.strip() for s in raw_sentences if len(s.strip()) > 6 and len(s.strip()) < 60]
+
+    # 过滤模板内容
+    topics = [s for s in sentences if not _is_template(s)][:6]
+
+    # 也从原始 content 中提取关键词
+    words = re.findall(r'[\u4e00-\u9fa5]{2,6}', pure_text)
+    word_count = {}
+    stopwords = {'一个', '这个', '我们', '可以', '就是', '然后', '但是', '因为', '所以', '如果', '已经', '还是', '什么', '怎么', '这样', '那个', '都会', '之后', '之前', '没有'}
+    for w in words:
+        if w not in stopwords:
+            word_count[w] = word_count.get(w, 0) + 1
+    keywords = sorted(word_count, key=word_count.get, reverse=True)[:5]
+
+    if not topics or len(topics) < 2:
+        topics = ["会议核心议题", "讨论要点", "决策与行动项"]
+
+    templates = [
+        ("核心概念", "核心定义与关键内容："),
+        ("详细要点", "关键内容梳理："),
+        ("行动清单", "需要跟进的事项与结论："),
+    ]
+
+    cards = []
+    for i, topic in enumerate(topics[:5]):
+        tpl = templates[i % len(templates)]
+        title = f"{topic[:18]}{tpl[0]}" if i > 0 else topic[:22]
+        if len(title) < 3:
+            title = f"知识点{i + 1}"
+
+        cards.append({
+            "title": title,
+            "content": f"{tpl[1]}{topic}",
+            "difficulty": 2 + (i % 2),
+        })
+
+    return cards
+
+
+async def chat_about_content(text: str, question: str, history: list = None) -> str:
+    """针对会议内容进行 AI 对话"""
+    api_key = _get_api_key()
+    if not api_key:
+        return "请先在 server-python/.env 中配置 DASHSCOPE_API_KEY 以启用 AI 对话功能。"
+
+    messages = [
+        {"role": "system", "content": f"{SYSTEM_PROMPT_CHAT}\n\n会议内容：\n{text[:4000]}"},
+    ]
+    if history:
+        messages.extend(history[-6:])
+    messages.append({"role": "user", "content": question})
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            response = await client.post(
+                f"{DASHSCOPE_BASE_URL}/chat/completions",
+                headers=_get_headers(),
+                json={
+                    "model": _get_model_name(),
+                    "messages": messages,
+                    "temperature": 0.7,
+                    "max_tokens": 1024,
+                },
+            )
+            response.raise_for_status()
+            data = response.json()
+            return data["choices"][0]["message"]["content"]
+    except Exception as e:
+        return f"AI 对话失败: {str(e)}"
+
+
+async def asr_transcribe(audio_bytes: bytes) -> dict:
+    """
+    语音转文字（ASR）
+    使用 DashScope Paraformer API
+    """
+    api_key = _get_api_key()
+    if not api_key:
+        return {"text": ""}
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            upload_resp = await client.post(
+                "https://dashscope.aliyuncs.com/api/v1/uploads",
+                headers={"Authorization": f"Bearer {api_key}"},
+                files={"file": ("audio.wav", audio_bytes, "audio/wav")},
+                data={"model": "paraformer-v2"},
+            )
+            upload_resp.raise_for_status()
+            upload_data = upload_resp.json()
+            file_url = upload_data.get("data", {}).get("uploaded_files", [{}])[0].get("url", "")
+
+            if not file_url:
+                return {"text": ""}
+
+            asr_resp = await client.post(
+                "https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "paraformer-v2",
+                    "input": {"file_urls": [file_url]},
+                    "parameters": {},
+                },
+            )
+            asr_resp.raise_for_status()
+            asr_data = asr_resp.json()
+            results = asr_data.get("output", {}).get("results", [])
+            text = " ".join([r.get("transcription", {}).get("text", "") for r in results])
+            return {"text": text}
+    except Exception as e:
+        print(f"ASR 失败: {e}")
+        return {"text": ""}

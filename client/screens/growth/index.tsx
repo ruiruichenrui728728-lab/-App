@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { FontAwesome6 } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
@@ -136,8 +137,25 @@ export default function GrowthDiaryScreen() {
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <ThemedText style={styles.title}>成长日记</ThemedText>
-          <ThemedText style={styles.subtitle}>记录每一步成长</ThemedText>
+          <View style={styles.headerTop}>
+            <TouchableOpacity
+              onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.push('/learning-flow/cards');
+                }
+              }}
+              style={styles.backBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="chevron-back" size={26} color={theme.text} />
+            </TouchableOpacity>
+            <View>
+              <ThemedText style={styles.title}>成长日记</ThemedText>
+              <ThemedText style={styles.subtitle}>记录每一步成长</ThemedText>
+            </View>
+          </View>
         </View>
 
         {/* ===== 人格切换开关 ===== */}
@@ -430,6 +448,8 @@ export default function GrowthDiaryScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingVertical: 16 },
+  headerTop: { flexDirection: 'row', alignItems: 'flex-start' },
+  backBtn: { marginRight: 8, marginTop: 4 },
   title: { fontSize: 28, fontWeight: '800' },
   subtitle: { fontSize: 14, opacity: 0.6, marginTop: 4 },
 

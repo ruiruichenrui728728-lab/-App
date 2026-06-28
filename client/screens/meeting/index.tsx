@@ -25,9 +25,12 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { createStyles } from './styles';
+import { Spacing } from '@/constants/theme';
 import { createFormDataFile } from '@/utils';
 import RNSSE from 'react-native-sse';
 import { useGuestMode } from '@/contexts/GuestModeContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/contexts/AuthContext';
 
 // Web Speech API 类型声明（仅 Web）
 declare global {
@@ -110,11 +113,13 @@ export default function MeetingRecordingScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
   const { recordFeatureUsage } = useGuestMode();
+  const { isAuthenticated } = useAuth();
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [hasPermission, setHasPermission] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingPhase, setProcessingPhase] = useState<string>(''); // 当前处理阶段提示
   const [result, setResult] = useState<RecordingResult | null>(null);
 
   // 实时识别文本
@@ -125,12 +130,17 @@ export default function MeetingRecordingScreen() {
   const [mindmapText, setMindmapText] = useState<string>('');
   const [translationText, setTranslationText] = useState<string>('');
   const [keywords, setKeywords] = useState<string[]>([]);
+  const [interimText, setInterimText] = useState<string>(''); // Web 实时识别临时结果
+  const resultDataRef = useRef<{
+    text: string; keywords: string[]; mindmap: string; translation: string;
+  }>({ text: '', keywords: [], mindmap: '', translation: '' }); // 保存用数据 ref
 
   // AI 对话状态
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [isChatting, setIsChatting] = useState(false);
   const [showChat, setShowChat] = useState(false);
+  const [activeResultTab, setActiveResultTab] = useState<'transcript' | 'keywords' | 'mindmap' | 'translation' | 'chat'>('transcript');
   const chatScrollRef = useRef<ScrollView>(null);
 
   // 发送对话
@@ -229,6 +239,7 @@ export default function MeetingRecordingScreen() {
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const uploadTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const uploadSegmentRef = useRef<(fileUri: string) => Promise<void>>(() => Promise.resolve());
 
   // Web Speech API 识别引用
   const webSpeechRef = useRef<SpeechRecognition | null>(null);
@@ -299,6 +310,9 @@ export default function MeetingRecordingScreen() {
     }
   };
 
+  // 用 ref 存储最新 uploadSegment，避免计时器 useEffect 的依赖变化导致 setInterval 反复重建
+  uploadSegmentRef.current = uploadSegment;
+
   useEffect(() => {
     (async () => {
       if (isWeb) {
@@ -325,45 +339,45 @@ export default function MeetingRecordingScreen() {
     };
   }, []);
 
+  // 计时器 effect — 只依赖 isRecording，避免 uploadSegment 引用变化导致 timer 反复重建
   useEffect(() => {
     if (isRecording) {
-      // 启动计时器
       timerRef.current = setInterval(() => {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
-
-      // Web 环境：不进行实时分段上传（ASR 不支持 Web 音频格式）
-      // 移动端：启动分段上传定时器
-      if (!isWeb) {
-        if (recorder && recorder.uri) {
-          uploadTimerRef.current = setInterval(() => {
-            uploadSegment(recorder.uri!);
-          }, SEGMENT_UPLOAD_INTERVAL);
-        }
-      }
     } else {
-      // 清理所有定时器
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
-      if (uploadTimerRef.current) {
-        clearInterval(uploadTimerRef.current);
-        uploadTimerRef.current = null;
-      }
     }
-
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+    };
+  }, [isRecording]);
+
+  // 分段上传 effect — 仅移动端，通过 ref 避免依赖变化
+  useEffect(() => {
+    if (isRecording && !isWeb && recorder?.uri) {
+      uploadTimerRef.current = setInterval(() => {
+        uploadSegmentRef.current(recorder.uri!);
+      }, SEGMENT_UPLOAD_INTERVAL);
+    } else {
+      if (uploadTimerRef.current) {
+        clearInterval(uploadTimerRef.current);
+        uploadTimerRef.current = null;
+      }
+    }
+    return () => {
       if (uploadTimerRef.current) {
         clearInterval(uploadTimerRef.current);
         uploadTimerRef.current = null;
       }
     };
-  }, [isRecording, uploadSegment]);
+  }, [isRecording, recorder?.uri]);
 
   const startRecording = async () => {
     // 检查游客模式 - 如果是第二次使用，需要登录
@@ -454,9 +468,16 @@ export default function MeetingRecordingScreen() {
                   }
                   return [...prev, newSegment];
                 });
+                // 清除临时文本，因为已经变为正式结果
+                setInterimText('');
               } else {
                 interimTranscript += transcript;
               }
+            }
+
+            // 实时显示临时识别结果
+            if (interimTranscript) {
+              setInterimText(interimTranscript);
             }
           };
 
@@ -615,34 +636,131 @@ export default function MeetingRecordingScreen() {
         body: formData,
       });
 
+      // 保存录音记录（提取为公共函数，[DONE] 和 error 路径都会调用）
+      const saveRecord = async (partialData?: { text?: string; keywords?: string[]; mindmap?: string; translation?: string }) => {
+        const data = partialData || {
+          text: resultDataRef.current.text,
+          keywords: resultDataRef.current.keywords,
+          mindmap: resultDataRef.current.mindmap,
+          translation: resultDataRef.current.translation,
+        };
+        console.log('[saveRecord] 开始保存，数据:', JSON.stringify({ textLen: (data.text || '').length, keywordsLen: (data.keywords || []).length, mindmapLen: (data.mindmap || '').length }));
+
+        try {
+          const token = await AsyncStorage.getItem('auth_token');
+          console.log('[saveRecord] token:', token ? '已获取' : '无 token（未登录）');
+
+          // 第一步：上传音频文件
+          let audioFileKey = '';
+          try {
+            const uploadFormData = new FormData();
+            if (isWeb) {
+              const audioResponse = await fetch(audioUri);
+              const audioBlob = await audioResponse.blob();
+              const ext = supportedMimeTypeRef.current === 'audio/webm' ? 'webm' : 'm4a';
+              uploadFormData.append('file', audioBlob, `recording.${ext}`);
+            } else {
+              const file = await createFormDataFile(audioUri, `recording_${Date.now()}.m4a`, 'audio/mp4');
+              uploadFormData.append('file', file as any);
+            }
+            const uploadResponse = await fetch(
+              `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records/upload-audio`,
+              {
+                method: 'POST',
+                headers: {
+                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: uploadFormData,
+              },
+            );
+            if (uploadResponse.ok) {
+              const uploadResult = await uploadResponse.json();
+              audioFileKey = uploadResult.fileKey || '';
+              console.log('[saveRecord] 音频上传成功, fileKey:', audioFileKey);
+            } else {
+              console.log('[saveRecord] 音频上传失败，继续保存记录:', uploadResponse.status);
+            }
+          } catch (uploadErr) {
+            console.error('[saveRecord] 音频上传异常:', uploadErr);
+            // 音频上传失败不阻塞记录保存
+          }
+
+          // 第二步：保存录音记录
+          const response = await fetch(
+            `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
+              body: JSON.stringify({
+                title: `会议记录 ${new Date().toLocaleString('zh-CN')}`,
+                text: data.text || '',
+                keywords: data.keywords || [],
+                mindmap: data.mindmap || '',
+                translation: data.translation || '',
+                targetLanguage: targetLanguage,
+                duration: recordingTime,
+                audioFileKey,
+              }),
+            },
+          );
+
+          console.log('[saveRecord] 响应状态:', response.status);
+
+          if (response.ok) {
+            console.log('[saveRecord] 保存成功');
+            setRealTimeSegments([]);
+            setResult(null);
+            setKeywords([]);
+            setMindmapText('');
+            setTranslationText('');
+            resultDataRef.current = { text: '', keywords: [], mindmap: '', translation: '' };
+            router.push('/recording-records');
+          } else {
+            const errorData = await response.json().catch(() => ({}));
+            console.log('[saveRecord] 保存失败:', response.status, errorData);
+            if (response.status === 401) {
+              Alert.alert(
+                '未登录',
+                '请先登录后再录音，登录后录音记录将自动保存。\n\n请在「我的」页面注册或登录。',
+                [
+                  { text: '知道了', style: 'cancel' },
+                  { text: '去登录', onPress: () => router.push('/profile') },
+                ],
+              );
+            } else {
+              Alert.alert('保存失败', errorData?.detail || '请重试');
+            }
+          }
+        } catch (e) {
+          console.error('[saveRecord] 网络错误:', e);
+          Alert.alert('保存失败', '网络错误，请检查后端服务是否启动');
+        }
+      };
+
+      // 检查是否有部分数据可保存（用于 error 路径）
+      const checkAndSavePartial = () => {
+        const hasData =
+          (resultDataRef.current.text && resultDataRef.current.text.trim().length > 0) ||
+          (resultDataRef.current.keywords && resultDataRef.current.keywords.length > 0) ||
+          (resultDataRef.current.mindmap && resultDataRef.current.mindmap.trim().length > 0);
+        if (hasData) {
+          console.log('[checkAndSavePartial] 有部分数据，尝试保存');
+          saveRecord();
+        } else {
+          console.log('[checkAndSavePartial] 无数据可保存');
+        }
+      };
+
       sse.addEventListener('message', (event) => {
         if (event.data === '[DONE]') {
           sse.close();
           setIsProcessing(false);
+          setProcessingPhase('');
 
-          Alert.alert(
-            '录音完成',
-            '是否保存本次录音？',
-            [
-              {
-                text: '取消',
-                onPress: () => {
-                  setRealTimeSegments([]);
-                  setResult(null);
-                  setKeywords([]);
-                  setMindmapText('');
-                  setTranslationText('');
-                },
-                style: 'cancel',
-              },
-              {
-                text: '保存',
-                onPress: async () => {
-                  router.push('/recording-records');
-                },
-              },
-            ]
-          );
+          saveRecord();
           return;
         }
 
@@ -652,18 +770,31 @@ export default function MeetingRecordingScreen() {
 
           switch (data.type) {
             case 'text':
+              setProcessingPhase('正在整理会议纪要...');
               setResult({ text: data.content, keywords: [], mindmap: '', translation: '' });
+              resultDataRef.current.text = data.content;
               break;
             case 'keywords':
+              setProcessingPhase('正在提取关键词...');
               setKeywords(data.content);
+              resultDataRef.current.keywords = data.content;
               setResult(prev => prev ? { ...prev, keywords: data.content } : prev);
               break;
+            case 'summary':
+              setProcessingPhase('正在生成摘要...');
+              setResult(prev => prev ? { ...prev, text: (prev.text || '') + '\n\n【会议摘要】\n' + data.content } : prev);
+              resultDataRef.current.text = (resultDataRef.current.text || '') + '\n\n【会议摘要】\n' + data.content;
+              break;
             case 'mindmap':
+              setProcessingPhase('正在生成思维导图...');
               setMindmapText(prev => prev + data.content);
+              resultDataRef.current.mindmap += data.content;
               setResult(prev => prev ? { ...prev, mindmap: (prev.mindmap || '') + data.content } : prev);
               break;
             case 'translation':
+              setProcessingPhase('正在翻译...');
               setTranslationText(prev => prev + data.content);
+              resultDataRef.current.translation += data.content;
               setResult(prev => prev ? { ...prev, translation: (prev.translation || '') + data.content } : prev);
               break;
             case 'error':
@@ -676,15 +807,21 @@ export default function MeetingRecordingScreen() {
       });
 
       sse.addEventListener('error', (error: any) => {
-        console.error('SSE错误:', error);
+        console.error('[SSE] 连接错误:', error);
         sse.close();
         setIsProcessing(false);
-        Alert.alert('错误', '处理录音失败');
+        setProcessingPhase('');
+        // SSE 出错时也尝试保存已有数据
+        checkAndSavePartial();
+        Alert.alert('处理失败', '音频处理中断，已有数据已自动保存');
       });
     } catch (error) {
-      console.error('处理录音失败:', error);
+      console.error('[录音] 处理失败:', error);
       setIsProcessing(false);
-      Alert.alert('错误', '处理录音失败');
+      setProcessingPhase('');
+      // catch 路径也尝试保存
+      checkAndSavePartial();
+      Alert.alert('处理失败', '音频处理中断，已有数据已自动保存');
     }
   };
 
@@ -817,36 +954,37 @@ export default function MeetingRecordingScreen() {
 
             <View style={styles.shadowDark}>
               <View style={[styles.shadowLight, styles.realtimeContainer]}>
-                {isWeb && isRecording ? (
-                  // Web 环境：录音时显示提示
-                  <View style={styles.emptyRealtime}>
-                    <ThemedText variant="body" color={theme.textPrimary} style={styles.emptyHint}>
-                      正在录音...
-                    </ThemedText>
-                    <ThemedText variant="caption" color={theme.textMuted} style={styles.emptySubHint}>
-                      停止录音后将开始识别
-                    </ThemedText>
-                  </View>
-                ) : realTimeSegments.length === 0 ? (
-                  // 移动端：暂无识别内容
-                  <View style={styles.emptyRealtime}>
-                    <ThemedText variant="caption" color={theme.textMuted}>
-                      {isRecording ? '正在聆听，请开始说话...' : '暂无识别内容'}
-                    </ThemedText>
-                  </View>
-                ) : (
-                  // 有识别内容
+                {realTimeSegments.length > 0 ? (
+                  // 有识别内容 — Web 和移动端统一显示实时转写
                   <ScrollView
                     ref={realtimeScrollViewRef}
                     style={styles.realtimeScroll}
                     contentContainerStyle={styles.realtimeScrollContent}
                   >
+                    {isRecording && (
+                      <View style={styles.liveIndicator}>
+                        <Animated.View
+                          style={[
+                            {
+                              width: 8,
+                              height: 8,
+                              borderRadius: 4,
+                              backgroundColor: '#FF4D4F',
+                              marginRight: 8,
+                            },
+                          ]}
+                        />
+                        <ThemedText variant="caption" color="#FF4D4F">
+                          实时转写中
+                        </ThemedText>
+                      </View>
+                    )}
                     {realTimeSegments.map((segment, index) => (
                       <View
                         key={segment.id}
                         style={[
                           styles.segmentItem,
-                          index === realTimeSegments.length - 1 && styles.segmentItemLatest,
+                          index === realTimeSegments.length - 1 && isRecording && styles.segmentItemLatest,
                         ]}
                       >
                         <ThemedText variant="caption" color={theme.textMuted}>
@@ -861,178 +999,275 @@ export default function MeetingRecordingScreen() {
                         </ThemedText>
                       </View>
                     ))}
+                    {/* 实时 interim 结果 — 秒级更新，无需等待完整句子 */}
+                    {interimText ? (
+                      <View style={styles.interimItem}>
+                        <FontAwesome6 name="bolt" size={12} color={theme.primary} style={{ marginRight: 6 }} />
+                        <ThemedText
+                          variant="body"
+                          color={theme.primary}
+                          style={styles.interimText}
+                        >
+                          {interimText}
+                        </ThemedText>
+                      </View>
+                    ) : null}
                   </ScrollView>
+                ) : (
+                  // 暂无识别内容 → 或者有 interim 但还没有 final 结果
+                  <View style={styles.emptyRealtime}>
+                    {interimText ? (
+                      <View style={styles.interimItem}>
+                        <FontAwesome6 name="bolt" size={14} color={theme.primary} style={{ marginRight: 8 }} />
+                        <ThemedText
+                          variant="body"
+                          color={theme.primary}
+                          style={styles.interimText}
+                        >
+                          {interimText}
+                        </ThemedText>
+                      </View>
+                    ) : (
+                      <ThemedText variant="caption" color={theme.textMuted}>
+                        {isRecording ? '正在聆听，请开始说话...' : '暂无识别内容'}
+                      </ThemedText>
+                    )}
+                  </View>
                 )}
               </View>
             </View>
           </>
         )}
 
-        {result && (
-          <>
-            <ThemedView level="root" style={styles.sectionHeader}>
-              <ThemedText variant="h4" color={theme.textPrimary}>
-                识别文本
-              </ThemedText>
-            </ThemedView>
-
-            <View style={styles.shadowDark}>
-              <View style={styles.shadowLight}>
-                <ThemedText variant="body" color={theme.textPrimary}>
-                  {result.text}
+        {/* 处理中的展示 */}
+        {isProcessing && (
+          <View style={[styles.shadowDark, styles.processingCard]}>
+            <View style={styles.shadowLight}>
+              <View style={styles.processingContainer}>
+                <View style={styles.processingSpinner} />
+                <ThemedText variant="h4" color={theme.primary} style={{ marginTop: Spacing.md }}>
+                  AI 正在整理会议纪要
+                </ThemedText>
+                <ThemedText variant="caption" color={theme.textMuted} style={{ marginTop: Spacing.sm }}>
+                  {processingPhase || '正在处理录音文件...'}
                 </ThemedText>
               </View>
             </View>
+          </View>
+        )}
 
-            <ThemedView level="root" style={styles.sectionHeader}>
-              <ThemedText variant="h4" color={theme.textPrimary}>
-                关键词
-              </ThemedText>
-            </ThemedView>
+        {/* 录音结果展示 — 选项卡式布局 */}
+        {result && !isProcessing && (
+          <>
+            {/* 结果选项卡 */}
+            <View style={styles.resultTabs}>
+              {[
+                { key: 'transcript', icon: 'file-lines', label: '会议纪要' },
+                { key: 'keywords', icon: 'tags', label: '关键词' },
+                { key: 'mindmap', icon: 'diagram-project', label: '思维导图' },
+                { key: 'translation', icon: 'language', label: '翻译' },
+                { key: 'chat', icon: 'message', label: 'AI 对话' },
+              ].map((tab) => (
+                <TouchableOpacity
+                  key={tab.key}
+                  style={[
+                    styles.resultTab,
+                    activeResultTab === tab.key && styles.resultTabActive,
+                  ]}
+                  onPress={() => setActiveResultTab(tab.key as typeof activeResultTab)}
+                >
+                  <FontAwesome6
+                    name={tab.icon}
+                    size={14}
+                    color={activeResultTab === tab.key ? theme.primary : theme.textMuted}
+                  />
+                  <ThemedText
+                    variant="caption"
+                    color={activeResultTab === tab.key ? theme.primary : theme.textMuted}
+                    style={styles.resultTabLabel}
+                  >
+                    {tab.label}
+                  </ThemedText>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-            <View style={styles.shadowDark}>
-              <View style={styles.shadowLight}>
-                <View style={styles.keywordsContainer}>
-                  {(Array.isArray(result.keywords) ? result.keywords : []).map((keyword: string, index: number) => (
-                    <View key={index} style={styles.keywordTag}>
-                      <ThemedText variant="small" color={theme.primary}>
-                        {keyword}
-                      </ThemedText>
-                    </View>
-                  ))}
+            {/* 会议纪要 */}
+            {activeResultTab === 'transcript' && (
+              <View style={styles.shadowDark}>
+                <View style={styles.shadowLight}>
+                  <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultSectionTitle}>
+                    📝 会议转写
+                  </ThemedText>
+                  <ThemedText variant="body" color={theme.textPrimary} style={styles.resultText}>
+                    {result.text}
+                  </ThemedText>
                 </View>
               </View>
-            </View>
+            )}
 
-            <ThemedView level="root" style={styles.sectionHeader}>
-              <ThemedText variant="h4" color={theme.textPrimary}>
-                思维导图
-              </ThemedText>
-            </ThemedView>
-
-            <View style={styles.shadowDark}>
-              <View style={styles.shadowLight}>
-                <ThemedText variant="body" color={theme.textPrimary}>
-                  {result.mindmap}
-                </ThemedText>
+            {/* 关键词 */}
+            {activeResultTab === 'keywords' && (
+              <View style={styles.shadowDark}>
+                <View style={styles.shadowLight}>
+                  <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultSectionTitle}>
+                    🔑 关键词
+                  </ThemedText>
+                  {keywords.length > 0 ? (
+                    <View style={styles.keywordsContainer}>
+                      {keywords.map((keyword, index) => (
+                        <View key={index} style={styles.keywordTag}>
+                          <ThemedText variant="small" color={theme.primary}>
+                            {keyword}
+                          </ThemedText>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      暂无关键词
+                    </ThemedText>
+                  )}
+                </View>
               </View>
-            </View>
+            )}
 
-            <ThemedView level="root" style={styles.sectionHeader}>
-              <ThemedText variant="h4" color={theme.textPrimary}>
-                翻译
-              </ThemedText>
-            </ThemedView>
-
-            <View style={styles.shadowDark}>
-              <View style={styles.shadowLight}>
-                <ThemedText variant="body" color={theme.textPrimary}>
-                  {result.translation}
-                </ThemedText>
+            {/* 思维导图 */}
+            {activeResultTab === 'mindmap' && (
+              <View style={styles.shadowDark}>
+                <View style={styles.shadowLight}>
+                  <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultSectionTitle}>
+                    🧠 思维导图
+                  </ThemedText>
+                  {result.mindmap ? (
+                    <ThemedText variant="body" color={theme.textPrimary} style={styles.resultText}>
+                      {result.mindmap}
+                    </ThemedText>
+                  ) : (
+                    <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+                      <ThemedText variant="caption" color={theme.textMuted}>
+                        思维导图生成中...
+                      </ThemedText>
+                    </View>
+                  )}
+                </View>
               </View>
-            </View>
+            )}
+
+            {/* 翻译 */}
+            {activeResultTab === 'translation' && (
+              <View style={styles.shadowDark}>
+                <View style={styles.shadowLight}>
+                  <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultSectionTitle}>
+                    🌐 翻译结果
+                  </ThemedText>
+                  {result.translation ? (
+                    <ThemedText variant="body" color={theme.textPrimary} style={styles.resultText}>
+                      {result.translation}
+                    </ThemedText>
+                  ) : (
+                    <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+                      <ThemedText variant="caption" color={theme.textMuted}>
+                        翻译生成中...
+                      </ThemedText>
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
 
             {/* AI 对话 */}
-            <ThemedView level="root" style={styles.sectionHeader}>
-              <TouchableOpacity
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-                onPress={() => setShowChat(!showChat)}
-              >
-                <ThemedText variant="h4" color={theme.textPrimary}>
-                  AI 对话
-                </ThemedText>
-                <FontAwesome6
-                  name={showChat ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={theme.textSecondary}
-                />
-              </TouchableOpacity>
-            </ThemedView>
-
-            {showChat && result.text && (
-              <View style={styles.chatContainer}>
-                {/* 快捷问题 */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickQuestions}>
-                  {[
-                    '这段内容讲了什么？',
-                    '有哪些关键点？',
-                    '提取待办事项',
-                    '总结成一句话',
-                  ].map((q, i) => (
-                    <TouchableOpacity
-                      key={i}
-                      style={[styles.quickQuestionChip, { backgroundColor: theme.primary + '20' }]}
-                      onPress={() => {
-                        setChatInput(q);
-                        handleSendChat(result.text);
-                      }}
-                    >
-                      <ThemedText variant="caption" color={theme.primary}>
-                        {q}
-                      </ThemedText>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-
-                {/* 对话历史 */}
-                <ScrollView
-                  ref={chatScrollRef}
-                  style={styles.chatHistory}
-                  onContentSizeChange={() => chatScrollRef.current?.scrollToEnd()}
-                >
-                  {chatMessages.length === 0 && (
-                    <View style={styles.chatEmpty}>
-                      <ThemedText variant="caption" color={theme.textMuted}>
-                        针对录音内容提问，或点击上方快捷问题
-                      </ThemedText>
-                    </View>
-                  )}
-                  {chatMessages.map((msg, index) => (
-                    <View
-                      key={index}
-                      style={[
-                        styles.chatMessage,
-                        msg.role === 'user' ? styles.chatUserMessage : styles.chatAssistantMessage,
-                      ]}
-                    >
-                      <ThemedText
-                        variant="body"
-                        color={msg.role === 'user' ? '#FFFFFF' : theme.textPrimary}
-                      >
-                        {msg.content}
-                      </ThemedText>
-                    </View>
-                  ))}
-                  {isChatting && (
-                    <View style={[styles.chatMessage, styles.chatAssistantMessage]}>
-                      <ThemedText variant="body" color={theme.textPrimary}>
-                        思考中...
-                      </ThemedText>
-                    </View>
-                  )}
-                </ScrollView>
-
-                {/* 输入框 */}
-                <View style={styles.chatInputContainer}>
-                  <TextInput
-                    style={[styles.chatInput, { backgroundColor: theme.background, color: theme.text }]}
-                    value={chatInput}
-                    onChangeText={setChatInput}
-                    placeholder="输入问题..."
-                    placeholderTextColor={theme.textMuted}
-                    onSubmitEditing={() => handleSendChat(result.text)}
-                    returnKeyType="send"
-                    editable={!isChatting}
-                  />
-                  <TouchableOpacity
-                    style={[styles.chatSendButton, { backgroundColor: theme.primary }]}
-                    onPress={() => handleSendChat(result.text)}
-                    disabled={!chatInput.trim() || isChatting}
-                  >
-                    <FontAwesome6 name="paper-plane" size={18} color="#FFFFFF" />
-                  </TouchableOpacity>
+            {activeResultTab === 'chat' && (
+              <>
+                <View style={styles.shadowDark}>
+                  <View style={styles.shadowLight}>
+                    <ThemedText variant="h4" color={theme.textPrimary} style={styles.resultSectionTitle}>
+                      💬 AI 对话
+                    </ThemedText>
+                    <ThemedText variant="caption" color={theme.textMuted}>
+                      针对录音内容提问，AI 将基于会议内容回答
+                    </ThemedText>
+                  </View>
                 </View>
-              </View>
+                <View style={styles.chatContainer}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickQuestions}>
+                    {[
+                      '这段内容讲了什么？',
+                      '有哪些关键点？',
+                      '提取待办事项',
+                      '总结成一句话',
+                    ].map((q, i) => (
+                      <TouchableOpacity
+                        key={i}
+                        style={[styles.quickQuestionChip, { backgroundColor: theme.primary + '20' }]}
+                        onPress={() => {
+                          setChatInput(q);
+                          handleSendChat(result.text);
+                        }}
+                      >
+                        <ThemedText variant="caption" color={theme.primary}>
+                          {q}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                  <ScrollView
+                    ref={chatScrollRef}
+                    style={styles.chatHistory}
+                    onContentSizeChange={() => chatScrollRef.current?.scrollToEnd()}
+                  >
+                    {chatMessages.length === 0 && (
+                      <View style={styles.chatEmpty}>
+                        <ThemedText variant="caption" color={theme.textMuted}>
+                          针对录音内容提问，或点击上方快捷问题
+                        </ThemedText>
+                      </View>
+                    )}
+                    {chatMessages.map((msg, index) => (
+                      <View
+                        key={index}
+                        style={[
+                          styles.chatMessage,
+                          msg.role === 'user' ? styles.chatUserMessage : styles.chatAssistantMessage,
+                        ]}
+                      >
+                        <ThemedText
+                          variant="body"
+                          color={msg.role === 'user' ? '#FFFFFF' : theme.textPrimary}
+                        >
+                          {msg.content}
+                        </ThemedText>
+                      </View>
+                    ))}
+                    {isChatting && (
+                      <View style={[styles.chatMessage, styles.chatAssistantMessage]}>
+                        <ThemedText variant="body" color={theme.textPrimary}>
+                          思考中...
+                        </ThemedText>
+                      </View>
+                    )}
+                  </ScrollView>
+                  <View style={styles.chatInputContainer}>
+                    <TextInput
+                      style={[styles.chatInput, { backgroundColor: theme.background, color: theme.text }]}
+                      value={chatInput}
+                      onChangeText={setChatInput}
+                      placeholder="输入问题..."
+                      placeholderTextColor={theme.textMuted}
+                      onSubmitEditing={() => handleSendChat(result.text)}
+                      returnKeyType="send"
+                      editable={!isChatting}
+                    />
+                    <TouchableOpacity
+                      style={[styles.chatSendButton, { backgroundColor: theme.primary }]}
+                      onPress={() => handleSendChat(result.text)}
+                      disabled={!chatInput.trim() || isChatting}
+                    >
+                      <FontAwesome6 name="paper-plane" size={18} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </>
             )}
           </>
         )}

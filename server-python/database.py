@@ -52,8 +52,15 @@ def create_tables():
             title TEXT DEFAULT '',
             audio_path TEXT DEFAULT '',
             duration INTEGER DEFAULT 0,
+            text TEXT DEFAULT '',
+            keywords TEXT DEFAULT '[]',
+            mindmap TEXT DEFAULT '',
+            translation TEXT DEFAULT '',
+            target_language TEXT DEFAULT 'en-US',
+            source_language TEXT DEFAULT 'zh-CN',
             status TEXT DEFAULT 'processing',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id)
         )
     """)
@@ -173,5 +180,51 @@ def create_tables():
         )
     """)
 
+    # 应用配置表（键值对存储）
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS app_config (
+            key TEXT PRIMARY KEY,
+            value TEXT DEFAULT '',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # ===== 数据库迁移：补全缺失的列 =====
+    _migrate_meetings_table(cursor)
+    _migrate_cards_table(cursor)
+
     conn.commit()
     conn.close()
+
+
+def _migrate_meetings_table(cursor):
+    """迁移 meetings 表：检测并补充缺失的列"""
+    cursor.execute("PRAGMA table_info(meetings)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    required_cols = {
+        'text': "TEXT DEFAULT ''",
+        'keywords': "TEXT DEFAULT '[]'",
+        'mindmap': "TEXT DEFAULT ''",
+        'translation': "TEXT DEFAULT ''",
+        'target_language': "TEXT DEFAULT 'en-US'",
+        'source_language': "TEXT DEFAULT 'zh-CN'",
+        'updated_at': "TIMESTAMP",  # ALTER TABLE 不支持非空默认值
+        'audio_path': "TEXT DEFAULT ''",
+    }
+    for col_name, col_def in required_cols.items():
+        if col_name not in existing_cols:
+            cursor.execute(f"ALTER TABLE meetings ADD COLUMN {col_name} {col_def}")
+
+
+def _migrate_cards_table(cursor):
+    """迁移 cards 表：检测并补充缺失的列"""
+    cursor.execute("PRAGMA table_info(cards)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    required_cols = {
+        'category': "TEXT DEFAULT ''",
+        'last_review_at': "TIMESTAMP",
+        'next_review_at': "TIMESTAMP",
+    }
+    for col_name, col_def in required_cols.items():
+        if col_name not in existing_cols:
+            cursor.execute(f"ALTER TABLE cards ADD COLUMN {col_name} {col_def}")

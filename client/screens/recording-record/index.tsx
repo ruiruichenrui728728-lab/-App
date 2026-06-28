@@ -21,6 +21,7 @@ import RNSSE from 'react-native-sse';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from 'docx';
 import { TaskStorage } from '@/utils/taskStorage';
 import { StudyTask, PlanPeriod, DEFAULT_SUBJECTS } from '@/types/studyTask';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // 安全的 JSON 解析，避免 "Cannot read properties of undefined" 错误
 const safeJsonParse = (jsonStr: string | undefined | null, fallback: any = []): any => {
@@ -67,6 +68,15 @@ export default function RecordingRecordDetailScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useSafeRouter();
   const { id } = useSafeSearchParams<{ id: string }>();
+
+  // 获取带认证信息的请求头
+  const getAuthHeaders = async () => {
+    const token = await AsyncStorage.getItem('auth_token');
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
 
   // 组件挂载状态守卫，防止卸载后执行 setState
   const isMountedRef = useRef(true);
@@ -178,11 +188,12 @@ export default function RecordingRecordDetailScreen() {
     setIsChatting(true);
 
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/chat/${record.id}`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             question: userMessage,
             history: chatMessages,
@@ -222,13 +233,17 @@ export default function RecordingRecordDetailScreen() {
 
     try {
       setLoading(true);
+      const headers = await getAuthHeaders();
       const response = await fetch(
-        `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records/${id}`
+        `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/records/${id}`,
+        { headers }
       );
 
       if (response.ok) {
         const data = await response.json();
         const recordData = data?.data;
+        console.log('[loadRecord] 完整数据:', JSON.stringify(recordData));
+        console.log('[loadRecord] fileKey:', recordData?.fileKey, 'audioUrl:', recordData?.audioUrl);
         if (!recordData) {
           Alert.alert('错误', '记录数据为空');
           router.canGoBack() && router.back();
@@ -265,11 +280,12 @@ export default function RecordingRecordDetailScreen() {
         .map((k) => k.trim())
         .filter((k) => k.length > 0);
 
+      const headers = await getAuthHeaders();
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/update/${id}`,
         {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             text: editText,
             keywords,
@@ -542,11 +558,12 @@ export default function RecordingRecordDetailScreen() {
     if (!id) return;
 
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/update/${id}`,
         {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             text,
             keywords: [],
@@ -621,11 +638,12 @@ export default function RecordingRecordDetailScreen() {
     if (!id) return;
 
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/update/${id}`,
         {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             keywords,
           }),
@@ -714,11 +732,12 @@ export default function RecordingRecordDetailScreen() {
     if (!id) return;
 
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(
         `${process.env.EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/meeting/update/${id}`,
         {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             translation,
             targetLanguage,

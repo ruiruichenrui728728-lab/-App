@@ -67,6 +67,12 @@ export const createStyles = (theme: Theme) => {
     emptyHint: {
       marginTop: Spacing.sm,
     },
+    emptyButton: {
+      marginTop: Spacing.xl,
+      paddingHorizontal: Spacing['2xl'],
+      paddingVertical: Spacing.md,
+      borderRadius: BorderRadius.full,
+    },
     recordHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',

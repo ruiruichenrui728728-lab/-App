@@ -188,6 +188,13 @@ export const createStyles = (theme: Theme) => {
     realtimeScrollContent: {
       padding: Spacing.md,
     },
+    liveIndicator: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      marginBottom: Spacing.sm,
+    },
     segmentItemLatest: {
       backgroundColor: `rgba(108, 99, 255, 0.05)`,
       borderRadius: 12,
@@ -198,6 +205,20 @@ export const createStyles = (theme: Theme) => {
     },
     segmentText: {
       lineHeight: 22,
+    },
+    interimItem: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      marginTop: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      paddingVertical: Spacing.sm,
+      backgroundColor: `rgba(108, 99, 255, 0.08)`,
+      borderRadius: 12,
+    },
+    interimText: {
+      flex: 1,
+      lineHeight: 22,
+      fontStyle: 'italic',
     },
     // AI 对话样式
     chatContainer: {
@@ -257,6 +278,54 @@ export const createStyles = (theme: Theme) => {
       borderRadius: 22,
       justifyContent: 'center',
       alignItems: 'center',
+    },
+    // 处理中卡片
+    processingCard: {
+      marginTop: Spacing.lg,
+    },
+    processingContainer: {
+      alignItems: 'center',
+      paddingVertical: 40,
+    },
+    processingSpinner: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      borderWidth: 4,
+      borderColor: '#E8E8EB',
+      borderTopColor: theme.primary,
+    },
+    // 结果选项卡
+    resultTabs: {
+      flexDirection: 'row',
+      marginTop: Spacing.lg,
+      backgroundColor: '#E8E8EB',
+      borderRadius: 16,
+      padding: 4,
+    },
+    resultTab: {
+      flex: 1,
+      flexDirection: 'column',
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderRadius: 12,
+      gap: 4,
+    },
+    resultTabActive: {
+      backgroundColor: '#FFFFFF',
+      shadowColor: '#D1D9E6',
+      shadowOffset: { width: 1, height: 1 },
+      shadowOpacity: 0.3,
+      shadowRadius: 3,
+    },
+    resultTabLabel: {
+      fontSize: 11,
+    },
+    resultSectionTitle: {
+      marginBottom: Spacing.md,
+    },
+    resultText: {
+      lineHeight: 24,
     },
   });
 };
