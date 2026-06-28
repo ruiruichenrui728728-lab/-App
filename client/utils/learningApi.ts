@@ -4,9 +4,12 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { buildNoteToCardPlan } from './aiAgent';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 const TOKEN_KEY = 'auth_token';
+const LOCAL_NOTES_KEY = '@learning_flow_notes';
+const LOCAL_CARDS_KEY = '@learning_flow_cards';
 
 // ==================== 类型定义 ====================
 
@@ -159,6 +162,70 @@ async function apiRequest<T>(
   }
 }
 
+async function readLocalItem<T>(key: string, fallback: T): Promise<T> {
+  try {
+    const value = await AsyncStorage.getItem(key);
+    return value ? (JSON.parse(value) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeLocalItem<T>(key: string, value: T): Promise<void> {
+  await AsyncStorage.setItem(key, JSON.stringify(value));
+}
+
+async function getLocalNotes(): Promise<Note[]> {
+  return readLocalItem<Note[]>(LOCAL_NOTES_KEY, []);
+}
+
+async function saveLocalNotes(notes: Note[]): Promise<void> {
+  await writeLocalItem(LOCAL_NOTES_KEY, notes);
+}
+
+async function getLocalCards(): Promise<KnowledgeCard[]> {
+  return readLocalItem<KnowledgeCard[]>(LOCAL_CARDS_KEY, []);
+}
+
+async function saveLocalCards(cards: KnowledgeCard[]): Promise<void> {
+  await writeLocalItem(LOCAL_CARDS_KEY, cards);
+}
+
+function createLocalNoteId(): number {
+  return Date.now();
+}
+
+function createLocalCardId(): number {
+  return Date.now() + Math.floor(Math.random() * 1000);
+}
+
+function buildLocalAnalysis(title: string, content: string) {
+  const plan = buildNoteToCardPlan(title, content);
+  return {
+    summary: plan.summary,
+    knowledge_points: plan.cards.map((card) => ({ title: card.title, content: card.content })),
+    keywords: plan.keywords,
+    questions: [],
+    cards_count: plan.cards.length,
+  };
+}
+
+function buildLocalCard(note: Note, cardPlan: { title: string; content: string; difficulty: number; keywords: string[] }, index: number): KnowledgeCard {
+  return {
+    id: createLocalCardId() + index,
+    note_id: note.id,
+    user_id: note.user_id || 1,
+    title: cardPlan.title,
+    content: cardPlan.content,
+    difficulty: cardPlan.difficulty,
+    category: 'ai-generated',
+    keywords: cardPlan.keywords,
+    review_count: 0,
+    created_at: new Date().toISOString(),
+    is_due: true,
+  };
+}
+
 // ==================== 笔记 API ====================
 
 export const NotesApi = {
@@ -168,7 +235,14 @@ export const NotesApi = {
     if (isProcessed !== undefined) {
       url += `&is_processed=${isProcessed}`;
     }
-    return apiRequest<Note[]>(url);
+
+    try {
+      return await apiRequest<Note[]>(url);
+    } catch {
+      const notes = await getLocalNotes();
+      const filtered = isProcessed === undefined ? notes : notes.filter((item) => item.is_processed === isProcessed);
+      return filtered.slice(skip, skip + limit);
+    }
   },
   
   // 获取笔记详情
@@ -178,10 +252,28 @@ export const NotesApi = {
   
   // 创建笔记
   async create(data: { title: string; content: string; source_type?: string }): Promise<Note> {
-    return apiRequest<Note>('/api/v1/notes', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
+    try {
+      return await apiRequest<Note>('/api/v1/notes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    } catch {
+      const note: Note = {
+        id: createLocalNoteId(),
+        user_id: 1,
+        title: data.title,
+        content: data.content,
+        source_type: data.source_type || 'manual',
+        keywords: [],
+        is_processed: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const notes = await getLocalNotes();
+      await saveLocalNotes([note, ...notes]);
+      return note;
+    }
   },
   
   // 更新笔记
@@ -205,7 +297,32 @@ export const NotesApi = {
     questions: any[];
     cards_count: number;
   }> {
-    return apiRequest(`/api/v1/notes/${id}/analyze`, { method: 'POST' });
+    try {
+      return await apiRequest(`/api/v1/notes/${id}/analyze`, { method: 'POST' });
+    } catch {
+      const notes = await getLocalNotes();
+      const note = notes.find((item) => item.id === id);
+      if (!note) {
+        throw new Error('找不到对应笔记');
+      }
+
+      const analysis = buildLocalAnalysis(note.title, note.content);
+      const existingCards = await getLocalCards();
+      const cards = existingCards.filter((card) => card.note_id === id);
+      if (cards.length === 0) {
+        const planCards = buildNoteToCardPlan(note.title, note.content).cards;
+        const generatedCards = planCards.map((cardPlan, index) => buildLocalCard(note, cardPlan, index));
+        await saveLocalCards([...generatedCards, ...existingCards]);
+      }
+
+      note.is_processed = true;
+      note.summary = analysis.summary;
+      note.keywords = analysis.keywords;
+      note.updated_at = new Date().toISOString();
+      await saveLocalNotes(notes.map((item) => (item.id === id ? note : item)));
+
+      return analysis;
+    }
   },
 
   // 创建笔记 + 自动 AI 分析（一键操作）
@@ -220,10 +337,20 @@ export const NotesApi = {
     };
     message: string;
   }> {
-    return apiRequest('/api/v1/notes/create-and-analyze', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
+    try {
+      return await apiRequest('/api/v1/notes/create-and-analyze', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    } catch {
+      const note = await NotesApi.create(data);
+      const analysis = await NotesApi.analyze(note.id);
+      return {
+        note,
+        analysis,
+        message: '已完成本地智能分析并自动生成知识卡片。',
+      };
+    }
   },
 };
 
@@ -235,12 +362,28 @@ export const CardsApi = {
     let url = `/api/v1/cards?skip=${skip}&limit=${limit}`;
     if (category) url += `&category=${category}`;
     if (difficulty) url += `&difficulty=${difficulty}`;
-    return apiRequest<KnowledgeCard[]>(url);
+
+    try {
+      return await apiRequest<KnowledgeCard[]>(url);
+    } catch {
+      const cards = await getLocalCards();
+      const filtered = cards.filter((card) => {
+        if (category && card.category !== category) return false;
+        if (difficulty && card.difficulty !== difficulty) return false;
+        return true;
+      });
+      return filtered.slice(skip, skip + limit);
+    }
   },
   
   // 获取今日待复习卡片
   async getTodayCards(): Promise<KnowledgeCard[]> {
-    return apiRequest<KnowledgeCard[]>('/api/v1/cards/today');
+    try {
+      return await apiRequest<KnowledgeCard[]>('/api/v1/cards/today');
+    } catch {
+      const cards = await getLocalCards();
+      return cards.filter((card) => card.is_due);
+    }
   },
   
   // 获取待复习数量
@@ -262,10 +405,30 @@ export const CardsApi = {
     category?: string;
     keywords?: string[];
   }): Promise<KnowledgeCard> {
-    return apiRequest<KnowledgeCard>('/api/v1/cards', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
+    try {
+      return await apiRequest<KnowledgeCard>('/api/v1/cards', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    } catch {
+      const card: KnowledgeCard = {
+        id: createLocalCardId(),
+        note_id: data.note_id,
+        user_id: 1,
+        title: data.title,
+        content: data.content,
+        difficulty: data.difficulty || 2,
+        category: data.category,
+        keywords: data.keywords || [],
+        review_count: 0,
+        created_at: new Date().toISOString(),
+        is_due: true,
+      };
+
+      const cards = await getLocalCards();
+      await saveLocalCards([card, ...cards]);
+      return card;
+    }
   },
   
   // 提交复习结果
@@ -279,15 +442,39 @@ export const CardsApi = {
     interval_days: number;
     message: string;
   }> {
-    return apiRequest(`/api/v1/cards/${cardId}/review?time_spent=${timeSpent}`, {
-      method: 'POST',
-      body: JSON.stringify({ result }),
-    });
+    try {
+      return await apiRequest(`/api/v1/cards/${cardId}/review?time_spent=${timeSpent}`, {
+        method: 'POST',
+        body: JSON.stringify({ result }),
+      });
+    } catch {
+      const cards = await getLocalCards();
+      const nextCard = cards.find((card) => card.id === cardId);
+      if (!nextCard) {
+        throw new Error('找不到卡片');
+      }
+      nextCard.review_count += 1;
+      nextCard.last_review_at = new Date().toISOString();
+      nextCard.next_review_at = new Date(Date.now() + 86400000).toISOString();
+      nextCard.is_due = false;
+      await saveLocalCards(cards.map((card) => (card.id === cardId ? nextCard : card)));
+      return {
+        card_id: cardId,
+        next_review_at: nextCard.next_review_at,
+        interval_days: 1,
+        message: '本地复习记录已更新。',
+      };
+    }
   },
   
   // 删除卡片
   async delete(id: number): Promise<void> {
-    return apiRequest<void>(`/api/v1/cards/${id}`, { method: 'DELETE' });
+    try {
+      await apiRequest<void>(`/api/v1/cards/${id}`, { method: 'DELETE' });
+    } catch {
+      const cards = await getLocalCards();
+      await saveLocalCards(cards.filter((card) => card.id !== id));
+    }
   },
   
   // 获取卡片统计
@@ -442,7 +629,34 @@ export const PlansApi = {
     check_in?: CheckIn;
     motivational_message: string;
   }> {
-    return apiRequest('/api/v1/plans/today');
+    try {
+      return await apiRequest('/api/v1/plans/today');
+    } catch {
+      const cards = await getLocalCards();
+      const dueCount = cards.filter((card) => card.is_due).length;
+      const date = new Date().toISOString().split('T')[0];
+      return {
+        date,
+        total_cards: cards.length,
+        total_questions: 0,
+        plan: {
+          id: 1,
+          user_id: 1,
+          date,
+          cards_to_review: cards.map((card) => card.id),
+          questions_to_review: [],
+          cards_completed: 0,
+          questions_completed: 0,
+          status: 'active',
+          progress: Math.max(0, Math.round(((cards.length - dueCount) / Math.max(cards.length, 1)) * 100)),
+          total_items: Math.max(cards.length, 1),
+          completed_items: Math.max(cards.length - dueCount, 0),
+          started_at: new Date().toISOString(),
+        },
+        check_in: undefined,
+        motivational_message: dueCount > 0 ? `今日建议优先复习 ${dueCount} 张卡片。` : '你的计划已完成，继续保持节奏。',
+      };
+    }
   },
   
   // 获取本周计划
@@ -462,7 +676,24 @@ export const PlansApi = {
   
   // 生成今日计划
   async generatePlan(): Promise<ReviewPlan> {
-    return apiRequest<ReviewPlan>('/api/v1/plans/generate', { method: 'POST' });
+    try {
+      return await apiRequest<ReviewPlan>('/api/v1/plans/generate', { method: 'POST' });
+    } catch {
+      const cards = await getLocalCards();
+      return {
+        id: Date.now(),
+        user_id: 1,
+        date: new Date().toISOString().split('T')[0],
+        cards_to_review: cards.map((card) => card.id),
+        questions_to_review: [],
+        cards_completed: 0,
+        questions_completed: 0,
+        status: 'active',
+        progress: 0,
+        total_items: Math.max(cards.length, 1),
+        completed_items: 0,
+      };
+    }
   },
   
   // 开始执行计划
@@ -493,7 +724,23 @@ export const PlansApi = {
 export const LearningApi = {
   // 获取学习概览
   async getOverview(): Promise<LearningOverview> {
-    return apiRequest<LearningOverview>('/api/v1/learning/overview');
+    try {
+      return await apiRequest<LearningOverview>('/api/v1/learning/overview');
+    } catch {
+      const notes = await getLocalNotes();
+      const cards = await getLocalCards();
+      const dueCards = cards.filter((card) => card.is_due);
+      const masteryRate = cards.length > 0 ? Math.round(((cards.length - dueCards.length) / cards.length) * 100) : 0;
+      return {
+        cards_to_review_today: dueCards.length,
+        questions_to_review_today: 0,
+        streak_days: 0,
+        total_cards: cards.length,
+        total_wrong_questions: 0,
+        mastery_rate: masteryRate,
+        motivational_message: `你当前已经整理了 ${notes.length} 篇笔记，继续把知识卡片串起来。`,
+      };
+    }
   },
   
   // 获取本周统计

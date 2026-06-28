@@ -42,7 +42,7 @@ export default function GrowthDiaryScreen() {
   const [pProgress, setPProgress] = useState({ total: 0, completed: 0, percentage: 0 });
 
   // 动画
-  const switchAnim = useState(new Animated.Value(0))[0];
+  const [switchAnim, setSwitchAnim] = useState(new Animated.Value(0));
 
   useEffect(() => {
     loadData();

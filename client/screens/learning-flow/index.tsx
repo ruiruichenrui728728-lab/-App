@@ -21,6 +21,7 @@ import { ThemedText } from '../../components/ThemedText';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { LearningApi, CheckInApi } from '../../utils/learningApi';
+import { LearningCoach } from '../../components/study/LearningCoach';
 
 // ==================== 类型 ====================
 
@@ -43,6 +44,7 @@ export default function LearningFlowScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [showCoach, setShowCoach] = useState(false);
   const [stats, setStats] = useState<TodayStats>({
     cardsToReview: 0,
     questionsToReview: 0,
@@ -56,6 +58,10 @@ export default function LearningFlowScreen() {
   // ==================== 获取数据 ====================
 
   const fetchData = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
     try {
       const overview = await LearningApi.getOverview().catch(() => null);
       if (overview) {
@@ -270,6 +276,19 @@ export default function LearningFlowScreen() {
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      {/* AI 教练悬浮按钮 */}
+      <TouchableOpacity
+        style={[styles.coachButton, { backgroundColor: theme.primary }]}
+        onPress={() => setShowCoach(true)}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.coachButtonIcon}>🤖</Text>
+        <Text style={styles.coachButtonText}>AI 教练</Text>
+      </TouchableOpacity>
+
+      {/* AI 教练弹窗 */}
+      <LearningCoach visible={showCoach} onClose={() => setShowCoach(false)} />
     </ThemedView>
   );
 }
@@ -314,4 +333,28 @@ const styles = StyleSheet.create({
   },
   quickText: { fontSize: 15, fontWeight: '500' },
   bottomSpacer: { height: 100 },
+  coachButton: {
+    position: 'absolute',
+    bottom: 30,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 28,
+    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  coachButtonIcon: {
+    fontSize: 20,
+  },
+  coachButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

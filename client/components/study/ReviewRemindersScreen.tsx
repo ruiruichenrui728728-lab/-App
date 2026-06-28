@@ -32,7 +32,7 @@ const EBBINGHAUS_COLORS = {
 export const ReviewRemindersScreen: React.FC = () => {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { recordFeatureUsage } = useGuestMode();
+  const { recordFeatureUsage, isLoggedIn } = useGuestMode();
 
   const [reminders, setReminders] = useState<ReviewReminder[]>([]);
   const [todayReminders, setTodayReminders] = useState<ReviewReminder[]>([]);
@@ -60,6 +60,14 @@ export const ReviewRemindersScreen: React.FC = () => {
 
   // 加载数据
   const loadData = useCallback(async () => {
+    // 未登录时不加载历史数据
+    if (!isLoggedIn) {
+      setReminders([]);
+      setTodayReminders([]);
+      setStats({ totalReminders: 0, pendingReminders: 0, completedReminders: 0, todayReviews: 0, successRate: 0 });
+      return;
+    }
+
     const allReminders = await ReviewReminderStorage.getReminders();
     const today = await ReviewReminderStorage.getTodayReminders();
     const reviewStats = await ReviewReminderStorage.getReviewStats();
@@ -67,7 +75,7 @@ export const ReviewRemindersScreen: React.FC = () => {
     setReminders(allReminders);
     setTodayReminders(today);
     setStats(reviewStats);
-  }, []);
+  }, [isLoggedIn]);
 
   useFocusEffect(
     useCallback(() => {
@@ -144,6 +152,10 @@ export const ReviewRemindersScreen: React.FC = () => {
 
   // 添加复习任务
   const handleAddReminder = async () => {
+    if (!isLoggedIn) {
+      Alert.alert('提示', '请先登录后再添加复习任务');
+      return;
+    }
     if (!newTaskTitle.trim()) {
       Alert.alert('提示', '请输入任务名称');
       return;
@@ -178,6 +190,10 @@ export const ReviewRemindersScreen: React.FC = () => {
 
   // 保存学习内容
   const handleSaveContent = async () => {
+    if (!isLoggedIn) {
+      Alert.alert('提示', '请先登录后再保存');
+      return;
+    }
     if (!selectedReminder) return;
     
     const tasks = await TaskStorage.getTasks();
@@ -200,6 +216,10 @@ export const ReviewRemindersScreen: React.FC = () => {
 
   // 保存新添加的学习内容
   const handleSaveNewContent = async () => {
+    if (!isLoggedIn) {
+      Alert.alert('提示', '请先登录后再保存');
+      return;
+    }
     if (!selectedTaskForContent || !newContent.trim()) return;
     
     const tasks = await TaskStorage.getTasks();

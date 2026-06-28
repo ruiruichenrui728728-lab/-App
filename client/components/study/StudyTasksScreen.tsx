@@ -63,7 +63,7 @@ export const StudyTasksScreen: React.FC = () => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { recordFeatureUsage } = useGuestMode();
+  const { recordFeatureUsage, isLoggedIn } = useGuestMode();
 
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>(DEFAULT_SUBJECTS);
@@ -90,17 +90,23 @@ export const StudyTasksScreen: React.FC = () => {
 
   // 加载任务和科目
   const loadTasks = async () => {
+    if (!isLoggedIn) return;
     const loadedTasks = await TaskStorage.getTasks();
     setTasks(loadedTasks);
   };
 
   const loadSubjects = async () => {
+    if (!isLoggedIn) return;
     const loadedSubjects = await TaskStorage.getSubjects();
     setSubjects(loadedSubjects);
   };
 
   // 加载学习流数据
   const loadLearningStats = async () => {
+    if (!isLoggedIn) {
+      setLearningStatsLoading(false);
+      return;
+    }
     try {
       const overview = await LearningApi.getOverview();
       if (overview) {
