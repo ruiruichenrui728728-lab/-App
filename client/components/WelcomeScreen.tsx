@@ -128,16 +128,6 @@ export default function WelcomeScreen() {
           >
             <Text style={styles.primaryButtonText}>立即开启</Text>
           </TouchableOpacity>
-
-          {/* 副按钮 - 已有账号登录 */}
-          <TouchableOpacity
-            style={styles.secondaryButton}
-            onPress={() => router.replace('/auth')}
-            activeOpacity={0.85}
-          >
-            <FontAwesome6 name="sign-in-alt" size={15} color={COLORS.primaryDark} />
-            <Text style={styles.secondaryButtonText}>已有账号？去登录</Text>
-          </TouchableOpacity>
         </View>
       </Animated.View>
 
@@ -292,22 +282,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     letterSpacing: 0.5,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    paddingVertical: 15,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary + '50',
-  },
-  secondaryButtonText: {
-    color: COLORS.primaryDark,
-    fontSize: 16,
-    fontWeight: '600',
   },
 
   modalOverlay: {
