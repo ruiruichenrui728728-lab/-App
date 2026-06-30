@@ -15,6 +15,7 @@ import Toast from 'react-native-toast-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useSkin, PRESET_THEMES, DEFAULT_SKIN } from '@/contexts/SkinContext';
+import { useFontSize, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT } from '@/contexts/FontSizeContext';
 
 // 扩展预设主题
 const EXTENDED_PRESETS = [
@@ -25,18 +26,18 @@ const EXTENDED_PRESETS = [
   ...PRESET_THEMES.map(t => ({ ...t, type: 'preset' })),
 ];
 
-const FONT_SIZES = [
-  { value: 12, label: '小' },
-  { value: 14, label: '中' },
-  { value: 16, label: '大' },
-  { value: 18, label: '特大' },
-];
-
 const FONT_WEIGHTS = [
   { value: '400', label: '常规' },
   { value: '500', label: '中等' },
   { value: '600', label: '半粗' },
   { value: '700', label: '粗体' },
+];
+
+const FONT_SIZE_PRESETS = [
+  { value: 14, label: '小' },
+  { value: 16, label: '标准' },
+  { value: 18, label: '大' },
+  { value: 22, label: '特大' },
 ];
 
 const COLOR_PRESETS = [
@@ -49,13 +50,13 @@ const COLOR_PRESETS = [
 export default function ThemeSettingsScreen() {
   const router = useSafeRouter();
   const { skin, setPresetTheme, setCustomImage, setBlurRadius, setCustomColor, resetToDefault } = useSkin();
+  const { fontSize, setFontSize, resetFontSize } = useFontSize();
 
   const [previewMode, setPreviewMode] = useState<'preset' | 'custom'>(skin.type);
   const [customImageUri, setCustomImageUri] = useState<string | null>(skin.customImageUri);
   const [blurRadius, setLocalBlurRadius] = useState(skin.blurRadius);
   const [color1, setColor1] = useState(skin.customColors[0]);
   const [color2, setColor2] = useState(skin.customColors[1]);
-  const [fontSize, setFontSize] = useState(14);
   const [fontWeight, setFontWeight] = useState('400');
 
   useEffect(() => {
@@ -217,17 +218,77 @@ export default function ThemeSettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>🔤 字体设置</Text>
 
-          <View style={styles.fontRow}>
-            <Text style={styles.fontLabel}>字体大小</Text>
-            <View style={styles.fontOptions}>
-              {FONT_SIZES.map(f => (
-                <TouchableOpacity key={f.value} style={[styles.fontOption, fontSize === f.value && styles.fontOptionActive]} onPress={() => setFontSize(f.value)}>
-                  <Text style={[styles.fontOptionText, fontSize === f.value && styles.fontOptionTextActive]}>{f.label}</Text>
+          {/* 字体大小滑块 */}
+          <View style={styles.fontSizeSection}>
+            <View style={styles.fontSizeHeader}>
+              <Text style={styles.fontLabel}>字体大小</Text>
+              <Text style={styles.fontSizeValue}>{fontSize}px</Text>
+            </View>
+
+            {/* 预览 */}
+            <View style={styles.fontSizePreviewBox}>
+              <Text style={[styles.fontSizePreviewText, { fontSize }]}>
+                预览文字效果 Preview
+              </Text>
+            </View>
+
+            {/* 滑块 */}
+            <View style={styles.fontSliderContainer}>
+              <View style={styles.fontSliderTrackBg} />
+              <View style={[styles.fontSliderTrackFill, { width: `${((fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100}%` }]} />
+              {FONT_SIZE_PRESETS.map((item) => {
+                const dotPercent = ((item.value - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
+                const isActive = fontSize >= item.value;
+                return (
+                  <TouchableOpacity
+                    key={item.value}
+                    style={[
+                      styles.fontSliderDot,
+                      { left: `${dotPercent}%` },
+                      isActive && styles.fontSliderDotActive,
+                    ]}
+                    onPress={() => setFontSize(item.value)}
+                  />
+                );
+              })}
+              <View style={[styles.fontSliderThumb, { left: `${((fontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100}%` }]} />
+            </View>
+
+            {/* 步进和预设 */}
+            <View style={styles.fontSizeControls}>
+              <TouchableOpacity
+                style={styles.fontStepBtn}
+                onPress={() => setFontSize(Math.max(FONT_SIZE_MIN, fontSize - 1))}
+              >
+                <FontAwesome6 name="minus" size={13} color="#666" />
+              </TouchableOpacity>
+
+              {FONT_SIZE_PRESETS.map(p => (
+                <TouchableOpacity
+                  key={p.value}
+                  style={[styles.fontPresetBtn, fontSize === p.value && styles.fontPresetBtnActive]}
+                  onPress={() => setFontSize(p.value)}
+                >
+                  <Text style={[styles.fontPresetText, fontSize === p.value && styles.fontPresetTextActive]}>
+                    {p.label}
+                  </Text>
                 </TouchableOpacity>
               ))}
+
+              <TouchableOpacity
+                style={styles.fontStepBtn}
+                onPress={() => setFontSize(Math.min(FONT_SIZE_MAX, fontSize + 1))}
+              >
+                <FontAwesome6 name="plus" size={13} color="#666" />
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.fontResetBtn} onPress={resetFontSize}>
+                <FontAwesome6 name="rotate-left" size={12} color="#999" />
+              </TouchableOpacity>
             </View>
           </View>
 
+          {/* 字重 */}
           <View style={styles.fontRow}>
             <Text style={styles.fontLabel}>字重</Text>
             <View style={styles.fontOptions}>
@@ -314,6 +375,61 @@ const styles = StyleSheet.create({
   fontOptionActive: { backgroundColor: '#6366F1', borderColor: '#6366F1' },
   fontOptionText: { fontSize: 13, color: '#666' },
   fontOptionTextActive: { color: '#fff', fontWeight: '600' },
+
+  // 字体大小滑块样式
+  fontSizeSection: { marginBottom: 8 },
+  fontSizeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  fontSizeValue: { fontSize: 20, fontWeight: 'bold', color: '#6366F1' },
+  fontSizePreviewBox: {
+    backgroundColor: '#F9FAFB', borderRadius: 10, padding: 16,
+    alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: '#F0F0F0',
+  },
+  fontSizePreviewText: { color: '#333', fontWeight: '500' },
+  fontSliderContainer: {
+    height: 36, justifyContent: 'center', position: 'relative',
+    marginBottom: 14,
+  },
+  fontSliderTrackBg: {
+    position: 'absolute', left: 0, right: 0, height: 6,
+    backgroundColor: '#E8E8E8', borderRadius: 3,
+  },
+  fontSliderTrackFill: {
+    position: 'absolute', left: 0, height: 6, borderRadius: 3,
+    backgroundColor: '#6366F1',
+  },
+  fontSliderDot: {
+    position: 'absolute', top: 12, width: 12, height: 12,
+    borderRadius: 6, backgroundColor: '#D0D0D0',
+    borderWidth: 2, borderColor: '#FFF', marginLeft: -6, zIndex: 2,
+  },
+  fontSliderDotActive: { backgroundColor: '#6366F1', borderColor: '#6366F1' },
+  fontSliderThumb: {
+    position: 'absolute', top: 6, width: 24, height: 24,
+    borderRadius: 12, marginLeft: -12, zIndex: 3,
+    backgroundColor: '#6366F1', borderWidth: 3, borderColor: '#FFF',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2, shadowRadius: 4, elevation: 3,
+  },
+  fontSizeControls: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+  },
+  fontStepBtn: {
+    width: 32, height: 32, borderRadius: 16, backgroundColor: '#F5F5F5',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#E0E0E0',
+  },
+  fontPresetBtn: {
+    flex: 1, paddingVertical: 7, borderRadius: 8,
+    borderWidth: 1, borderColor: '#E0E0E0',
+    alignItems: 'center', backgroundColor: '#F8F8F8',
+  },
+  fontPresetBtnActive: { backgroundColor: '#6366F1' + '15', borderColor: '#6366F1' },
+  fontPresetText: { fontSize: 12, color: '#666' },
+  fontPresetTextActive: { color: '#6366F1', fontWeight: '600' },
+  fontResetBtn: {
+    width: 32, height: 32, borderRadius: 16, backgroundColor: '#F5F5F5',
+    alignItems: 'center', justifyContent: 'center',
+  },
 
   btnRow: { flexDirection: 'row', gap: 12, marginHorizontal: 16, marginTop: 20 },
   resetBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#FEE2E2' },

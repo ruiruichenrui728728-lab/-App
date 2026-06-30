@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize, FONT_SIZE_MIN, FONT_SIZE_MAX, FONT_SIZE_DEFAULT } from '@/contexts/FontSizeContext';
 import { useTranslation, LANGUAGES, Language } from '@/i18n';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,7 +18,6 @@ const SETTINGS_KEY = 'app_settings';
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
 const defaultSettings = {
-  fontSize: 'medium',
   themeMode: 'system',
   notificationEnabled: true,
   soundEnabled: true,
@@ -29,10 +29,14 @@ const defaultSettings = {
   aiSummaryNotify: true,
 };
 
-const FONT_SIZES = [
-  { value: 'small', labelKey: 'settings.fontSmall' },
-  { value: 'medium', labelKey: 'settings.fontMedium' },
-  { value: 'large', labelKey: 'settings.fontLarge' },
+const FONT_SIZE_LABELS = [
+  { value: 12, label: '12' },
+  { value: 14, label: '14' },
+  { value: 16, label: '16' },
+  { value: 18, label: '18' },
+  { value: 20, label: '20' },
+  { value: 22, label: '22' },
+  { value: 24, label: '24' },
 ];
 
 export default function SettingsScreen() {
@@ -41,11 +45,26 @@ export default function SettingsScreen() {
   const { palette } = useSkin();
   const { t, language, setLanguage, getNativeLanguageName } = useTranslation();
   const { logout, isAuthenticated } = useAuth();
+  const { fontSize: globalFontSize, setFontSize: setGlobalFontSize, resetFontSize } = useFontSize();
   const [settings, setSettings] = useState(defaultSettings);
   const [showFontSizeModal, setShowFontSizeModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [cacheSize] = useState('12.5 MB');
   const [appVersion] = useState('1.0.0');
+
+  // 滑块相关状态
+  const [sliderFontSize, setSliderFontSize] = useState(globalFontSize);
+
+  // 同步全局字体大小到滑块
+  useEffect(() => {
+    setSliderFontSize(globalFontSize);
+  }, [globalFontSize]);
+
+  // 计算滑块位置百分比
+  const sliderPercent = ((sliderFontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
+
+  // 计算滑块位置百分比
+  const sliderPercent = ((sliderFontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
 
   // API 配置
   const [showApiConfig, setShowApiConfig] = useState(false);
@@ -163,8 +182,8 @@ export default function SettingsScreen() {
               <Text style={styles.menuText}>字体大小</Text>
             </View>
             <View style={styles.menuRight}>
-              <Text style={[styles.menuValue, { color: palette.primary }]}>
-                {settings.fontSize === 'small' ? '小' : settings.fontSize === 'large' ? '大' : '中'}
+              <Text style={[styles.menuValue, { color: palette.primary, fontWeight: '600' }]}>
+                {globalFontSize}px
               </Text>
               <FontAwesome6 name="chevron-right" size={12} color="#CCC" />
             </View>
@@ -424,21 +443,130 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      {/* 字体大小弹窗 */}
+      {/* 字体大小弹窗 - 滑块拖动 */}
       <Modal visible={showFontSizeModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, styles.fontSizeModalContent]}>
             <Text style={styles.modalTitle}>字体大小</Text>
-            {FONT_SIZES.map(item => (
-              <TouchableOpacity key={item.value} style={[styles.modalOption, settings.fontSize === item.value && { backgroundColor: '#F5F3FF' }]}
-                onPress={() => { saveSettings({ ...settings, fontSize: item.value }); setShowFontSizeModal(false); }}>
-                <Text style={styles.modalOptionText}>{item.value === 'small' ? '小' : item.value === 'large' ? '大' : '中'}</Text>
-                {settings.fontSize === item.value && <FontAwesome6 name="check" size={16} color={palette.primary} />}
+
+            {/* 预览文本 */}
+            <View style={styles.fontSizePreview}>
+              <Text style={[styles.fontSizePreviewText, { fontSize: sliderFontSize }]}>
+                预览文字效果 Preview
+              </Text>
+            </View>
+
+            {/* 当前值显示 */}
+            <View style={styles.fontSizeValueRow}>
+              <Text style={styles.fontSizeValueLabel}>当前大小</Text>
+              <Text style={[styles.fontSizeValueNum, { color: palette.primary }]}>{sliderFontSize}px</Text>
+            </View>
+
+            {/* 自定义滑块 */}
+            <View style={styles.sliderContainer}>
+              <View style={styles.sliderTrack}>
+                {/* 轨道背景 */}
+                <View style={styles.sliderTrackBg} />
+                {/* 已填充轨道 */}
+                <View style={[styles.sliderTrackFill, { width: `${sliderPercent}%`, backgroundColor: palette.primary }]} />
+                {/* 刻度点 */}
+                {FONT_SIZE_LABELS.map((item) => {
+                  const dotPercent = ((item.value - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
+                  const isActive = sliderFontSize >= item.value;
+                  return (
+                    <TouchableOpacity
+                      key={item.value}
+                      style={[
+                        styles.sliderDot,
+                        { left: `${dotPercent}%` },
+                        isActive && { backgroundColor: palette.primary, borderColor: palette.primary },
+                      ]}
+                      onPress={() => {
+                        setSliderFontSize(item.value);
+                        setGlobalFontSize(item.value);
+                      }}
+                    />
+                  );
+                })}
+                {/* 拖动滑块 */}
+                <View
+                  style={[
+                    styles.sliderThumb,
+                    {
+                      left: `${sliderPercent}%`,
+                      backgroundColor: palette.primary,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* 步进按钮 */}
+            <View style={styles.stepperRow}>
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => {
+                  const newSize = Math.max(FONT_SIZE_MIN, sliderFontSize - 1);
+                  handleSliderChange(newSize);
+                  handleSliderComplete(newSize);
+                }}
+              >
+                <FontAwesome6 name="minus" size={14} color="#666" />
               </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={styles.modalCancel} onPress={() => setShowFontSizeModal(false)}>
-              <Text style={styles.modalCancelText}>取消</Text>
-            </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => {
+                  const newSize = Math.min(FONT_SIZE_MAX, sliderFontSize + 1);
+                  handleSliderChange(newSize);
+                  handleSliderComplete(newSize);
+                }}
+              >
+                <FontAwesome6 name="plus" size={14} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            {/* 快速预设 */}
+            <View style={styles.quickPresetRow}>
+              <TouchableOpacity
+                style={[styles.quickPresetBtn, sliderFontSize === 14 && { backgroundColor: palette.primary + '20', borderColor: palette.primary }]}
+                onPress={() => { setSliderFontSize(14); setGlobalFontSize(14); }}
+              >
+                <Text style={[styles.quickPresetText, sliderFontSize === 14 && { color: palette.primary, fontWeight: '600' }]}>小</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.quickPresetBtn, sliderFontSize === 16 && { backgroundColor: palette.primary + '20', borderColor: palette.primary }]}
+                onPress={() => { setSliderFontSize(16); setGlobalFontSize(16); }}
+              >
+                <Text style={[styles.quickPresetText, sliderFontSize === 16 && { color: palette.primary, fontWeight: '600' }]}>标准</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.quickPresetBtn, sliderFontSize === 18 && { backgroundColor: palette.primary + '20', borderColor: palette.primary }]}
+                onPress={() => { setSliderFontSize(18); setGlobalFontSize(18); }}
+              >
+                <Text style={[styles.quickPresetText, sliderFontSize === 18 && { color: palette.primary, fontWeight: '600' }]}>大</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.quickPresetBtn, sliderFontSize === 22 && { backgroundColor: palette.primary + '20', borderColor: palette.primary }]}
+                onPress={() => { setSliderFontSize(22); setGlobalFontSize(22); }}
+              >
+                <Text style={[styles.quickPresetText, sliderFontSize === 22 && { color: palette.primary, fontWeight: '600' }]}>特大</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 底部按钮 */}
+            <View style={styles.fontSizeModalBtns}>
+              <TouchableOpacity style={styles.resetFontBtn} onPress={() => { resetFontSize(); setSliderFontSize(FONT_SIZE_DEFAULT); }}>
+                <FontAwesome6 name="rotate-left" size={13} color="#999" />
+                <Text style={styles.resetFontText}>恢复默认</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmFontBtn, { backgroundColor: palette.primary }]}
+                onPress={() => setShowFontSizeModal(false)}
+              >
+                <Text style={styles.confirmFontText}>确定</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -517,4 +645,80 @@ const styles = StyleSheet.create({
     paddingVertical: 14, paddingHorizontal: 12, borderRadius: 8, marginBottom: 4,
   },
   modalOptionText: { fontSize: 15, color: '#333' },
+
+  // 字体大小弹窗样式
+  fontSizeModalContent: { padding: 24 },
+  fontSizePreview: {
+    backgroundColor: '#F9FAFB', borderRadius: 12, padding: 20,
+    alignItems: 'center', marginBottom: 16, borderWidth: 1, borderColor: '#F0F0F0',
+  },
+  fontSizePreviewText: { color: '#333', fontWeight: '500' },
+  fontSizeValueRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    marginBottom: 16,
+  },
+  fontSizeValueLabel: { fontSize: 14, color: '#999' },
+  fontSizeValueNum: { fontSize: 24, fontWeight: 'bold' },
+
+  // 滑块样式
+  sliderContainer: { paddingHorizontal: 8, marginBottom: 12 },
+  sliderTrack: {
+    height: 40, justifyContent: 'center', position: 'relative',
+  },
+  sliderTrackBg: {
+    position: 'absolute', left: 0, right: 0, height: 6,
+    backgroundColor: '#E8E8E8', borderRadius: 3,
+  },
+  sliderTrackFill: {
+    position: 'absolute', left: 0, height: 6, borderRadius: 3,
+  },
+  sliderDot: {
+    position: 'absolute', top: 14, width: 12, height: 12,
+    borderRadius: 6, backgroundColor: '#D0D0D0',
+    borderWidth: 2, borderColor: '#FFF',
+    marginLeft: -6, zIndex: 2,
+  },
+  sliderThumb: {
+    position: 'absolute', top: 8, width: 24, height: 24,
+    borderRadius: 12, marginLeft: -12, zIndex: 3,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2, shadowRadius: 4, elevation: 3,
+    borderWidth: 3, borderColor: '#FFF',
+  },
+
+  // 步进按钮
+  stepperRow: {
+    flexDirection: 'row', justifyContent: 'center', gap: 24, marginBottom: 14,
+  },
+  stepperBtn: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: '#F5F5F5',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: '#E0E0E0',
+  },
+
+  // 快速预设
+  quickPresetRow: {
+    flexDirection: 'row', gap: 8, marginBottom: 20,
+  },
+  quickPresetBtn: {
+    flex: 1, paddingVertical: 10, borderRadius: 10,
+    borderWidth: 1.5, borderColor: '#E0E0E0',
+    alignItems: 'center', backgroundColor: '#F8F8F8',
+  },
+  quickPresetText: { fontSize: 14, color: '#666' },
+
+  // 底部按钮
+  fontSizeModalBtns: {
+    flexDirection: 'row', gap: 12,
+  },
+  resetFontBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingVertical: 12, borderRadius: 10,
+    backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#E0E0E0',
+  },
+  resetFontText: { fontSize: 14, color: '#999' },
+  confirmFontBtn: {
+    flex: 1, paddingVertical: 12, borderRadius: 10, alignItems: 'center',
+  },
+  confirmFontText: { fontSize: 15, color: '#FFF', fontWeight: '600' },
 });

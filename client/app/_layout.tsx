@@ -9,6 +9,7 @@ import LoginPromptModal from '@/components/LoginPromptModal';
 import { ColorSchemeProvider } from '@/hooks/useColorScheme';
 import { LanguageProvider } from '@/i18n';
 import { SkinProvider } from '@/contexts/SkinContext';
+import { FontSizeProvider } from '@/contexts/FontSizeContext';
 
 LogBox.ignoreLogs([
   "TurboModuleRegistry.getEnforcing(...): 'RNMapsAirModule' could not be found",
@@ -47,6 +48,7 @@ export default function RootLayout() {
         <ColorSchemeProvider>
           <LanguageProvider>
             <SkinProvider>
+              <FontSizeProvider>
               <GestureHandlerRootView style={{ flex: 1 }}>
                 <StatusBar style="dark"></StatusBar>
                 <Stack 
@@ -79,6 +81,7 @@ export default function RootLayout() {
                 {/* 登录提示弹窗 */}
                 <LoginPromptModal />
               </GestureHandlerRootView>
+              </FontSizeProvider>
             </SkinProvider>
           </LanguageProvider>
         </ColorSchemeProvider>
