@@ -20,6 +20,8 @@ from routes.auth import router as auth_router
 from routes.records import router as records_router
 from routes.cards import router as cards_router
 from routes.learning import router as learning_router
+from routes.ai_settings import router as ai_settings_router
+from routes.backup import router as backup_router
 
 settings = get_settings()
 
@@ -29,6 +31,10 @@ async def lifespan(app: FastAPI):
     """应用生命周期"""
     # 启动时：确保数据库表和上传目录存在
     create_tables()
+    from routes.ai_settings import init_table as init_ai_settings_table
+    from routes.backup import init_table as init_backup_table
+    init_ai_settings_table()
+    init_backup_table()
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     yield
     # 关闭时清理
@@ -58,6 +64,8 @@ app.include_router(auth_router)
 app.include_router(records_router)
 app.include_router(cards_router)
 app.include_router(learning_router)
+app.include_router(ai_settings_router)
+app.include_router(backup_router)
 
 # 静态文件服务
 if os.path.isdir(settings.UPLOAD_DIR):

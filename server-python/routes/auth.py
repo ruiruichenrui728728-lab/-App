@@ -16,14 +16,15 @@ settings = get_settings()
 # ============ 请求体 ============
 class RegisterRequest(BaseModel):
     username: str
-    email: str
+    email: str = ""          # 允许空，后端兜底为 phone@phone.local
     password: str
     phone: str = ""
 
 
 class LoginRequest(BaseModel):
-    email: str
+    email: str = ""          # 兼容手机号 / 邮箱登录
     password: str
+    phone: str = ""          # 兼容手机号登录
 
 
 class SocialAuthRequest(BaseModel):
@@ -91,14 +92,21 @@ def user_to_response(row) -> dict:
 @router.post("/register")
 async def register(req: RegisterRequest):
     """用户注册"""
-    if not req.email or not req.password or not req.username:
-        return {"success": False, "message": "请填写所有必填字段"}
+    if not req.password or not req.username:
+        return {"success": False, "message": "请填写用户名和密码"}
+
+    # email / phone 至少有一项
+    if not req.email and not req.phone:
+        return {"success": False, "message": "请填写邮箱或手机号（至少填一项）"}
+
+    # 邮箱缺省时用手机号兜底，保证 SQLite NOT NULL 约束
+    final_email = req.email.strip() or f"{req.phone}@phone.local"
 
     conn = get_connection()
     cursor = conn.cursor()
 
     # 检查邮箱是否已注册
-    cursor.execute("SELECT id FROM users WHERE email = ?", (req.email,))
+    cursor.execute("SELECT id FROM users WHERE email = ?", (final_email,))
     if cursor.fetchone():
         conn.close()
         return {"success": False, "message": "该邮箱已被注册"}
@@ -106,7 +114,7 @@ async def register(req: RegisterRequest):
     pw_hash = hash_password(req.password)
     cursor.execute(
         "INSERT INTO users (email, password_hash, nickname, phone) VALUES (?, ?, ?, ?)",
-        (req.email, pw_hash, req.username, req.phone or ""),
+        (final_email, pw_hash, req.username, req.phone or ""),
     )
     conn.commit()
     user_id = cursor.lastrowid
@@ -126,10 +134,16 @@ async def register(req: RegisterRequest):
 
 @router.post("/login")
 async def login(req: LoginRequest):
-    """用户登录"""
+    """用户登录（支持邮箱或手机号）"""
+    if not req.password or (not req.email and not req.phone):
+        return {"success": False, "message": "请输入邮箱/手机号和密码"}
+
+    # 兼容手机号登录：拼成与注册时一致的兜底 email
+    lookup_email = req.email.strip() or f"{req.phone}@phone.local"
+
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ?", (req.email,))
+    cursor.execute("SELECT * FROM users WHERE email = ?", (lookup_email,))
     user = cursor.fetchone()
     conn.close()
 

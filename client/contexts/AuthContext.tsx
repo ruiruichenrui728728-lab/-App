@@ -154,12 +154,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     phone?: string
   ): Promise<boolean> => {
     try {
+      // 只在有值时才发送对应字段，避免后端收到空串导致 422
+      const body: Record<string, string> = { username, password };
+      if (email && email.trim()) body.email = email.trim();
+      if (phone && phone.trim()) body.phone = phone.trim();
+
       const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, email, password, phone }),
+        body: JSON.stringify(body),
       });
 
       const data: RegisterResponse = await response.json();
