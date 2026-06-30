@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,21 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { useTheme } from '@/hooks/useTheme';
 import { useSkin } from '@/contexts/SkinContext';
+import { DailyPlanStorage, DailyPlan } from '@/utils/dailyPlanStorage';
+import {
+  SeedTreeStorage,
+  SeedTreeState,
+  claimCheckInSeeds,
+  waterTree,
+  getTodaySeedStatus,
+  getTreeLevelInfo,
+  getTreeProgressPercent,
+  TREE_LEVELS,
+} from '@/utils/seedTreeStorage';
+import { CheckInStorage } from '@/utils/checkInStorage';
+import dayjs from 'dayjs';
+
+
 
 // ==================== 设计稿配色 ====================
 const C = {
@@ -157,24 +172,104 @@ function WebHomeLayout() {
   const router = useSafeRouter();
   const [askText, setAskText] = useState('');
 
-  // === 今日打卡·续火花 ===
-  const streakDays = 7;
+  // === 今日打卡·收种子 ===
+  const [streakDays, setStreakDays] = useState(0);
+  const [claimedToday, setClaimedToday] = useState(false);
+  const [seedCount, setSeedCount] = useState(0);
+  const [waterDropCount, setWaterDropCount] = useState(0);
+  const [completedFlags, setCompletedFlags] = useState<boolean[]>([false, false, false, false, false, false, false]);
   const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '今天'];
-  // 0-5 已完成（火焰色），6 为今天（高亮圆形）
-  const completedFlags = [true, true, true, true, true, true, true];
 
   // === 学习能量·种小树 ===
-  const learnedMinutes = 120;
-  const targetMinutes = 180;
-  const waterDrops = 6;
+  const [treeState, setTreeState] = useState<SeedTreeState | null>(null);
+  const [learnedMinutes, setLearnedMinutes] = useState(120);
+  const [targetMinutes] = useState(180);
+  const treeLevelInfo = treeState ? getTreeLevelInfo(treeState.treeLevel) : TREE_LEVELS[0];
+  const treeProgressPercent = treeState ? getTreeProgressPercent(treeState) : 0;
 
-  // === 今日计划 ===
-  const todayPlans = [
-    { time: '09:00~11:00', title: '高数复习（第一章）', tag: '专注学习', status: 'done', color: '#FF6B8A' },
-    { time: '14:00~15:00', title: '英语词汇学习 50 个', tag: '进行中', status: 'doing', color: '#5EA9FF' },
-    { time: '19:00~20:30', title: '线代例题 20 题', tag: '待开始', status: 'todo', color: '#63C96A' },
-    { time: '21:00~21:30', title: '复习今日笔记', tag: '待开始', status: 'todo', color: '#FFB84D' },
-  ];
+  const loadSeedTreeData = async () => {
+    const status = await getTodaySeedStatus();
+    setStreakDays(status.streakDays);
+    setClaimedToday(status.claimedToday);
+    setSeedCount(status.seeds);
+    setWaterDropCount(status.waterDrops);
+
+    const state = await SeedTreeStorage.getState();
+    setTreeState(state);
+
+    // 根据真实打卡记录计算本周完成情况（周一到今天）
+    const calendar = await CheckInStorage.getCheckInCalendar();
+    const today = dayjs();
+    const monday = today.startOf('week').add(1, 'day'); // 周一
+    const flags = weekDays.map((_, i) => {
+      const date = monday.add(i, 'day').format('YYYY-MM-DD');
+      return calendar.has(date);
+    });
+    setCompletedFlags(flags);
+  };
+
+  const handleClaimSeeds = async () => {
+    const result = await claimCheckInSeeds();
+    if (result.earned > 0) {
+      setStreakDays(result.streakDays);
+      setClaimedToday(true);
+      setSeedCount(result.state.seeds);
+      setWaterDropCount(result.state.waterDrops);
+      setTreeState(result.state);
+      // 刷新今日标记
+      const flags = [...completedFlags];
+      flags[6] = true;
+      setCompletedFlags(flags);
+    }
+  };
+
+  const handleWaterTree = async () => {
+    const result = await waterTree();
+    if (result.success) {
+      const state = await SeedTreeStorage.getState();
+      setTreeState(state);
+      setWaterDropCount(state.waterDrops);
+    }
+  };
+
+  // === 今日计划（从统一计划数据源读取） ===
+  const [todayPlan, setTodayPlan] = useState<DailyPlan | null>(null);
+
+  const loadTodayPlan = async () => {
+    const plan = await DailyPlanStorage.getTodayPlan();
+    setTodayPlan(plan);
+  };
+
+  useEffect(() => {
+    loadSeedTreeData();
+    loadTodayPlan();
+  }, []);
+
+
+  const getPlanStatus = (item: DailyPlan['items'][number]) => {
+    if (item.completed) return { status: 'done' as const, tag: '已完成' };
+
+    let status: 'doing' | 'todo' = 'todo';
+    let tag = '待开始';
+
+    if (item.timeSlot) {
+      const [start, end] = item.timeSlot.split('-');
+      if (start && end) {
+        const [startH, startM] = start.split(':').map(Number);
+        const [endH, endM] = end.split(':').map(Number);
+        const startMin = startH * 60 + (startM || 0);
+        const endMin = endH * 60 + (endM || 0);
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        if (nowMin >= startMin && nowMin <= endMin) {
+          status = 'doing';
+          tag = '进行中';
+        }
+      }
+    }
+
+    return { status, tag };
+  };
 
   // === 四大场景 ===
   const scenes = [
@@ -216,61 +311,77 @@ function WebHomeLayout() {
             <Ionicons name="calendar-clear-outline" size={20} color="#666" />
           </TouchableOpacity>
           <View style={webStyles.streakPill}>
-            <Text style={webStyles.streakEmoji}>🔥</Text>
-            <ThemedText style={webStyles.streakText}>连续学习 7 天</ThemedText>
+            <Text style={webStyles.streakEmoji}>🌱</Text>
+            <ThemedText style={webStyles.streakText}>连续学习 {streakDays} 天</ThemedText>
           </View>
         </View>
       </View>
 
       {/* ===== 第一行：今日打卡 + 学习能量 ===== */}
       <View style={webStyles.row}>
-        {/* 🔥 今日打卡·续火花 */}
+        {/* 🌱 今日打卡·收种子 */}
         <View style={[webStyles.card, webStyles.streakCard]}>
           <View style={webStyles.cardHeader}>
             <View style={webStyles.cardTitleRow}>
-              <Text style={webStyles.cardIconEmoji}>🔥</Text>
-              <ThemedText style={webStyles.cardTitle}>今日打卡·续火花</ThemedText>
+              <Text style={webStyles.cardIconEmoji}>🌱</Text>
+              <ThemedText style={webStyles.cardTitle}>今日打卡·收种子</ThemedText>
               <View style={webStyles.infoDot}><Text style={webStyles.infoDotText}>i</Text></View>
             </View>
             <TouchableOpacity><ThemedText style={webStyles.cardMore}>打卡日历 &gt;</ThemedText></TouchableOpacity>
           </View>
 
-          <View style={webStyles.flameRow}>
-            {weekDays.map((d, i) => (
-              <View key={d} style={webStyles.flameItem}>
-                <View style={[
-                  webStyles.flameCircle,
-                  i === 6 && webStyles.flameCircleToday,
-                  completedFlags[i] && i !== 6 && webStyles.flameCircleDone,
-                ]}>
-                  <Text style={[
-                    webStyles.flameEmoji,
-                    i === 6 ? webStyles.flameEmojiToday : (completedFlags[i] ? webStyles.flameEmojiDone : webStyles.flameEmojiOff)
-                  ]}>🔥</Text>
+          <View style={webStyles.seedRow}>
+            {weekDays.map((d, i) => {
+              const isToday = i === 6;
+              const done = completedFlags[i];
+              return (
+                <View key={d} style={webStyles.seedItem}>
+                  <View style={[
+                    webStyles.seedCircle,
+                    isToday && webStyles.seedCircleToday,
+                    done && !isToday && webStyles.seedCircleDone,
+                  ]}>
+                    <Text style={[
+                      webStyles.seedEmoji,
+                      isToday ? webStyles.seedEmojiToday : (done ? webStyles.seedEmojiDone : webStyles.seedEmojiOff)
+                    ]}>
+                      {isToday ? (claimedToday ? '🌱' : '🌰') : (done ? '🌱' : '·')}
+                    </Text>
+                    {isToday && !claimedToday && (
+                      <View style={webStyles.seedDot} />
+                    )}
+                  </View>
+                  <ThemedText style={[
+                    webStyles.seedLabel,
+                    isToday && webStyles.seedLabelToday,
+                  ]}>{d}</ThemedText>
                 </View>
-                <ThemedText style={[
-                  webStyles.flameLabel,
-                  i === 6 && webStyles.flameLabelToday,
-                ]}>{d}</ThemedText>
-              </View>
-            ))}
+              );
+            })}
           </View>
 
           <ThemedText style={webStyles.streakTip}>
-            已连续学习 <Text style={webStyles.streakDaysText}>7 天</Text>，超越了 <Text style={webStyles.streakPctText}>85%</Text> 的同学！
+            已连续学习 <Text style={webStyles.streakDaysText}>{streakDays} 天</Text>，累计收获 <Text style={webStyles.streakDaysText}>{seedCount}</Text> 颗种子
           </ThemedText>
-          <ThemedText style={webStyles.streakSubTip}>坚持就是胜利，继续加油哦～</ThemedText>
+          <ThemedText style={webStyles.streakSubTip}>10 颗种子 = 1 次浇水，让小树快快长大～</ThemedText>
 
-          <TouchableOpacity style={webStyles.streakBtn} activeOpacity={0.85} onPress={() => router.push('/study-room')}>
-            <ThemedText style={webStyles.streakBtnText}>去学习，点亮今天的火花！</ThemedText>
+          <TouchableOpacity
+            style={[webStyles.streakBtn, claimedToday && { backgroundColor: '#A7F3D0' }]}
+            activeOpacity={0.85}
+            onPress={handleClaimSeeds}
+            disabled={claimedToday}
+          >
+            <ThemedText style={webStyles.streakBtnText}>
+              {claimedToday ? '今日种子已领取' : '去学习，领取今日种子！'}
+            </ThemedText>
           </TouchableOpacity>
         </View>
 
-        {/* 🌱 学习能量·种小树 */}
+        {/* 🌳 学习能量·种小树 */}
         <View style={[webStyles.card, webStyles.treeCard]}>
           <View style={webStyles.cardHeader}>
             <View style={webStyles.cardTitleRow}>
-              <Text style={webStyles.cardIconEmoji}>🌱</Text>
+              <Text style={webStyles.cardIconEmoji}>🌳</Text>
               <ThemedText style={webStyles.cardTitle}>学习能量·种小树</ThemedText>
               <View style={webStyles.infoDot}><Text style={webStyles.infoDotText}>i</Text></View>
             </View>
@@ -281,15 +392,15 @@ function WebHomeLayout() {
             {/* 左侧树苗插图 */}
             <View style={webStyles.treeLeft}>
               <View style={webStyles.treeIllustration}>
-                <Text style={webStyles.treeEmoji}>🌳</Text>
+                <Text style={webStyles.treeEmoji}>{treeLevelInfo.emoji}</Text>
               </View>
               <View style={webStyles.treeLvBadge}>
-                <ThemedText style={webStyles.treeLvText}>Lv.3</ThemedText>
-                <ThemedText style={webStyles.treeLvName}>小树苗</ThemedText>
+                <ThemedText style={webStyles.treeLvText}>Lv.{treeState?.treeLevel || 1}</ThemedText>
+                <ThemedText style={webStyles.treeLvName}>{treeLevelInfo.name}</ThemedText>
               </View>
               <View style={webStyles.waterDrop}>
                 <Text style={webStyles.waterEmoji}>💧</Text>
-                <ThemedText style={webStyles.waterText}>+100g</ThemedText>
+                <ThemedText style={webStyles.waterText}>{waterDropCount}</ThemedText>
               </View>
             </View>
 
@@ -299,20 +410,27 @@ function WebHomeLayout() {
                 今日已学习 <Text style={webStyles.treeTimeNum}>{learnedMinutes}</Text> 分钟
               </ThemedText>
               <ThemedText style={webStyles.treeTimeText}>
-                还需 <Text style={webStyles.treeTimeNum}>{targetMinutes - learnedMinutes}</Text> 分钟可浇水
+                还需 <Text style={webStyles.treeTimeNum}>{Math.max(0, targetMinutes - learnedMinutes)}</Text> 分钟可再获种子
               </ThemedText>
 
               <View style={webStyles.treeProgressOuter}>
-                <View style={[webStyles.treeProgressInner, { width: `${(learnedMinutes / targetMinutes) * 100}%` }]} />
+                <View style={[webStyles.treeProgressInner, { width: `${treeProgressPercent}%` }]} />
               </View>
-              <ThemedText style={webStyles.treeProgressLabel}>{learnedMinutes} / {targetMinutes} 分钟</ThemedText>
+              <ThemedText style={webStyles.treeProgressLabel}>{treeLevelInfo.desc}</ThemedText>
 
               <ThemedText style={webStyles.treeWaterText}>
-                累计浇水 <Text style={webStyles.treeWaterNum}>{waterDrops}</Text> 次，树苗长大啦！
+                已有 <Text style={webStyles.treeWaterNum}>{waterDropCount}</Text> 滴水，可用来浇水升级
               </ThemedText>
 
-              <TouchableOpacity style={webStyles.treeBtn} activeOpacity={0.85} onPress={() => router.push('/study-room')}>
-                <ThemedText style={webStyles.treeBtnText}>去学习，获能量</ThemedText>
+              <TouchableOpacity
+                style={[webStyles.treeBtn, waterDropCount <= 0 && { backgroundColor: '#D1D5DB' }]}
+                activeOpacity={0.85}
+                onPress={handleWaterTree}
+                disabled={waterDropCount <= 0}
+              >
+                <ThemedText style={webStyles.treeBtnText}>
+                  {waterDropCount > 0 ? '💧 给小树浇水' : '水滴不足，先去打卡'}
+                </ThemedText>
               </TouchableOpacity>
             </View>
           </View>
@@ -328,39 +446,52 @@ function WebHomeLayout() {
               <Text style={webStyles.cardIconEmoji}>📋</Text>
               <ThemedText style={webStyles.cardTitle}>今日计划</ThemedText>
             </View>
-            <TouchableOpacity><ThemedText style={webStyles.cardMore}>查看全部 &gt;</ThemedText></TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/study-room')}><ThemedText style={webStyles.cardMore}>查看全部 &gt;</ThemedText></TouchableOpacity>
+
           </View>
 
-          {todayPlans.map((p, i) => (
-            <View key={i} style={[webStyles.planItem, i === todayPlans.length - 1 && webStyles.planItemLast]}>
-              <View style={[webStyles.planDot, { backgroundColor: p.color }]} />
-              <ThemedText style={webStyles.planTimeText}>{p.time}</ThemedText>
-              <ThemedText style={webStyles.planTitle}>{p.title}</ThemedText>
-              <View style={[
-                webStyles.planTag,
-                p.status === 'done' && webStyles.planTagDone,
-                p.status === 'doing' && webStyles.planTagDoing,
-                p.status === 'todo' && webStyles.planTagTodo,
-              ]}>
-                <ThemedText style={[
-                  webStyles.planTagText,
-                  p.status === 'done' && webStyles.planTagTextDone,
-                  p.status === 'doing' && webStyles.planTagTextDoing,
-                  p.status === 'todo' && webStyles.planTagTextTodo,
-                ]}>{p.tag}</ThemedText>
-              </View>
-              {p.status === 'done' ? (
-                <Ionicons name="checkmark-circle" size={22} color="#63C96A" />
-              ) : (
-                <View style={webStyles.planCheckEmpty} />
-              )}
+          {todayPlan && todayPlan.items.length > 0 ? (
+            todayPlan.items.map((item, i) => {
+              const { status, tag } = getPlanStatus(item);
+              const dotColors = ['#FF6B8A', '#5EA9FF', '#63C96A', '#FFB84D', '#8B6DFF', '#F59E0B'];
+              const color = dotColors[i % dotColors.length];
+              return (
+                <View key={item.id} style={[webStyles.planItem, i === todayPlan.items.length - 1 && webStyles.planItemLast]}>
+                  <View style={[webStyles.planDot, { backgroundColor: color }]} />
+                  <ThemedText style={webStyles.planTimeText}>{item.timeSlot || '全天'}</ThemedText>
+                  <ThemedText style={webStyles.planTitle}>{item.title}</ThemedText>
+                  <View style={[
+                    webStyles.planTag,
+                    status === 'done' && webStyles.planTagDone,
+                    status === 'doing' && webStyles.planTagDoing,
+                    status === 'todo' && webStyles.planTagTodo,
+                  ]}>
+                    <ThemedText style={[
+                      webStyles.planTagText,
+                      status === 'done' && webStyles.planTagTextDone,
+                      status === 'doing' && webStyles.planTagTextDoing,
+                      status === 'todo' && webStyles.planTagTextTodo,
+                    ]}>{tag}</ThemedText>
+                  </View>
+                  {status === 'done' ? (
+                    <Ionicons name="checkmark-circle" size={22} color="#63C96A" />
+                  ) : (
+                    <View style={webStyles.planCheckEmpty} />
+                  )}
+                </View>
+              );
+            })
+          ) : (
+            <View style={webStyles.emptyPlanHint}>
+              <ThemedText style={webStyles.emptyPlanText}>还没有今日计划，去添加一个吧～</ThemedText>
             </View>
-          ))}
+          )}
 
-          <TouchableOpacity style={webStyles.addPlanRow} activeOpacity={0.7}>
+          <TouchableOpacity style={webStyles.addPlanRow} activeOpacity={0.7} onPress={() => router.push('/growth/plan-import')}>
             <Ionicons name="add" size={16} color="#8B5A1A" />
             <ThemedText style={webStyles.addPlanText}>添加计划</ThemedText>
           </TouchableOpacity>
+
         </View>
 
         {/* 🎯 四大学习场景 */}
@@ -505,7 +636,7 @@ function MobileHomeLayout() {
             <ThemedText style={mStyles.welcomeSub}>今天也要元气满满地学习哦！</ThemedText>
           </View>
         </View>
-        <View style={{ marginBottom: 18 }}>
+        <View style={{ marginBottom: 10 }}>
           <SearchBar value={searchText} onChangeText={setSearchText} />
         </View>
 
@@ -515,13 +646,13 @@ function MobileHomeLayout() {
             <ThemedText style={mStyles.heroTitle}>StudyMate</ThemedText>
             <ThemedText style={mStyles.heroTagline}>你的专属学习伙伴</ThemedText>
             <View style={mStyles.heroTags}>
-              <View style={mStyles.heroTag}><Ionicons name="flash" size={14} color={C.warmYellow} /><ThemedText style={mStyles.heroTagText}>高效学习</ThemedText></View>
-              <View style={mStyles.heroTag}><Ionicons name="heart" size={14} color="#FF6B8A" /><ThemedText style={mStyles.heroTagText}>AI智能陪伴</ThemedText></View>
-              <View style={mStyles.heroTag}><Ionicons name="star" size={14} color="#FFB84D" /><ThemedText style={mStyles.heroTagText}>共同成长</ThemedText></View>
+              <View style={mStyles.heroTag}><Ionicons name="flash" size={10} color={C.warmYellow} /><ThemedText style={mStyles.heroTagText}>高效学习</ThemedText></View>
+              <View style={mStyles.heroTag}><Ionicons name="heart" size={10} color="#FF6B8A" /><ThemedText style={mStyles.heroTagText}>AI智能陪伴</ThemedText></View>
+              <View style={mStyles.heroTag}><Ionicons name="star" size={10} color="#FFB84D" /><ThemedText style={mStyles.heroTagText}>共同成长</ThemedText></View>
             </View>
             <TouchableOpacity style={mStyles.heroBtn} onPress={() => router.push('/meeting-record')} activeOpacity={0.8}>
               <ThemedText style={mStyles.heroBtnText}>开始学习</ThemedText>
-              <Ionicons name="arrow-forward" size={18} color="#FFF" style={{ marginLeft: 6 }} />
+              <Ionicons name="arrow-forward" size={14} color="#FFF" style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           </View>
           <View style={mStyles.heroRight}>
@@ -540,15 +671,15 @@ function MobileHomeLayout() {
             <ThemedText style={[mStyles.cardTagText, { color: mainCards[0].color }]}>{mainCards[0].tag}</ThemedText>
           </View>
           <View style={[mStyles.fIconLg, { backgroundColor: mainCards[0].color + '20' }]}>
-            <FontAwesome6 name={mainCards[0].icon} size={32} color={mainCards[0].color} />
+            <FontAwesome6 name={mainCards[0].icon} size={24} color={mainCards[0].color} />
           </View>
           <View style={{ flex: 1 }}>
             <ThemedText style={mStyles.fTitleLg}>{mainCards[0].title}</ThemedText>
             <ThemedText style={mStyles.fSubLg}>{mainCards[0].subtitle}</ThemedText>
-            <View style={mStyles.fBtn}>
-              <ThemedText style={[mStyles.fBtnText, { color: mainCards[0].color }]}>{mainCards[0].btnText}</ThemedText>
-              <Ionicons name="arrow-forward" size={16} color={mainCards[0].color} style={{ marginLeft: 4 }} />
-            </View>
+              <View style={mStyles.fBtn}>
+                <ThemedText style={[mStyles.fBtnText, { color: mainCards[0].color }]}>{mainCards[0].btnText}</ThemedText>
+                <Ionicons name="arrow-forward" size={12} color={mainCards[0].color} style={{ marginLeft: 3 }} />
+              </View>
           </View>
         </TouchableOpacity>
 
@@ -560,13 +691,13 @@ function MobileHomeLayout() {
                 <ThemedText style={[mStyles.cardTagTextSm, { color: card.color }]}>{card.tag}</ThemedText>
               </View>
               <View style={[mStyles.fIconSm, { backgroundColor: card.color + '20' }]}>
-                <FontAwesome6 name={card.icon} size={24} color={card.color} />
+                <FontAwesome6 name={card.icon} size={18} color={card.color} />
               </View>
               <ThemedText style={mStyles.fTitleSm}>{card.title}</ThemedText>
               <ThemedText style={mStyles.fSubSm} numberOfLines={2}>{card.subtitle}</ThemedText>
               <View style={mStyles.fBtn}>
                 <ThemedText style={[mStyles.fBtnText, { color: card.color }]}>{card.btnText}</ThemedText>
-                <Ionicons name="arrow-forward" size={14} color={card.color} style={{ marginLeft: 3 }} />
+                <Ionicons name="arrow-forward" size={11} color={card.color} style={{ marginLeft: 2 }} />
               </View>
             </TouchableOpacity>
           ))}
@@ -623,7 +754,7 @@ function MobileHomeLayout() {
         {/* 今日计划 */}
         <View style={mStyles.sectionHeader}>
           <ThemedText style={mStyles.sectionTitleSm}>今日计划</ThemedText>
-          <Ionicons name="add-circle-outline" size={22} color={C.warmYellow} />
+          <Ionicons name="add-circle-outline" size={16} color={C.warmYellow} />
         </View>
         <View style={mStyles.planCard}>
           {[
@@ -637,7 +768,7 @@ function MobileHomeLayout() {
                 <ThemedText style={mStyles.planTitle}>{plan.title}</ThemedText>
                 <ThemedText style={mStyles.planTime}>{plan.time}</ThemedText>
               </View>
-              <Ionicons name="ellipsis-horizontal" size={16} color="#CCCCCC" />
+              <Ionicons name="ellipsis-horizontal" size={12} color="#CCCCCC" />
             </View>
           ))}
         </View>
@@ -652,7 +783,7 @@ function MobileHomeLayout() {
             <View style={{ alignItems: 'flex-end' }}>
               <ThemedText style={mStyles.statsValue}>{totalHours.toFixed(1)}小时</ThemedText>
               <View style={mStyles.statsBadge}>
-                <Ionicons name="arrow-up" size={10} color="#63C96A" />
+                <Ionicons name="arrow-up" size={8} color="#63C96A" />
                 <ThemedText style={mStyles.statsBadgeText}>较上周 +2.4h</ThemedText>
               </View>
             </View>
@@ -669,14 +800,13 @@ function MobileHomeLayout() {
 
         {/* 每日一句 */}
         <View style={mStyles.quoteCard}>
-          <FontAwesome6 name="quote-left" size={20} color={C.warmYellow} style={{ marginBottom: 10 }} />
+          <FontAwesome6 name="quote-left" size={14} color={C.warmYellow} style={{ marginBottom: 6 }} />
           <ThemedText style={mStyles.quoteText}>{dailyQuote}</ThemedText>
           <View style={mStyles.quoteFooter}>
             <ThemedText style={mStyles.quoteAttr}>— 每日一句</ThemedText>
-            <Ionicons name="heart-outline" size={16} color="#E88B8B" />
+            <Ionicons name="heart-outline" size={12} color="#E88B8B" />
           </View>
         </View>
-        <View style={{ height: 40 }} />
       </ScrollView>
     </ThemedView>
   );
@@ -797,34 +927,40 @@ const webStyles = StyleSheet.create({
   },
   infoDotText: { fontSize: 9, color: '#888', fontWeight: '700' },
 
-  /* ===== 🔥 今日打卡 ===== */
+  /* ===== 🌱 今日打卡 ===== */
   streakCard: { flex: 1.05 },
-  flameRow: {
+  seedRow: {
     flexDirection: 'row', justifyContent: 'space-between',
     marginBottom: 14, paddingHorizontal: 4,
   },
-  flameItem: { alignItems: 'center', gap: 6 },
-  flameCircle: {
+  seedItem: { alignItems: 'center', gap: 6 },
+  seedCircle: {
     width: 36, height: 36, borderRadius: 18,
     backgroundColor: '#F5F5F5',
     justifyContent: 'center', alignItems: 'center',
+    position: 'relative',
   },
-  flameCircleDone: { backgroundColor: '#FFE7C2' },
-  flameCircleToday: {
+  seedCircleDone: { backgroundColor: '#DCFCE7' },
+  seedCircleToday: {
     width: 42, height: 42, borderRadius: 21,
-    backgroundColor: '#FFF7E6',
-    borderWidth: 2, borderColor: '#F59E0B',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 2, borderColor: '#D97706',
   },
-  flameEmoji: { fontSize: 18 },
-  flameEmojiOff: { opacity: 0.3 },
-  flameEmojiDone: { opacity: 1 },
-  flameEmojiToday: { fontSize: 22 },
-  flameLabel: { fontSize: 11, color: '#888' },
-  flameLabelToday: { color: '#D97706', fontWeight: '700' },
+  seedEmoji: { fontSize: 18 },
+  seedEmojiOff: { opacity: 0.3, fontSize: 14 },
+  seedEmojiDone: { opacity: 1 },
+  seedEmojiToday: { fontSize: 22 },
+  seedDot: {
+    position: 'absolute', top: 2, right: 2,
+    width: 8, height: 8, borderRadius: 4,
+    backgroundColor: '#EF4444',
+  },
+  seedLabel: { fontSize: 11, color: '#888' },
+  seedLabelToday: { color: '#D97706', fontWeight: '700' },
   streakTip: {
     fontSize: 13, color: C.headingText, textAlign: 'center', marginBottom: 4,
   },
-  streakDaysText: { color: '#F59E0B', fontWeight: '800' },
+  streakDaysText: { color: '#16A34A', fontWeight: '800' },
   streakPctText: { color: '#F59E0B', fontWeight: '800' },
   streakSubTip: { fontSize: 11, color: '#B45309', textAlign: 'center', marginBottom: 12 },
   streakBtn: {
@@ -923,6 +1059,11 @@ const webStyles = StyleSheet.create({
     marginTop: 6,
   },
   addPlanText: { fontSize: 13, color: '#8B5A1A', fontWeight: '600' },
+  emptyPlanHint: {
+    paddingVertical: 24,
+    alignItems: 'center',
+  },
+  emptyPlanText: { fontSize: 13, color: '#9CA3AF' },
 
   /* ===== 🎯 四大学习场景 ===== */
   sceneCard: { flex: 1 },
@@ -996,108 +1137,108 @@ const webStyles = StyleSheet.create({
   assistantBtnText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
 });
 
-// ==================== 移动端样式 ====================
+// ==================== 移动端样式（紧凑版·一屏填满） ====================
 const mStyles = StyleSheet.create({
   container: { flex: 1 },
-  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 },
-  welcomeSection: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  welcomeHi: { fontSize: 26, fontWeight: '800', color: C.headingText },
-  welcomeSub: { fontSize: 14, color: C.bodyText, marginTop: 4 },
+  scroll: { flexGrow: 1, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 20 },
+  welcomeSection: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  welcomeHi: { fontSize: 20, fontWeight: '800', color: C.headingText },
+  welcomeSub: { fontSize: 11, color: C.bodyText, marginTop: 2 },
 
   hero: {
-    borderRadius: 24, paddingHorizontal: 22, paddingVertical: 24,
-    marginBottom: 28, flexDirection: 'row', alignItems: 'center', overflow: 'hidden',
+    borderRadius: 18, paddingHorizontal: 16, paddingVertical: 16,
+    marginBottom: 14, flexDirection: 'row', alignItems: 'center', overflow: 'hidden',
   },
-  heroLeft: { flex: 1, paddingRight: 10 },
-  heroTitle: { fontSize: 30, fontWeight: '800', color: C.headingText, letterSpacing: 0.5 },
-  heroTagline: { fontSize: 16, color: '#5A4A2A', marginTop: 6, fontWeight: '600' },
-  heroTags: { flexDirection: 'row', marginTop: 12, gap: 10 },
+  heroLeft: { flex: 1, paddingRight: 8 },
+  heroTitle: { fontSize: 22, fontWeight: '800', color: C.headingText, letterSpacing: 0.5 },
+  heroTagline: { fontSize: 13, color: '#5A4A2A', marginTop: 3, fontWeight: '600' },
+  heroTags: { flexDirection: 'row', marginTop: 8, gap: 6 },
   heroTag: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF80',
-    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, gap: 4,
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, gap: 3,
   },
-  heroTagText: { fontSize: 12, color: '#5A4A2A', fontWeight: '500' },
+  heroTagText: { fontSize: 10, color: '#5A4A2A', fontWeight: '500' },
   heroBtn: {
-    marginTop: 16, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
-    backgroundColor: '#FFD86B', paddingHorizontal: 22, paddingVertical: 12,
-    borderRadius: 24,
+    marginTop: 10, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
+    backgroundColor: '#FFD86B', paddingHorizontal: 16, paddingVertical: 8,
+    borderRadius: 18,
   },
-  heroBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-  heroRight: { width: 130, height: 130, justifyContent: 'center', alignItems: 'center' },
-  mascotImage: { width: 130, height: 130, borderRadius: 20 },
+  heroBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+  heroRight: { width: 90, height: 90, justifyContent: 'center', alignItems: 'center' },
+  mascotImage: { width: 90, height: 90, borderRadius: 14 },
 
   sectionHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginBottom: 14, marginTop: 6,
+    marginBottom: 8, marginTop: 2,
   },
-  sectionTitle: { fontSize: 20, fontWeight: '700', color: C.headingText },
-  sectionTitleSm: { fontSize: 17, fontWeight: '700', color: C.headingText },
-  seeMore: { fontSize: 13, color: '#BBBBBB', fontWeight: '500' },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: C.headingText },
+  sectionTitleSm: { fontSize: 14, fontWeight: '700', color: C.headingText },
+  seeMore: { fontSize: 11, color: '#BBBBBB', fontWeight: '500' },
 
   fCardLarge: {
-    borderRadius: 22, padding: 20, marginBottom: 14,
+    borderRadius: 16, padding: 14, marginBottom: 10,
     flexDirection: 'row', alignItems: 'center', position: 'relative',
   },
-  cardTag: { position: 'absolute', top: 12, right: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  cardTagText: { fontSize: 11, fontWeight: '700' },
-  fIconLg: { width: 62, height: 62, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
-  fTitleLg: { fontSize: 19, fontWeight: '700', color: C.headingText, marginBottom: 4 },
-  fSubLg: { fontSize: 12, color: C.bodyText, lineHeight: 18, marginBottom: 8 },
+  cardTag: { position: 'absolute', top: 8, right: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  cardTagText: { fontSize: 10, fontWeight: '700' },
+  fIconLg: { width: 48, height: 48, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  fTitleLg: { fontSize: 15, fontWeight: '700', color: C.headingText, marginBottom: 2 },
+  fSubLg: { fontSize: 10, color: C.bodyText, lineHeight: 14, marginBottom: 4 },
 
-  twoCol: { flexDirection: 'row', gap: 12, marginBottom: 28 },
-  fCardSm: { flex: 1, borderRadius: 20, padding: 16, position: 'relative' },
-  cardTagSm: { position: 'absolute', top: 10, right: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  cardTagTextSm: { fontSize: 10, fontWeight: '700' },
-  fIconSm: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  fTitleSm: { fontSize: 15, fontWeight: '700', color: C.headingText, marginBottom: 4 },
-  fSubSm: { fontSize: 11, color: C.bodyText, lineHeight: 16, marginBottom: 10 },
+  twoCol: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  fCardSm: { flex: 1, borderRadius: 14, padding: 12, position: 'relative' },
+  cardTagSm: { position: 'absolute', top: 8, right: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  cardTagTextSm: { fontSize: 9, fontWeight: '700' },
+  fIconSm: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+  fTitleSm: { fontSize: 13, fontWeight: '700', color: C.headingText, marginBottom: 2 },
+  fSubSm: { fontSize: 10, color: C.bodyText, lineHeight: 14, marginBottom: 6 },
 
   recentCard: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FFFFFF', borderRadius: 18, padding: 14, marginBottom: 8,
+    backgroundColor: '#FFFFFF', borderRadius: 14, padding: 10, marginBottom: 6,
   },
-  recentIcon: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  recentTitle: { fontSize: 14, fontWeight: '600', color: C.headingText },
-  recentSub: { fontSize: 11, color: C.bodyText, marginTop: 2 },
+  recentIcon: { width: 30, height: 30, borderRadius: 8, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+  recentTitle: { fontSize: 12, fontWeight: '600', color: C.headingText },
+  recentSub: { fontSize: 10, color: C.bodyText, marginTop: 1 },
 
-  calCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, marginBottom: 20 },
+  calCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, marginBottom: 12 },
   calWeekRow: { flexDirection: 'row' },
-  calCell: { flex: 1, height: 34, justifyContent: 'center', alignItems: 'center' },
-  calWeekLbl: { fontSize: 12, fontWeight: '600', color: '#AAAAAA' },
-  calDay: { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  calCell: { flex: 1, height: 28, justifyContent: 'center', alignItems: 'center' },
+  calWeekLbl: { fontSize: 10, fontWeight: '600', color: '#AAAAAA' },
+  calDay: { width: 26, height: 26, borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
   calToday: { backgroundColor: '#FFD86B' },
-  calDayText: { fontSize: 14, color: C.headingText },
+  calDayText: { fontSize: 12, color: C.headingText },
   calTodayText: { color: '#FFFFFF', fontWeight: '700' },
 
-  planCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, marginBottom: 20 },
+  planCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, marginBottom: 12 },
   planItem: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#F0EDE8',
+    paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#F0EDE8',
   },
-  planDot: { width: 10, height: 10, borderRadius: 5, marginRight: 12 },
-  planTitle: { fontSize: 14, fontWeight: '600', color: C.headingText },
-  planTime: { fontSize: 12, color: C.bodyText, marginTop: 2 },
+  planDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
+  planTitle: { fontSize: 12, fontWeight: '600', color: C.headingText },
+  planTime: { fontSize: 10, color: C.bodyText, marginTop: 1 },
 
-  statsCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, marginBottom: 20 },
-  statsHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  statsLabel: { fontSize: 14, color: C.bodyText },
-  statsValue: { fontSize: 22, fontWeight: '800', color: '#FFD86B' },
+  statsCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, marginBottom: 12 },
+  statsHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+  statsLabel: { fontSize: 12, color: C.bodyText },
+  statsValue: { fontSize: 18, fontWeight: '800', color: '#FFD86B' },
   statsBadge: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#63C96A15', paddingHorizontal: 8, paddingVertical: 3,
-    borderRadius: 8, marginTop: 4, gap: 3,
+    backgroundColor: '#63C96A15', paddingHorizontal: 6, paddingVertical: 2,
+    borderRadius: 6, marginTop: 3, gap: 2,
   },
-  statsBadgeText: { fontSize: 10, fontWeight: '600', color: '#63C96A' },
+  statsBadgeText: { fontSize: 9, fontWeight: '600', color: '#63C96A' },
   chartContainer: {
     flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'flex-end', height: 110, paddingHorizontal: 4,
+    alignItems: 'flex-end', height: 80, paddingHorizontal: 2,
   },
   chartCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' as any },
-  chartBar: { width: 18, borderRadius: 9, marginBottom: 6, minHeight: 4 },
-  chartLabel: { fontSize: 11, color: '#AAAAAA' },
+  chartBar: { width: 14, borderRadius: 7, marginBottom: 4, minHeight: 3 },
+  chartLabel: { fontSize: 10, color: '#AAAAAA' },
 
-  quoteCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 22, marginBottom: 12 },
-  quoteText: { fontSize: 16, fontWeight: '500', color: C.headingText, lineHeight: 26 },
-  quoteFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
-  quoteAttr: { fontSize: 12, color: '#CCCCCC' },
+  quoteCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, marginBottom: 0 },
+  quoteText: { fontSize: 13, fontWeight: '500', color: C.headingText, lineHeight: 20 },
+  quoteFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
+  quoteAttr: { fontSize: 10, color: '#CCCCCC' },
 });

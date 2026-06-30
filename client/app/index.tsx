@@ -1,6 +1,6 @@
 /**
  * 开屏页入口
- * 显示 Logo 后自动跳转到欢迎页
+ * 显示 Logo 后自动跳转到主应用
  */
 import React from 'react';
 import SplashScreen from '@/components/SplashScreen';

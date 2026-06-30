@@ -22,6 +22,7 @@ from routes.cards import router as cards_router
 from routes.learning import router as learning_router
 from routes.ai_settings import router as ai_settings_router
 from routes.backup import router as backup_router
+from routes.habit import router as habit_router
 
 settings = get_settings()
 
@@ -66,6 +67,7 @@ app.include_router(cards_router)
 app.include_router(learning_router)
 app.include_router(ai_settings_router)
 app.include_router(backup_router)
+app.include_router(habit_router)
 
 # 静态文件服务
 if os.path.isdir(settings.UPLOAD_DIR):

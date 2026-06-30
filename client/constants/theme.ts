@@ -1,43 +1,43 @@
 export const Colors = {
   light: {
-    text: "#1C1917",
-    textPrimary: "#1C1917",
-    textSecondary: "#78716c",
-    secondaryText: "#78716c",
-    textMuted: "#9CA3AF",
-    primary: "#D4A574", // 柔和黄棕色 - 主色调
-    accent: "#C4956A", // 深一度黄棕色 - 辅助色
-    success: "#10B981", // Emerald-500
+    text: "#2A2A2A",
+    textPrimary: "#2A2A2A",
+    textSecondary: "#5A7A72",
+    secondaryText: "#5A7A72",
+    textMuted: "#8CA89F",
+    primary: "#79BD6E", // 薄荷绿 - 主色调
+    accent: "#B3E6DB", // 薄荷蓝 - 辅助色
+    success: "#34D399",
     error: "#EF4444",
-    background: "#FFFDF8", // 米白底色
-    backgroundRoot: "#FFF9F0", // 暖白色背景
+    background: "#FFFCF7", // 奶白巧底色
+    backgroundRoot: "#FFF8F0", // 暖奶白背景
     backgroundDefault: "#FFFFFF",
-    backgroundTertiary: "#FFF9F0", // 暖白色背景
+    backgroundTertiary: "#F0FAF8", // 薄荷白背景
     cardBackground: "#FFFFFF", // 卡片背景色
     buttonPrimaryText: "#FFFFFF",
-    tabIconSelected: "#D4A574",
-    border: "#F5E6D3",
-    borderLight: "#FFF9F0",
+    tabIconSelected: "#79BD6E",
+    border: "#D8F0EC",
+    borderLight: "#F0FAF8",
   },
   dark: {
     text: "#FAFAF9",
     textPrimary: "#FAFAF9",
-    textSecondary: "#A8A29E",
-    secondaryText: "#A8A29E",
-    textMuted: "#6F767E",
-    primary: "#E8C4A0", // 暖米色 - 暗色模式主色
-    accent: "#D4A574", // 黄棕色
+    textSecondary: "#A8C4BE",
+    secondaryText: "#A8C4BE",
+    textMuted: "#6A8F87",
+    primary: "#B3E6DB", // 薄荷蓝 - 暗色模式主色
+    accent: "#79BD6E", // 薄荷绿
     success: "#34D399",
     error: "#F87171",
-    background: "#1C1C1E",
-    backgroundRoot: "#2A2420", // 深暖棕色背景
-    backgroundDefault: "#1C1C1E",
-    backgroundTertiary: "#2A2420", // 暗色模式暖色背景
+    background: "#1A1A1A",
+    backgroundRoot: "#1C2826", // 深薄荷黑背景
+    backgroundDefault: "#1A1A1A",
+    backgroundTertiary: "#243330", // 暗色模式薄荷背景
     cardBackground: "#2C2C2E", // 暗色模式卡片背景
-    buttonPrimaryText: "#1C1C1E",
-    tabIconSelected: "#E8C4A0",
-    border: "#4A3F35",
-    borderLight: "#3D342C",
+    buttonPrimaryText: "#1A1A1A",
+    tabIconSelected: "#B3E6DB",
+    border: "#2A4A45",
+    borderLight: "#3D5A55",
   },
 };
 

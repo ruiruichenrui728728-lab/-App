@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ===== 预设低饱和度主题颜色 =====
 export const PRESET_THEMES = [
+  { id: 'mint-white', name: '薄荷白巧', colors: ['#FFECAE', '#79BD6E'] },
   { id: 'red', name: '柔红', colors: ['#E8C5C0', '#D4A0A0'] },
   { id: 'orange', name: '暖橙', colors: ['#F0D5B8', '#E0B888'] },
   { id: 'yellow', name: '鹅黄', colors: ['#FDE8B6', '#FDCB6E'] },
@@ -17,16 +18,22 @@ export const PRESET_THEMES = [
   { id: 'purple', name: '薄紫', colors: ['#D5C8E0', '#B8A8C8'] },
 ];
 
-// 默认主题（黄色）
-export const DEFAULT_SKIN = {
-  type: 'preset' as const,
-  presetId: 'yellow',
-  customImageUri: null as string | null,
-  blurRadius: 0,
-  customColors: ['#FDE8B6', '#FDCB6E'] as string[],
+export type SkinConfig = {
+  type: 'preset' | 'custom';
+  presetId: string;
+  customImageUri: string | null;
+  blurRadius: number;
+  customColors: string[];
 };
 
-export type SkinConfig = typeof DEFAULT_SKIN;
+// 默认主题（薄荷白巧）
+export const DEFAULT_SKIN: SkinConfig = {
+  type: 'preset',
+  presetId: 'mint-white',
+  customImageUri: null,
+  blurRadius: 0,
+  customColors: ['#FFECAE', '#79BD6E'],
+};
 
 // ===== 全局主题调色板 =====
 // 从两个渐变颜色推导出一套完整的 UI 色板

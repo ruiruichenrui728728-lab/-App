@@ -41,6 +41,7 @@ const FONT_SIZE_PRESETS = [
 ];
 
 const COLOR_PRESETS = [
+  '#FFECAE', '#B3E6DB', '#B1D9A0', '#79BD6E',
   '#E8C5C0', '#D4A0A0', '#F0D5B8', '#E0B888', '#FDE8B6', '#FDCB6E',
   '#C8DFC5', '#A8C8A0', '#C0D8D4', '#A0C0B8', '#C5D0E0', '#A0B0C8',
   '#D5C8E0', '#B8A8C8', '#E0D0C0', '#D0B898', '#E0E0E0', '#C0C0C0',
@@ -112,9 +113,11 @@ export default function ThemeSettingsScreen() {
               </>
             ) : (
               <LinearGradient
-                colors={previewMode === 'preset'
-                  ? (EXTENDED_PRESETS.find(t => t.id === skin.presetId)?.colors || DEFAULT_SKIN.customColors)
-                  : skin.customColors}
+                colors={(
+                  previewMode === 'preset'
+                    ? (EXTENDED_PRESETS.find(t => t.id === skin.presetId)?.colors || DEFAULT_SKIN.customColors)
+                    : skin.customColors
+                ) as [string, string]}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                 style={styles.previewBg}
               />
@@ -154,7 +157,7 @@ export default function ThemeSettingsScreen() {
                 onPress={() => handlePresetSelect(preset.id)}
                 activeOpacity={0.7}
               >
-                <LinearGradient colors={preset.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.presetPreview}>
+                <LinearGradient colors={preset.colors as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.presetPreview}>
                   {skin.type === 'preset' && skin.presetId === preset.id && <FontAwesome6 name="check" size={14} color="#fff" />}
                 </LinearGradient>
                 <Text style={[styles.presetName, skin.type === 'preset' && skin.presetId === preset.id && styles.presetNameActive]}>
@@ -307,7 +310,7 @@ export default function ThemeSettingsScreen() {
             <FontAwesome6 name="rotate-left" size={14} color="#EF4444" />
             <Text style={styles.resetText}>恢复默认主题</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.applyBtn, { backgroundColor: '#6366F1' }]} onPress={() => Toast.show({ type: 'success', text1: '主题已应用' })} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.applyBtn} onPress={() => Toast.show({ type: 'success', text1: '主题已应用' })} activeOpacity={0.7}>
             <FontAwesome6 name="check" size={14} color="#fff" />
             <Text style={styles.applyText}>一键应用</Text>
           </TouchableOpacity>
@@ -345,7 +348,7 @@ const styles = StyleSheet.create({
   presetItemActive: {},
   presetPreview: { width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 6, borderWidth: 2, borderColor: 'transparent' },
   presetName: { fontSize: 11, color: '#666', textAlign: 'center' },
-  presetNameActive: { color: '#6366F1', fontWeight: '600' },
+  presetNameActive: { color: '#79BD6E', fontWeight: '600' },
 
   uploadBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: '#F8F8F8', borderRadius: 12, borderWidth: 1, borderColor: '#EEE', borderStyle: 'dashed', marginBottom: 16 },
   uploadText: { fontSize: 14, color: '#666' },
@@ -353,12 +356,12 @@ const styles = StyleSheet.create({
   sliderSection: { marginTop: 16 },
   sliderLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sliderLabel: { fontSize: 13, color: '#666', fontWeight: '500' },
-  sliderValue: { fontSize: 13, color: '#6366F1', fontWeight: '600' },
+  sliderValue: { fontSize: 13, color: '#79BD6E', fontWeight: '600' },
   sliderTrack: { height: 20, justifyContent: 'center', position: 'relative' },
   sliderLine: { position: 'absolute', left: 0, right: 0, height: 4, backgroundColor: '#EEE', borderRadius: 2 },
-  sliderFill: { position: 'absolute', left: 0, height: 4, backgroundColor: '#6366F1', borderRadius: 2 },
+  sliderFill: { position: 'absolute', left: 0, height: 4, backgroundColor: '#79BD6E', borderRadius: 2 },
   sliderDot: { position: 'absolute', width: 16, height: 16, borderRadius: 8, backgroundColor: '#DDD', borderWidth: 2, borderColor: '#FFF', zIndex: 1 },
-  sliderDotActive: { backgroundColor: '#6366F1', width: 20, height: 20, borderRadius: 10 },
+  sliderDotActive: { backgroundColor: '#79BD6E', width: 20, height: 20, borderRadius: 10 },
 
   colorRow: { flexDirection: 'row', gap: 12 },
   colorPickerCol: { flex: 1 },
@@ -379,7 +382,7 @@ const styles = StyleSheet.create({
   // 字体大小滑块样式
   fontSizeSection: { marginBottom: 8 },
   fontSizeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  fontSizeValue: { fontSize: 20, fontWeight: 'bold', color: '#6366F1' },
+  fontSizeValue: { fontSize: 20, fontWeight: 'bold', color: '#79BD6E' },
   fontSizePreviewBox: {
     backgroundColor: '#F9FAFB', borderRadius: 10, padding: 16,
     alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: '#F0F0F0',
@@ -395,18 +398,18 @@ const styles = StyleSheet.create({
   },
   fontSliderTrackFill: {
     position: 'absolute', left: 0, height: 6, borderRadius: 3,
-    backgroundColor: '#6366F1',
+    backgroundColor: '#79BD6E',
   },
   fontSliderDot: {
     position: 'absolute', top: 12, width: 12, height: 12,
     borderRadius: 6, backgroundColor: '#D0D0D0',
     borderWidth: 2, borderColor: '#FFF', marginLeft: -6, zIndex: 2,
   },
-  fontSliderDotActive: { backgroundColor: '#6366F1', borderColor: '#6366F1' },
+  fontSliderDotActive: { backgroundColor: '#79BD6E', borderColor: '#79BD6E' },
   fontSliderThumb: {
     position: 'absolute', top: 6, width: 24, height: 24,
     borderRadius: 12, marginLeft: -12, zIndex: 3,
-    backgroundColor: '#6366F1', borderWidth: 3, borderColor: '#FFF',
+    backgroundColor: '#79BD6E', borderWidth: 3, borderColor: '#FFF',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2, shadowRadius: 4, elevation: 3,
   },
@@ -423,9 +426,9 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#E0E0E0',
     alignItems: 'center', backgroundColor: '#F8F8F8',
   },
-  fontPresetBtnActive: { backgroundColor: '#6366F1' + '15', borderColor: '#6366F1' },
+  fontPresetBtnActive: { backgroundColor: '#79BD6E' + '15', borderColor: '#79BD6E' },
   fontPresetText: { fontSize: 12, color: '#666' },
-  fontPresetTextActive: { color: '#6366F1', fontWeight: '600' },
+  fontPresetTextActive: { color: '#79BD6E', fontWeight: '600' },
   fontResetBtn: {
     width: 32, height: 32, borderRadius: 16, backgroundColor: '#F5F5F5',
     alignItems: 'center', justifyContent: 'center',
@@ -434,6 +437,6 @@ const styles = StyleSheet.create({
   btnRow: { flexDirection: 'row', gap: 12, marginHorizontal: 16, marginTop: 20 },
   resetBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#FEE2E2' },
   resetText: { fontSize: 14, color: '#EF4444', fontWeight: '500' },
-  applyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14 },
+  applyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: '#79BD6E' },
   applyText: { fontSize: 14, color: '#fff', fontWeight: '600' },
 });

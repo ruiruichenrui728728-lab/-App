@@ -262,7 +262,7 @@ export default function ProfileScreen() {
               onPress={() => router.push('/edit-profile')}
               activeOpacity={0.7}
             >
-              <FontAwesome6 name="pen-to-square" size={13} color="#8B5A1A" />
+              <FontAwesome6 name="pen-to-square" size={11} color="#8B5A1A" />
               <Text style={styles.editProfileText}>编辑资料</Text>
             </TouchableOpacity>
           </View>
@@ -278,7 +278,7 @@ export default function ProfileScreen() {
               onPress={() => s.linkable && router.push('/settings')}
             >
               <View style={[styles.statIconBox, { backgroundColor: '#F3E9FF' }]}>
-                <FontAwesome6 name={s.icon as any} size={18} color="#A78BFA" />
+                <FontAwesome6 name={s.icon as any} size={14} color="#A78BFA" />
               </View>
               <Text style={styles.statNumber} numberOfLines={1}>{s.value}</Text>
               <Text style={styles.statLabel}>{s.label}</Text>
@@ -316,13 +316,13 @@ export default function ProfileScreen() {
               activeOpacity={0.7}
             >
               <View style={[styles.toolboxIcon, { backgroundColor: `${item.color}22` }]}>
-                <FontAwesome6 name={item.icon as any} size={16} color={item.color} />
+                <FontAwesome6 name={item.icon as any} size={13} color={item.color} />
               </View>
               <View style={styles.toolboxTextBox}>
                 <Text style={styles.toolboxLabel}>{item.label}</Text>
                 <Text style={styles.toolboxSub} numberOfLines={1}>{item.sub}</Text>
               </View>
-              <FontAwesome6 name="chevron-right" size={12} color="#C7C9D2" />
+              <FontAwesome6 name="chevron-right" size={10} color="#C7C9D2" />
             </TouchableOpacity>
           ))}
         </View>
@@ -359,7 +359,7 @@ export default function ProfileScreen() {
             </View>
           </View>
           <TouchableOpacity style={styles.shareBtn}>
-            <FontAwesome6 name="share-nodes" size={13} color="#fff" />
+            <FontAwesome6 name="share-nodes" size={11} color="#fff" />
             <Text style={styles.shareBtnText}>分享我的成长</Text>
           </TouchableOpacity>
         </View>
@@ -367,7 +367,7 @@ export default function ProfileScreen() {
         <View style={styles.bottomSection}>
           {isAuthenticated ? (
             <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <FontAwesome6 name="right-from-bracket" size={15} color="#EF4444" />
+              <FontAwesome6 name="right-from-bracket" size={13} color="#EF4444" />
               <Text style={styles.logoutText}>退出登录</Text>
             </TouchableOpacity>
           ) : (
@@ -375,13 +375,12 @@ export default function ProfileScreen() {
               style={[styles.logoutButton, styles.loginButton, { borderColor: palette.primary }]}
               onPress={() => router.replace('/welcome')}
             >
-              <FontAwesome6 name="sign-in-alt" size={15} color={palette.primary} />
+              <FontAwesome6 name="sign-in-alt" size={13} color={palette.primary} />
               <Text style={[styles.logoutText, { color: palette.primary }]}>登录 / 注册</Text>
             </TouchableOpacity>
           )}
         </View>
 
-        <View style={{ height: 30 }} />
       </ScrollView>
 
       {/* ===== 退出登录确认弹窗 ===== */}
@@ -427,18 +426,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  /* ============ 顶部用户信息（橙渐变） ============ */
+  /* ============ 顶部用户信息（橙渐变·紧凑版） ============ */
   topSection: {
     position: 'relative',
-    paddingTop: 48,
-    paddingBottom: 28,
-    paddingHorizontal: 20,
+    paddingTop: 36,
+    paddingBottom: 18,
+    paddingHorizontal: 16,
   },
   topGradient: {
     position: 'absolute',
     top: 0, left: 0, right: 0, bottom: 0,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
   },
   topContent: {
     flexDirection: 'row',
@@ -449,17 +448,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     flex: 1,
-    marginRight: 12,
+    marginRight: 10,
   },
   avatarWrapper: {
-    marginRight: 12,
+    marginRight: 10,
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: 'rgba(255,255,255,0.9)',
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.95)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -468,7 +467,7 @@ const styles = StyleSheet.create({
     // 默认小熊头像
   },
   avatarEmoji: {
-    fontSize: 30,
+    fontSize: 24,
   },
   nameColumn: {
     flex: 1,
@@ -479,73 +478,73 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   username: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#5C3A1B',
-    marginRight: 8,
+    marginRight: 6,
   },
   memberBadge: {
     backgroundColor: 'rgba(255,255,255,0.75)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   memberBadgeText: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#8B5A1A',
     fontWeight: '600',
   },
   userSubtitle: {
-    fontSize: 12,
+    fontSize: 10,
     color: 'rgba(90,58,27,0.85)',
-    marginTop: 6,
+    marginTop: 3,
   },
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 8,
-    gap: 6,
+    marginTop: 5,
+    gap: 4,
   },
   tag: {
     backgroundColor: 'rgba(255,255,255,0.7)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
   tagText: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#8B5A1A',
   },
   editProfileBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    gap: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
     backgroundColor: 'rgba(255,255,255,0.7)',
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.85)',
   },
   editProfileText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#8B5A1A',
     fontWeight: '600',
   },
 
-  /* ============ 三卡统计 ============ */
+  /* ============ 三卡统计（紧凑版） ============ */
   statsRow: {
     flexDirection: 'row',
-    marginHorizontal: 16,
-    marginTop: 14,
-    gap: 8,
+    marginHorizontal: 12,
+    marginTop: 10,
+    gap: 6,
   },
   statCard: {
     flex: 1,
     backgroundColor: '#FFF',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -554,44 +553,44 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statIconBox: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   statNumber: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginTop: 2,
+    marginTop: 1,
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#6B7280',
-    marginTop: 3,
+    marginTop: 2,
   },
   statSubLabel: {
-    fontSize: 10,
+    fontSize: 9,
     color: '#9CA3AF',
-    marginTop: 2,
+    marginTop: 1,
   },
   statLink: {
-    fontSize: 10,
+    fontSize: 9,
     color: '#5B8FF9',
-    marginTop: 2,
+    marginTop: 1,
   },
 
-  /* ============ 我的工具箱 ============ */
+  /* ============ 我的工具箱（紧凑版） ============ */
   toolboxCard: {
     backgroundColor: '#FFF',
-    marginHorizontal: 16,
-    marginTop: 14,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 6,
+    marginHorizontal: 12,
+    marginTop: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingTop: 4,
+    paddingBottom: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -599,19 +598,19 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   toolboxHeader: {
-    paddingVertical: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
   toolboxTitle: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: '#1F2937',
   },
   toolboxItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
@@ -619,53 +618,53 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   toolboxIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   toolboxTextBox: {
     flex: 1,
   },
   toolboxLabel: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1F2937',
   },
   toolboxSub: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#9CA3AF',
-    marginTop: 3,
+    marginTop: 2,
   },
 
-  /* ============ 通用卡（成就/数据/动态） ============ */
+  /* ============ 通用卡（成就/数据/动态·紧凑版） ============ */
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: '#1F2937',
   },
   cardMore: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#9CA3AF',
   },
 
-  /* ============ 最近动态 ============ */
+  /* ============ 最近动态（紧凑版） ============ */
   activityCard: {
     backgroundColor: '#FFF',
-    marginHorizontal: 16,
-    marginTop: 14,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+    marginHorizontal: 12,
+    marginTop: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -675,7 +674,7 @@ const styles = StyleSheet.create({
   activityItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: 10,
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
@@ -683,39 +682,39 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   activityIcon: {
-    fontSize: 18,
-    marginRight: 12,
-    marginTop: 2,
+    fontSize: 15,
+    marginRight: 10,
+    marginTop: 1,
   },
   activityTextBox: {
     flex: 1,
   },
   activityText: {
-    fontSize: 13,
+    fontSize: 11,
     color: '#374151',
   },
   activityTime: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#9CA3AF',
-    marginTop: 4,
+    marginTop: 2,
   },
   encourageRow: {
     alignItems: 'center',
-    paddingTop: 10,
+    paddingTop: 6,
   },
   encourageText: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#9CA3AF',
   },
 
-  /* ============ 分享卡 ============ */
+  /* ============ 分享卡（紧凑版） ============ */
   shareCard: {
     backgroundColor: '#FFF5E6',
-    marginHorizontal: 16,
-    marginTop: 14,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    marginHorizontal: 12,
+    marginTop: 10,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -724,50 +723,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 8,
+    marginRight: 6,
   },
   shareEmoji: {
-    fontSize: 32,
-    marginRight: 10,
+    fontSize: 26,
+    marginRight: 8,
   },
   shareTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#92400E',
   },
   shareSub: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#B45309',
-    marginTop: 3,
+    marginTop: 2,
   },
   shareBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#F59E0B',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 16,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   shareBtnText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#fff',
     fontWeight: '600',
   },
 
-  /* ============ 底部退出登录 ============ */
+  /* ============ 底部退出登录（紧凑版） ============ */
   bottomSection: {
-    marginHorizontal: 16,
-    marginTop: 18,
+    marginHorizontal: 12,
+    marginTop: 12,
   },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: '#FFF',
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -778,7 +777,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   logoutText: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#EF4444',
     fontWeight: '500',
   },

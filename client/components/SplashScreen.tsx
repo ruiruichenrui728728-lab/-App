@@ -37,8 +37,6 @@ export default function SplashScreen() {
     if (redirected || !isMountedRef.current) return;
     setRedirected(true);
 
-    if (!isMountedRef.current) return;
-
     // 1. 已登录 → 直接进主应用
     if (isAuthenticated) {
       router.replace('/(tabs)');
@@ -46,7 +44,6 @@ export default function SplashScreen() {
     }
 
     // 2. 未登录 → 永远到 Welcome（选择进入方式弹窗）
-    //    退出登录后不清除 has_seen_guest_guide，所以游客引导不会再触发
     router.replace('/welcome');
   }, [redirected, isAuthenticated, router]);
 

@@ -32,12 +32,13 @@ import {
 import { AIPlanWizard } from '@/components/study/AIPlanWizard';
 import { DailyPlanView } from '@/components/study/DailyPlanView';
 import { DeskMatePlanCard } from '@/components/study/DeskMatePlanCard';
+import { StudyStatsPanel } from '@/components/study/StudyStatsPanel';
 import { DailyPlan } from '@/utils/dailyPlanStorage';
 import { SessionReviewModal } from '@/components/study/SessionReviewModal';
 
 // ==================== 类型 ====================
 type TimerMode = 'focus' | 'break' | 'longBreak';
-type PageTab = 'timer' | 'classroom' | 'ranking' | 'plan';
+type PageTab = 'timer' | 'classroom' | 'ranking' | 'plan' | 'stats';
 
 // ==================== 番茄钟子组件 ====================
 function PomodoroTimer({
@@ -552,6 +553,7 @@ export default function StudyRoomScreen() {
           { key: 'timer' as PageTab, icon: 'clock', label: '番茄钟' },
           { key: 'classroom' as PageTab, icon: 'users', label: '班级' },
           { key: 'plan' as PageTab, icon: 'list-check', label: '今日计划' },
+          { key: 'stats' as PageTab, icon: 'chart-bar', label: '统计' },
           { key: 'ranking' as PageTab, icon: 'trophy', label: '排行' },
         ].map((tab) => (
           <TouchableOpacity
@@ -674,6 +676,17 @@ export default function StudyRoomScreen() {
               </View>
             </View>
           </>
+        )}
+
+        {/* ====== 统计 Tab ====== */}
+        {activeTab === 'stats' && (
+          <StudyStatsPanel
+            weeklyStats={weeklyStats}
+            todayStats={todayStats}
+            totalMinutes={totalStats.totalMinutes}
+            totalSessions={totalStats.totalSessions}
+            streakDays={totalStats.streakDays}
+          />
         )}
 
         {/* ====== 班级 Tab ====== */}

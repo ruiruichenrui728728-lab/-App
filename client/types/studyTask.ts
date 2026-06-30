@@ -398,6 +398,137 @@ export function calculateMicroHabitCycleProgress(habit: MicroHabit): { current: 
   };
 }
 
+// ============ 目标 + 习惯追踪 相关类型 ============
+
+/** 用户目标 */
+export interface HabitGoal {
+  id: string;
+  title: string;           // 目标名称，如"一个月内雅思听力7分"
+  description: string;     // 目标详细描述
+  createdAt: string;       // 创建日期 ISO
+  targetDate?: string;     // 目标截止日期 ISO
+  status: 'active' | 'completed' | 'abandoned';
+  category: 'study' | 'health' | 'life' | 'work' | 'hobby' | 'social';
+  color: string;
+}
+
+/** 单日打卡备注 */
+export interface HabitCheckInNote {
+  date: string;            // 日期 YYYY-MM-DD
+  note: string;            // 当天做了什么、感受如何
+  mood?: 'great' | 'good' | 'ok' | 'bad'; // 心情
+  updatedAt: string;       // 最后更新时间
+}
+
+/** 单条习惯记录 */
+export interface HabitRecord {
+  id: string;
+  goalId: string;          // 关联目标
+  name: string;            // 习惯名称
+  icon: string;            // 图标
+  color: string;
+  category: string;
+  targetDays: number;      // 目标总天数（如21天/30天）
+  cycleType: '7' | '14' | '21' | '30' | '60' | '100' | 'custom'; // 周期类型
+  completedDates: string[]; // 已打卡日期 YYYY-MM-DD
+  checkInNotes: HabitCheckInNote[]; // 每日打卡备注
+  createdAt: string;
+}
+
+/** 周期选项 */
+export const CYCLE_OPTIONS = [
+  { value: '7', label: '7天', desc: '一周挑战' },
+  { value: '14', label: '14天', desc: '两周养成' },
+  { value: '21', label: '21天', desc: '经典21天' },
+  { value: '30', label: '30天', desc: '月度习惯' },
+  { value: '60', label: '60天', desc: '深度养成' },
+  { value: '100', label: '100天', desc: '百日行动' },
+] as const;
+
+/** AI 评判结果 */
+export interface HabitEvaluation {
+  summary: string;         // 总体评价
+  score: number;           // 0-100 分数
+  strengths: string[];     // 做得好的地方
+  weaknesses: string[];    // 待改进的地方
+  suggestions: string[];   // 改进建议
+  goalProgress: number;    // 目标达成度 0-100
+  habitAnalysis: Array<{
+    habitName: string;
+    consistency: number;   // 连续性 0-100
+    trend: 'up' | 'down' | 'stable';
+    comment: string;
+  }>;
+  nextSteps: string[];     // 下一步行动建议
+}
+
+// ============ 自定义计划 相关类型 ============
+
+export type CustomPlanCategory = 'study' | 'work' | 'health' | 'life' | 'hobby' | 'social';
+export type CustomPlanPriority = 'high' | 'medium' | 'low';
+export type CustomPlanType = 'daily' | 'weekly' | 'onetime' | 'longterm';
+export type CustomPlanStatus = 'active' | 'paused' | 'completed' | 'abandoned';
+
+export const CUSTOM_PLAN_CATEGORIES = [
+  { id: 'study', name: '学习', icon: 'book-open', color: '#5B8DEF' },
+  { id: 'work', name: '工作', icon: 'briefcase', color: '#9B59B6' },
+  { id: 'health', name: '健康', icon: 'heartbeat', color: '#00B894' },
+  { id: 'life', name: '生活', icon: 'house', color: '#D4A574' },
+  { id: 'hobby', name: '爱好', icon: 'palette', color: '#E8789A' },
+  { id: 'social', name: '社交', icon: 'users', color: '#F39C12' },
+] as const;
+
+export const CUSTOM_PLAN_COLORS = [
+  '#F0F5FF', '#FFF0F5', '#F0FFF4', '#FFF9E6', '#F9EEFF', '#FFF5EB',
+  '#E0F7FA', '#FCE4EC', '#E8F5E9', '#FFF3E0', '#EDE7F6', '#E1F5FE',
+];
+
+export const CUSTOM_PLAN_PRIORITIES = [
+  { id: 'high', name: '高', color: '#FF6B6B' },
+  { id: 'medium', name: '中', color: '#F39C12' },
+  { id: 'low', name: '低', color: '#74B9FF' },
+] as const;
+
+export interface CustomPlanTask {
+  id: string;
+  title: string;
+  description?: string;
+  duration?: number;        // 预估时长（分钟）
+  priority: CustomPlanPriority;
+  order: number;
+  completed: boolean;
+  completedAt?: string;
+}
+
+export interface CustomPlan {
+  id: string;
+  title: string;             // 计划名称
+  description: string;       // 计划目标/说明
+  category: CustomPlanCategory;
+  type: CustomPlanType;      // 计划类型：每日/每周/一次性/长期
+  priority: CustomPlanPriority;
+  color: string;             // 主题色背景
+  startDate: string;         // 开始日期 YYYY-MM-DD
+  endDate?: string;          // 结束日期 YYYY-MM-DD
+  reminderTime?: string;     // 提醒时间 HH:MM
+  repeatDays?: number[];     // 重复日期 [1,3,5] 表示周一/三/五
+  tasks: CustomPlanTask[];
+  status: CustomPlanStatus;
+  createdAt: string;
+  updatedAt: string;
+  checkInDates: string[];    // 已打卡日期 YYYY-MM-DD
+}
+
+export interface CustomPlanProgress {
+  totalTasks: number;
+  completedTasks: number;
+  totalDays: number;
+  checkedDays: number;
+  completionRate: number;
+  consistencyRate: number;
+  streak: number;
+}
+
 // ============ AI 自建构学习模块相关类型 ============
 
 // 学习模块颜色选项

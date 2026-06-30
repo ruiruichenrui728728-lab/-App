@@ -1,1 +1,1 @@
-export { ReviewRemindersScreen as default } from '@/components/study';
+export { default } from "@/screens/growth/ReviewPlanScreen";

@@ -19,6 +19,7 @@ export interface PlanItem {
   notes?: string;
   order: number;
   isPublic?: boolean; // 是否公开给同桌看，默认 true
+  sourceType?: 'j' | 'p' | 'daily'; // 任务来源：J/P人格计划或日常计划
 }
 
 /** 每日计划 */
@@ -200,6 +201,9 @@ export const DailyPlanStorage = {
     plan.updatedAt = new Date().toISOString();
 
     await StorageAdapter.setItem(DAILY_PLANS_KEY, JSON.stringify(plans));
+
+    // 同步完成状态到 J/P 人格计划（如果该任务来自人格计划）
+    await syncToPersonalityStorage(itemId, item.completed);
   },
 
   async addPlanItem(planId: string, item: Omit<PlanItem, 'id' | 'order'>): Promise<void> {
@@ -227,6 +231,7 @@ export const DailyPlanStorage = {
     const item = plan.items.find((i) => i.id === itemId);
     if (!item) return;
 
+    const prevCompleted = item.completed;
     Object.assign(item, updates);
     plan.totalEstimatedMinutes = plan.items.reduce((sum, i) => sum + i.estimatedMinutes, 0);
     plan.completedMinutes = plan.items
@@ -234,6 +239,11 @@ export const DailyPlanStorage = {
       .reduce((sum, i) => sum + i.estimatedMinutes, 0);
     plan.updatedAt = new Date().toISOString();
     await StorageAdapter.setItem(DAILY_PLANS_KEY, JSON.stringify(plans));
+
+    // 如果完成状态发生变化，同步到 J/P 人格计划
+    if (updates.completed !== undefined && updates.completed !== prevCompleted) {
+      await syncToPersonalityStorage(itemId, item.completed);
+    }
   },
 
   async removePlanItem(planId: string, itemId: string): Promise<void> {
@@ -243,6 +253,27 @@ export const DailyPlanStorage = {
 
     plan.items = plan.items.filter((i) => i.id !== itemId);
     plan.totalEstimatedMinutes = plan.items.reduce((sum, i) => sum + i.estimatedMinutes, 0);
+    plan.completedMinutes = plan.items
+      .filter((i) => i.completed)
+      .reduce((sum, i) => sum + i.estimatedMinutes, 0);
+    plan.updatedAt = new Date().toISOString();
+    await StorageAdapter.setItem(DAILY_PLANS_KEY, JSON.stringify(plans));
+  },
+
+  // ==================== 与 J/P 人格计划同步 ====================
+  /**
+   * 由 J/P 人格计划调用：同步人格计划中的任务完成状态到每日计划
+   */
+  async syncItemCompletionFromPersonality(itemId: string, completed: boolean): Promise<void> {
+    const plans = await this.getAllPlans();
+    const today = new Date().toISOString().split('T')[0];
+    const plan = plans.find((p) => p.date === today);
+    if (!plan) return;
+
+    const item = plan.items.find((i) => i.id === itemId);
+    if (!item) return;
+
+    item.completed = completed;
     plan.completedMinutes = plan.items
       .filter((i) => i.completed)
       .reduce((sum, i) => sum + i.estimatedMinutes, 0);
@@ -457,6 +488,21 @@ export const DailyPlanStorage = {
     return { total, completed, percentage: Math.round((completed / total) * 100) };
   },
 };
+
+// ==================== 与人格计划同步的辅助函数 ====================
+
+/**
+ * 将每日计划中的完成状态同步回 J/P 人格计划
+ * 使用动态 import 避免循环依赖
+ */
+async function syncToPersonalityStorage(itemId: string, completed: boolean): Promise<void> {
+  try {
+    const { PersonalityStorage } = await import('./personalityStorage');
+    await PersonalityStorage.syncTaskCompletion(itemId, completed);
+  } catch (e) {
+    console.error('Failed to sync task completion to personality storage:', e);
+  }
+}
 
 // ==================== 辅助函数 ====================
 

@@ -6,6 +6,9 @@
  */
 
 import { StorageAdapter } from './storageAdapter';
+import { DailyPlanStorage, PlanItem, DailyPlan } from './dailyPlanStorage';
+
+
 
 // ==================== 类型定义 ====================
 
@@ -163,6 +166,9 @@ export const PersonalityStorage = {
       plans.push(plan);
     }
     await StorageAdapter.setItem(P_PLANS_KEY, JSON.stringify(plans));
+
+    // 同步到统一的每日计划
+    await this.syncPPlanToDailyPlan(plan);
   },
 
   /** P 人勾选/取消勾选任务 */
@@ -177,6 +183,9 @@ export const PersonalityStorage = {
     task.completed = !task.completed;
     plan.updatedAt = new Date().toISOString();
     await StorageAdapter.setItem(P_PLANS_KEY, JSON.stringify(plans));
+
+    // 同步完成状态到统一每日计划
+    await DailyPlanStorage.syncItemCompletionFromPersonality(taskId, task.completed);
   },
 
   /** 检查 P 人计划是否全部完成 */
@@ -221,6 +230,9 @@ export const PersonalityStorage = {
       plans.push(plan);
     }
     await StorageAdapter.setItem(J_PLANS_KEY, JSON.stringify(plans));
+
+    // 同步到统一的每日计划
+    await this.syncJPlanToDailyPlan(plan);
   },
 
   /** J 人勾选/取消勾选任务 */
@@ -235,6 +247,9 @@ export const PersonalityStorage = {
     task.completed = !task.completed;
     plan.updatedAt = new Date().toISOString();
     await StorageAdapter.setItem(J_PLANS_KEY, JSON.stringify(plans));
+
+    // 同步完成状态到统一每日计划
+    await DailyPlanStorage.syncItemCompletionFromPersonality(taskId, task.completed);
   },
 
   /** 获取 J 人计划完成进度 */
@@ -258,6 +273,147 @@ export const PersonalityStorage = {
     } else {
       const jPlan = await this.getJTodayPlan();
       return { type, pPlan: null, jPlan };
+    }
+  },
+
+  // ==================== 与每日计划统一数据源同步 ====================
+  /**
+   * 将 J 人计划同步到每日计划数据源
+   * 保留 DailyPlan 中已有的非 J 来源任务，只替换 J 来源任务
+   */
+  async syncJPlanToDailyPlan(jPlan: JPersonalityPlan): Promise<void> {
+    const existingPlan = await DailyPlanStorage.getTodayPlan();
+    const today = new Date().toISOString().split('T')[0];
+
+    const jItems: PlanItem[] = jPlan.timeSlots.flatMap((slot, slotIdx) =>
+      slot.tasks.map((task, taskIdx) => ({
+        id: task.id,
+        title: task.title,
+        subject: task.subject || '学习',
+        estimatedMinutes: 30,
+        completed: task.completed,
+        priority: task.priority || 'medium',
+        timeSlot: slot.time,
+        order: slotIdx * 10 + taskIdx,
+        isPublic: true,
+        sourceType: 'j' as const,
+      })),
+    );
+
+    let dailyPlan: DailyPlan;
+    if (existingPlan) {
+      const nonJItems = existingPlan.items.filter((i) => i.sourceType !== 'j');
+      const mergedItems = [...nonJItems, ...jItems].sort((a, b) => a.order - b.order);
+      dailyPlan = {
+        ...existingPlan,
+        items: mergedItems,
+        totalEstimatedMinutes: mergedItems.reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        completedMinutes: mergedItems
+          .filter((i) => i.completed)
+          .reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        updatedAt: new Date().toISOString(),
+      };
+    } else {
+      dailyPlan = {
+        id: 'plan_' + Date.now(),
+        date: today,
+        items: jItems,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        totalEstimatedMinutes: jItems.reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        completedMinutes: jItems.filter((i) => i.completed).reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        isAiGenerated: jPlan.isAiGenerated,
+        sourcePlanId: jPlan.id,
+      };
+    }
+
+    await DailyPlanStorage.savePlan(dailyPlan);
+  },
+
+  /**
+   * 将 P 人计划同步到每日计划数据源
+   * 保留 DailyPlan 中已有的非 P 来源任务，只替换 P 来源任务
+   */
+  async syncPPlanToDailyPlan(pPlan: PPersonalityPlan): Promise<void> {
+    const existingPlan = await DailyPlanStorage.getTodayPlan();
+    const today = new Date().toISOString().split('T')[0];
+
+    let orderBase = 0;
+    const pItems: PlanItem[] = pPlan.categories.flatMap((cat) =>
+      cat.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        subject: cat.title.replace(/[\u{1F300}-\u{1F9FF}]/gu, '').trim() || '综合',
+        estimatedMinutes: task.estimatedMinutes || 30,
+        completed: task.completed,
+        priority: 'medium' as const,
+        order: orderBase++,
+        isPublic: true,
+        sourceType: 'p' as const,
+      })),
+    );
+
+    let dailyPlan: DailyPlan;
+    if (existingPlan) {
+      const nonPItems = existingPlan.items.filter((i) => i.sourceType !== 'p');
+      const mergedItems = [...nonPItems, ...pItems].sort((a, b) => a.order - b.order);
+      dailyPlan = {
+        ...existingPlan,
+        items: mergedItems,
+        totalEstimatedMinutes: mergedItems.reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        completedMinutes: mergedItems
+          .filter((i) => i.completed)
+          .reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        updatedAt: new Date().toISOString(),
+      };
+    } else {
+      dailyPlan = {
+        id: 'plan_' + Date.now(),
+        date: today,
+        items: pItems,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        totalEstimatedMinutes: pItems.reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        completedMinutes: pItems.filter((i) => i.completed).reduce((sum, i) => sum + i.estimatedMinutes, 0),
+        isAiGenerated: pPlan.isAiGenerated,
+        sourcePlanId: pPlan.id,
+      };
+    }
+
+    await DailyPlanStorage.savePlan(dailyPlan);
+  },
+
+  /**
+   * 根据任务 ID 同步完成状态到 J/P 人格计划
+   * 由 DailyPlanStorage 调用
+   */
+  async syncTaskCompletion(itemId: string, completed: boolean): Promise<void> {
+    // 查找 J 人计划
+    const jPlans = await this.getJPlans();
+    for (const plan of jPlans) {
+      for (const slot of plan.timeSlots) {
+        const task = slot.tasks.find((t) => t.id === itemId);
+        if (task) {
+          task.completed = completed;
+          plan.updatedAt = new Date().toISOString();
+          await StorageAdapter.setItem(J_PLANS_KEY, JSON.stringify(jPlans));
+          return;
+        }
+      }
+    }
+
+    // 查找 P 人计划
+    const pPlans = await this.getPPlans();
+    for (const plan of pPlans) {
+      for (const cat of plan.categories) {
+        const task = cat.tasks.find((t) => t.id === itemId);
+        if (task) {
+          task.completed = completed;
+          plan.updatedAt = new Date().toISOString();
+          await StorageAdapter.setItem(P_PLANS_KEY, JSON.stringify(pPlans));
+          return;
+        }
+      }
     }
   },
 };
