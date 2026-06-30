@@ -63,9 +63,6 @@ export default function SettingsScreen() {
   // 计算滑块位置百分比
   const sliderPercent = ((sliderFontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
 
-  // 计算滑块位置百分比
-  const sliderPercent = ((sliderFontSize - FONT_SIZE_MIN) / (FONT_SIZE_MAX - FONT_SIZE_MIN)) * 100;
-
   // API 配置
   const [showApiConfig, setShowApiConfig] = useState(false);
   const [apiKey, setApiKey] = useState('');
@@ -507,8 +504,8 @@ export default function SettingsScreen() {
                 style={styles.stepperBtn}
                 onPress={() => {
                   const newSize = Math.max(FONT_SIZE_MIN, sliderFontSize - 1);
-                  handleSliderChange(newSize);
-                  handleSliderComplete(newSize);
+                  setSliderFontSize(newSize);
+                  setGlobalFontSize(newSize);
                 }}
               >
                 <FontAwesome6 name="minus" size={14} color="#666" />
@@ -518,8 +515,8 @@ export default function SettingsScreen() {
                 style={styles.stepperBtn}
                 onPress={() => {
                   const newSize = Math.min(FONT_SIZE_MAX, sliderFontSize + 1);
-                  handleSliderChange(newSize);
-                  handleSliderComplete(newSize);
+                  setSliderFontSize(newSize);
+                  setGlobalFontSize(newSize);
                 }}
               >
                 <FontAwesome6 name="plus" size={14} color="#666" />

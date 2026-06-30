@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Switch, TextInput, Modal, Alert,
@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
@@ -25,6 +26,8 @@ const AI_MODELS = [
 export default function AiSettingsScreen() {
   const router = useSafeRouter();
   const { palette } = useSkin();
+  const { scale } = useFontSize();
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const [modelName, setModelName] = useState('qwen-plus');
   const [temperature, setTemperature] = useState(0.7);

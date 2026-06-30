@@ -6,6 +6,7 @@ import { FontAwesome6 } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 
 // 帮助分类
 const CATEGORIES = [
@@ -42,8 +43,11 @@ const FAQS: Record<string, { q: string; a: string }[]> = {
 export default function HelpScreen() {
   const router = useSafeRouter();
   const { palette } = useSkin();
+  const { scale } = useFontSize();
   const [activeCategory, setActiveCategory] = useState('guide');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const faqs = FAQS[activeCategory] || [];
 
@@ -56,21 +60,21 @@ export default function HelpScreen() {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
           <FontAwesome6 name="arrow-left" size={18} color="#333" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>帮助中心</Text>
+        <Text style={s.headerTitle}>帮助中心</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
         {/* ===== 搜索框 ===== */}
-        <View style={styles.searchBox}>
+        <View style={s.searchBox}>
           <FontAwesome6 name="magnifying-glass" size={16} color="#999" style={{ marginRight: 8 }} />
           <TextInput
-            style={styles.searchInput}
+            style={s.searchInput}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="搜索问题关键词..."
@@ -84,62 +88,62 @@ export default function HelpScreen() {
         </View>
 
         {/* ===== 侧边分类 ===== */}
-        <View style={styles.categoryRow}>
+        <View style={s.categoryRow}>
           {CATEGORIES.map(cat => (
             <TouchableOpacity
               key={cat.key}
-              style={[styles.categoryItem, activeCategory === cat.key && { backgroundColor: `${cat.color}18`, borderColor: cat.color }]}
+              style={[s.categoryItem, activeCategory === cat.key && { backgroundColor: `${cat.color}18`, borderColor: cat.color }]}
               onPress={() => { setActiveCategory(cat.key); setExpandedIndex(null); }}
             >
               <FontAwesome6 name={cat.icon as any} size={18} color={activeCategory === cat.key ? cat.color : '#999'} />
-              <Text style={[styles.categoryLabel, activeCategory === cat.key && { color: cat.color, fontWeight: '600' }]}>{cat.label}</Text>
+              <Text style={[s.categoryLabel, activeCategory === cat.key && { color: cat.color, fontWeight: '600' }]}>{cat.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {/* ===== 图文教程区 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>📖 快速入门</Text>
-          <View style={styles.tutorialCards}>
-            <View style={styles.tutorialCard}>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>📖 快速入门</Text>
+          <View style={s.tutorialCards}>
+            <View style={s.tutorialCard}>
               <FontAwesome6 name="circle-play" size={28} color="#5B8FF9" />
-              <Text style={styles.tutorialTitle}>视频教程</Text>
-              <Text style={styles.tutorialDesc}>观看 3 分钟入门视频</Text>
+              <Text style={s.tutorialTitle}>视频教程</Text>
+              <Text style={s.tutorialDesc}>观看 3 分钟入门视频</Text>
             </View>
-            <View style={styles.tutorialCard}>
+            <View style={s.tutorialCard}>
               <FontAwesome6 name="file-lines" size={28} color="#10B981" />
-              <Text style={styles.tutorialTitle}>图文指南</Text>
-              <Text style={styles.tutorialDesc}>逐步学习核心功能</Text>
+              <Text style={s.tutorialTitle}>图文指南</Text>
+              <Text style={s.tutorialDesc}>逐步学习核心功能</Text>
             </View>
-            <View style={styles.tutorialCard}>
+            <View style={s.tutorialCard}>
               <FontAwesome6 name="users" size={28} color="#F59E0B" />
-              <Text style={styles.tutorialTitle}>社区问答</Text>
-              <Text style={styles.tutorialDesc}>查看其他用户经验</Text>
+              <Text style={s.tutorialTitle}>社区问答</Text>
+              <Text style={s.tutorialDesc}>查看其他用户经验</Text>
             </View>
           </View>
         </View>
 
         {/* ===== 常见问题 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>❓ 常见问题</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>❓ 常见问题</Text>
           {filteredFaqs.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>未找到相关问题</Text>
-              <Text style={styles.emptyHint}>试试其他关键词</Text>
+            <View style={s.emptyBox}>
+              <Text style={s.emptyText}>未找到相关问题</Text>
+              <Text style={s.emptyHint}>试试其他关键词</Text>
             </View>
           ) : (
             filteredFaqs.map((faq, i) => (
-              <View key={i} style={styles.faqItem}>
+              <View key={i} style={s.faqItem}>
                 <TouchableOpacity
-                  style={styles.faqHeader}
+                  style={s.faqHeader}
                   onPress={() => setExpandedIndex(expandedIndex === i ? null : i)}
                 >
-                  <Text style={styles.faqQ}>Q: {faq.q}</Text>
+                  <Text style={s.faqQ}>Q: {faq.q}</Text>
                   <FontAwesome6 name={expandedIndex === i ? 'chevron-up' : 'chevron-down'} size={12} color="#999" />
                 </TouchableOpacity>
                 {expandedIndex === i && (
-                  <View style={styles.faqBody}>
-                    <Text style={styles.faqA}>{faq.a}</Text>
+                  <View style={s.faqBody}>
+                    <Text style={s.faqA}>{faq.a}</Text>
                   </View>
                 )}
               </View>
@@ -148,34 +152,34 @@ export default function HelpScreen() {
         </View>
 
         {/* ===== 故障自查清单 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔍 故障自查清单</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>🔍 故障自查清单</Text>
           {[
             { icon: '🔐', title: '登录失效', fix: '清除缓存 → 重新登录 → 如仍失败，重置密码' },
             { icon: '🎙️', title: '录音打不开', fix: '检查网络 → 确认文件未损坏 → 重新录音' },
             { icon: '🤖', title: 'AI 无响应', fix: '检查 API Key → 确认网络 → 切换模型重试' },
             { icon: '📱', title: '页面卡顿', fix: '关闭后台应用 → 清除缓存 → 更新到最新版本' },
           ].map((item, i) => (
-            <View key={i} style={styles.checkItem}>
-              <Text style={styles.checkIcon}>{item.icon}</Text>
+            <View key={i} style={s.checkItem}>
+              <Text style={s.checkIcon}>{item.icon}</Text>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={styles.checkTitle}>{item.title}</Text>
-                <Text style={styles.checkFix}>{item.fix}</Text>
+                <Text style={s.checkTitle}>{item.title}</Text>
+                <Text style={s.checkFix}>{item.fix}</Text>
               </View>
             </View>
           ))}
         </View>
 
         {/* ===== 客服入口 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>💬 需要更多帮助？</Text>
-          <TouchableOpacity style={[styles.contactBtn, { backgroundColor: palette.primary }]}>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>💬 需要更多帮助？</Text>
+          <TouchableOpacity style={[s.contactBtn, { backgroundColor: palette.primary }]}>
             <FontAwesome6 name="headset" size={16} color="#fff" />
-            <Text style={styles.contactBtnText}>联系在线客服</Text>
+            <Text style={s.contactBtnText}>联系在线客服</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.feedbackBtn}>
+          <TouchableOpacity style={s.feedbackBtn}>
             <FontAwesome6 name="comment-dots" size={16} color="#666" />
-            <Text style={styles.feedbackBtnText}>提交反馈问题</Text>
+            <Text style={s.feedbackBtnText}>提交反馈问题</Text>
           </TouchableOpacity>
         </View>
 
@@ -185,7 +189,9 @@ export default function HelpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(scale: number) {
+  const s = (base: number) => Math.round(base * scale);
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F7' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -193,7 +199,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#F0F0F0',
   },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+  headerTitle: { fontSize: s(18), fontWeight: 'bold', color: '#333' },
   scroll: { flex: 1 },
 
   searchBox: {
@@ -204,7 +210,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 10, color: '#333' },
+  searchInput: { flex: 1, fontSize: s(15), paddingVertical: 10, color: '#333' },
 
   categoryRow: {
     flexDirection: 'row', flexWrap: 'wrap', gap: 8,
@@ -216,7 +222,7 @@ const styles = StyleSheet.create({
     borderRadius: 10, backgroundColor: '#FFF',
     borderWidth: 1, borderColor: '#EEE',
   },
-  categoryLabel: { fontSize: 13, color: '#666' },
+  categoryLabel: { fontSize: s(13), color: '#666' },
 
   section: {
     backgroundColor: '#fff', marginHorizontal: 16, marginTop: 16,
@@ -224,42 +230,43 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 14 },
+  sectionTitle: { fontSize: s(16), fontWeight: '700', color: '#1F2937', marginBottom: 14 },
 
   tutorialCards: { flexDirection: 'row', gap: 10 },
   tutorialCard: {
     flex: 1, alignItems: 'center',
     backgroundColor: '#F8F9FA', borderRadius: 12, padding: 14,
   },
-  tutorialTitle: { fontSize: 13, fontWeight: '600', color: '#333', marginTop: 8 },
-  tutorialDesc: { fontSize: 11, color: '#999', marginTop: 3 },
+  tutorialTitle: { fontSize: s(13), fontWeight: '600', color: '#333', marginTop: 8 },
+  tutorialDesc: { fontSize: s(11), color: '#999', marginTop: 3 },
 
   faqItem: { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
   faqHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingVertical: 14,
   },
-  faqQ: { fontSize: 14, fontWeight: '500', color: '#333', flex: 1, marginRight: 8 },
+  faqQ: { fontSize: s(14), fontWeight: '500', color: '#333', flex: 1, marginRight: 8 },
   faqBody: { paddingBottom: 14, paddingLeft: 4 },
-  faqA: { fontSize: 13, color: '#666', lineHeight: 20 },
+  faqA: { fontSize: s(13), color: '#666', lineHeight: s(20) },
 
   emptyBox: { alignItems: 'center', paddingVertical: 24 },
-  emptyText: { fontSize: 14, color: '#BBB' },
-  emptyHint: { fontSize: 12, color: '#DDD', marginTop: 4 },
+  emptyText: { fontSize: s(14), color: '#BBB' },
+  emptyHint: { fontSize: s(12), color: '#DDD', marginTop: 4 },
 
   checkItem: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  checkIcon: { fontSize: 20, marginTop: 2 },
-  checkTitle: { fontSize: 14, fontWeight: '500', color: '#333' },
-  checkFix: { fontSize: 12, color: '#999', marginTop: 3 },
+  checkIcon: { fontSize: s(20), marginTop: 2 },
+  checkTitle: { fontSize: s(14), fontWeight: '500', color: '#333' },
+  checkFix: { fontSize: s(12), color: '#999', marginTop: 3 },
 
   contactBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingVertical: 14, borderRadius: 12, marginBottom: 10,
   },
-  contactBtnText: { fontSize: 15, color: '#fff', fontWeight: '600' },
+  contactBtnText: { fontSize: s(15), color: '#fff', fontWeight: '600' },
   feedbackBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: '#E0E0E0',
   },
-  feedbackBtnText: { fontSize: 14, color: '#666' },
-});
+  feedbackBtnText: { fontSize: s(14), color: '#666' },
+  });
+}

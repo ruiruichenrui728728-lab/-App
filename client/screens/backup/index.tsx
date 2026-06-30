@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Switch, Alert, ActivityIndicator,
@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
@@ -22,6 +23,8 @@ interface BackupRecord {
 export default function BackupScreen() {
   const router = useSafeRouter();
   const { palette } = useSkin();
+  const { scale } = useFontSize();
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const [autoBackup, setAutoBackup] = useState(false);
   const [backupInterval, setBackupInterval] = useState('weekly');
@@ -152,7 +155,7 @@ export default function BackupScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={s.container}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator size="large" color={palette.primary} />
         </View>
@@ -161,50 +164,50 @@ export default function BackupScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
           <FontAwesome6 name="arrow-left" size={18} color="#333" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>数据备份</Text>
+        <Text style={s.headerTitle}>数据备份</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
         {/* ===== 本地备份 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>💾 本地备份</Text>
-          <Text style={styles.sectionSubtitle}>导出录音文件、转写文本和软件配置</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>💾 本地备份</Text>
+          <Text style={s.sectionSubtitle}>导出录音文件、转写文本和软件配置</Text>
 
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: palette.primary }]} onPress={handleExport} disabled={exporting}>
+          <TouchableOpacity style={[s.actionBtn, { backgroundColor: palette.primary }]} onPress={handleExport} disabled={exporting}>
             {exporting ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
               <FontAwesome6 name="download" size={16} color="#fff" />
             )}
-            <Text style={styles.actionBtnText}>{exporting ? '导出中...' : '导出备份数据'}</Text>
+            <Text style={s.actionBtnText}>{exporting ? '导出中...' : '导出备份数据'}</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.actionBtn, styles.importBtn]} onPress={handleImport} disabled={importing}>
+          <TouchableOpacity style={[s.actionBtn, s.importBtn]} onPress={handleImport} disabled={importing}>
             {importing ? (
               <ActivityIndicator size="small" color={palette.primary} />
             ) : (
               <FontAwesome6 name="upload" size={16} color={palette.primary} />
             )}
-            <Text style={[styles.actionBtnText, { color: palette.primary }]}>{importing ? '恢复中...' : '导入恢复数据'}</Text>
+            <Text style={[s.actionBtnText, { color: palette.primary }]}>{importing ? '恢复中...' : '导入恢复数据'}</Text>
           </TouchableOpacity>
         </View>
 
         {/* ===== 自动备份 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>⏰ 自动备份</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>⏰ 自动备份</Text>
 
-          <View style={styles.switchItem}>
-            <View style={styles.switchLeft}>
+          <View style={s.switchItem}>
+            <View style={s.switchLeft}>
               <FontAwesome6 name="clock-rotate-left" size={18} color="#F59E0B" />
               <View style={{ marginLeft: 12 }}>
-                <Text style={styles.switchLabel}>自动备份</Text>
-                <Text style={styles.switchHint}>定时自动备份数据</Text>
+                <Text style={s.switchLabel}>自动备份</Text>
+                <Text style={s.switchHint}>定时自动备份数据</Text>
               </View>
             </View>
             <Switch
@@ -216,51 +219,51 @@ export default function BackupScreen() {
           </View>
 
           {autoBackup && (
-            <View style={styles.intervalRow}>
-              <Text style={styles.intervalLabel}>备份周期</Text>
-              <View style={styles.intervalBtns}>
+            <View style={s.intervalRow}>
+              <Text style={s.intervalLabel}>备份周期</Text>
+              <View style={s.intervalBtns}>
                 {[
                   { value: 'daily', label: '每日' },
                   { value: 'weekly', label: '每周' },
                 ].map(item => (
                   <TouchableOpacity
                     key={item.value}
-                    style={[styles.intervalBtn, backupInterval === item.value && { backgroundColor: palette.primary, borderColor: palette.primary }]}
+                    style={[s.intervalBtn, backupInterval === item.value && { backgroundColor: palette.primary, borderColor: palette.primary }]}
                     onPress={() => { setBackupInterval(item.value); saveConfig(autoBackup, item.value); }}
                   >
-                    <Text style={[styles.intervalBtnText, backupInterval === item.value && { color: '#fff' }]}>{item.label}</Text>
+                    <Text style={[s.intervalBtnText, backupInterval === item.value && { color: '#fff' }]}>{item.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
           )}
 
-          <View style={styles.pathRow}>
-            <Text style={styles.pathLabel}>存储路径</Text>
-            <Text style={styles.pathValue}>{backupPath}</Text>
+          <View style={s.pathRow}>
+            <Text style={s.pathLabel}>存储路径</Text>
+            <Text style={s.pathValue}>{backupPath}</Text>
           </View>
         </View>
 
         {/* ===== 备份记录 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>📋 备份记录</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>📋 备份记录</Text>
 
           {records.length === 0 ? (
-            <View style={styles.emptyBox}>
+            <View style={s.emptyBox}>
               <FontAwesome6 name="folder-open" size={36} color="#DDD" />
-              <Text style={styles.emptyText}>暂无备份记录</Text>
+              <Text style={s.emptyText}>暂无备份记录</Text>
             </View>
           ) : (
             records.map(r => (
-              <View key={r.id} style={styles.recordItem}>
-                <View style={styles.recordLeft}>
+              <View key={r.id} style={s.recordItem}>
+                <View style={s.recordLeft}>
                   <FontAwesome6 name="file-zipper" size={20} color="#F59E0B" />
                   <View style={{ marginLeft: 12, flex: 1 }}>
-                    <Text style={styles.recordName}>{r.file_name}</Text>
-                    <Text style={styles.recordMeta}>{formatDate(r.created_at)} · {formatSize(r.file_size)}</Text>
+                    <Text style={s.recordName}>{r.file_name}</Text>
+                    <Text style={s.recordMeta}>{formatDate(r.created_at)} · {formatSize(r.file_size)}</Text>
                   </View>
                 </View>
-                <TouchableOpacity onPress={() => handleDelete(r.id)} style={styles.recordDelete}>
+                <TouchableOpacity onPress={() => handleDelete(r.id)} style={s.recordDelete}>
                   <FontAwesome6 name="trash-can" size={16} color="#EF4444" />
                 </TouchableOpacity>
               </View>
@@ -274,7 +277,9 @@ export default function BackupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(scale: number) {
+  const sz = (base: number) => Math.round(base * scale);
+  return StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F7' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -282,7 +287,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#F0F0F0',
   },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+  headerTitle: { fontSize: sz(18), fontWeight: 'bold', color: '#333' },
   scroll: { flex: 1 },
   section: {
     backgroundColor: '#fff', marginHorizontal: 16, marginTop: 16,
@@ -290,46 +295,46 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 4 },
-  sectionSubtitle: { fontSize: 12, color: '#9CA3AF', marginBottom: 14 },
+  sectionTitle: { fontSize: sz(16), fontWeight: '700', color: '#1F2937', marginBottom: 4 },
+  sectionSubtitle: { fontSize: sz(12), color: '#9CA3AF', marginBottom: 14 },
 
   actionBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingVertical: 14, borderRadius: 12, marginBottom: 10,
   },
   importBtn: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E0E0E0' },
-  actionBtnText: { fontSize: 15, color: '#fff', fontWeight: '600' },
+  actionBtnText: { fontSize: sz(15), color: '#fff', fontWeight: '600' },
 
   switchItem: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 14,
   },
   switchLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  switchLabel: { fontSize: 14, fontWeight: '500', color: '#333' },
-  switchHint: { fontSize: 11, color: '#999', marginTop: 3 },
+  switchLabel: { fontSize: sz(14), fontWeight: '500', color: '#333' },
+  switchHint: { fontSize: sz(11), color: '#999', marginTop: 3 },
 
   intervalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
-  intervalLabel: { fontSize: 14, color: '#666' },
+  intervalLabel: { fontSize: sz(14), color: '#666' },
   intervalBtns: { flexDirection: 'row', gap: 8 },
   intervalBtn: {
     paddingVertical: 8, paddingHorizontal: 18, borderRadius: 8,
     borderWidth: 1, borderColor: '#E0E0E0', backgroundColor: '#F8F8F8',
   },
-  intervalBtnText: { fontSize: 13, color: '#666', fontWeight: '500' },
+  intervalBtnText: { fontSize: sz(13), color: '#666', fontWeight: '500' },
 
   pathRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#F3F4F6', marginTop: 4 },
-  pathLabel: { fontSize: 14, color: '#666' },
-  pathValue: { fontSize: 13, color: '#999', fontFamily: 'monospace' },
+  pathLabel: { fontSize: sz(14), color: '#666' },
+  pathValue: { fontSize: sz(13), color: '#999', fontFamily: 'monospace' },
 
   emptyBox: { alignItems: 'center', paddingVertical: 30 },
-  emptyText: { fontSize: 14, color: '#BBB', marginTop: 10 },
+  emptyText: { fontSize: sz(14), color: '#BBB', marginTop: 10 },
 
   recordItem: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
   },
   recordLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  recordName: { fontSize: 14, fontWeight: '500', color: '#333' },
-  recordMeta: { fontSize: 12, color: '#999', marginTop: 3 },
+  recordName: { fontSize: sz(14), fontWeight: '500', color: '#333' },
+  recordMeta: { fontSize: sz(12), color: '#999', marginTop: 3 },
   recordDelete: { padding: 8 },
-});
+});}
