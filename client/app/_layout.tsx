@@ -30,50 +30,54 @@ if (typeof window !== 'undefined') {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <GuestModeProvider>
-        <ColorSchemeProvider>
-          <LanguageProvider>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-              <StatusBar style="dark"></StatusBar>
-              <Stack 
-                screenOptions={{
-                  animation: 'slide_from_right',
-                  gestureEnabled: true,
-                  gestureDirection: 'horizontal',
-                  headerShown: false
-                }}
-              >
-                <Stack.Screen name="index" options={{ title: "欢迎" }} />
-                
-                <Stack.Screen name="register" options={{ title: "注册" }} />
-                <Stack.Screen name="settings" options={{ title: "设置" }} />
-                <Stack.Screen name="auth" options={{ title: "登录注册" }} />
-                <Stack.Screen name="welcome" options={{ title: "欢迎" }} />
-                <Stack.Screen name="(tabs)" options={{ title: "" }} />
-                <Stack.Screen name="recording-records" options={{ title: "录音记录" }} />
-                <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
-                <Stack.Screen name="ai-builder" options={{ title: "AI 建构" }} />
-                <Stack.Screen name="wrong-summary" options={{ title: "错题总结" }} />
-                <Stack.Screen name="growth/plan-import" options={{ title: "计划导入" }} />
-                <Stack.Screen name="growth/habit-tracker" options={{ title: "习惯追踪" }} />
-                <Stack.Screen name="growth/diary" options={{ title: "日记" }} />
-                <Stack.Screen name="growth/tools" options={{ title: "学习工具" }} />
-                <Stack.Screen name="growth/ai-assistant" options={{ title: "AI 助手" }} />
-                <Stack.Screen name="growth/review-plan" options={{ title: "复习记录" }} />
-                <Stack.Screen name="growth/review-pdca" options={{ title: "PDCA 复盘" }} />
-                <Stack.Screen name="growth/review-feynman" options={{ title: "费曼学习法" }} />
-                <Stack.Screen name="growth/review-ai" options={{ title: "AI 自定义板块" }} />
-                <Stack.Screen name="growth/review-ebbinghaus" options={{ title: "艾宾浩斯记忆曲线" }} />
-                <Stack.Screen name="growth/companion-progress" options={{ title: "陪伴式任务跟进" }} />
-              </Stack>
-              <Toast />
-              {/* 登录提示弹窗 */}
-              <LoginPromptModal />
-            </GestureHandlerRootView>
-          </LanguageProvider>
-        </ColorSchemeProvider>
-      </GuestModeProvider>
-    </AuthProvider>
+    <FontSizeProvider>
+      <SkinProvider>
+        <AuthProvider>
+          <GuestModeProvider>
+            <ColorSchemeProvider>
+              <LanguageProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  <StatusBar style="dark"></StatusBar>
+                  <Stack 
+                    screenOptions={{
+                      animation: 'slide_from_right',
+                      gestureEnabled: true,
+                      gestureDirection: 'horizontal',
+                      headerShown: false
+                    }}
+                  >
+                    <Stack.Screen name="index" options={{ title: "欢迎" }} />
+                    
+                    <Stack.Screen name="register" options={{ title: "注册" }} />
+                    <Stack.Screen name="settings" options={{ title: "设置" }} />
+                    <Stack.Screen name="auth" options={{ title: "登录注册" }} />
+                    <Stack.Screen name="welcome" options={{ title: "欢迎" }} />
+                    <Stack.Screen name="(tabs)" options={{ title: "" }} />
+                    <Stack.Screen name="recording-records" options={{ title: "录音记录" }} />
+                    <Stack.Screen name="recording-record" options={{ title: "记录详情" }} />
+                    <Stack.Screen name="ai-builder" options={{ title: "AI 建构" }} />
+                    <Stack.Screen name="wrong-summary" options={{ title: "错题总结" }} />
+                    <Stack.Screen name="growth/plan-import" options={{ title: "计划导入" }} />
+                    <Stack.Screen name="growth/habit-tracker" options={{ title: "习惯追踪" }} />
+                    <Stack.Screen name="growth/diary" options={{ title: "日记" }} />
+                    <Stack.Screen name="growth/tools" options={{ title: "学习工具" }} />
+                    <Stack.Screen name="growth/ai-assistant" options={{ title: "AI 助手" }} />
+                    <Stack.Screen name="growth/review-plan" options={{ title: "复习记录" }} />
+                    <Stack.Screen name="growth/review-pdca" options={{ title: "PDCA 复盘" }} />
+                    <Stack.Screen name="growth/review-feynman" options={{ title: "费曼学习法" }} />
+                    <Stack.Screen name="growth/review-ai" options={{ title: "AI 自定义板块" }} />
+                    <Stack.Screen name="growth/review-ebbinghaus" options={{ title: "艾宾浩斯记忆曲线" }} />
+                    <Stack.Screen name="growth/companion-progress" options={{ title: "陪伴式任务跟进" }} />
+                  </Stack>
+                  <Toast />
+                  {/* 登录提示弹窗 */}
+                  <LoginPromptModal />
+                </GestureHandlerRootView>
+              </LanguageProvider>
+            </ColorSchemeProvider>
+          </GuestModeProvider>
+        </AuthProvider>
+      </SkinProvider>
+    </FontSizeProvider>
   );
 }

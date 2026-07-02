@@ -1,4 +1,4 @@
-/**
+﻿/**
  * J 人格专属页面 — 精确时间轴 · 高效打卡模式
  *
  * 核心规则：
@@ -7,7 +7,7 @@
  * - 标准任务清单 + 打卡勾选
  * - 无情绪激励板块（仅标准清单）
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -26,6 +26,7 @@ import { useRouter } from 'expo-router';
 import { FontAwesome6, Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 import {
   PersonalityStorage,
   JPersonalityPlan,
@@ -137,6 +138,8 @@ async function generateLocalJPlan(userInput: string): Promise<{
 export default function JPersonalityScreen() {
   const { theme } = useTheme();
   const { palette } = useSkin();
+  const { scale } = useFontSize();
+  const s = useMemo(() => makeStyles(scale), [scale]);
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -251,65 +254,65 @@ export default function JPersonalityScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
+      <View style={[s.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
         <ActivityIndicator size="large" color="#5B8DEF" />
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: '#F8FAFF', paddingTop: insets.top }]}>
+    <View style={[s.container, { backgroundColor: '#F8FAFF', paddingTop: insets.top }]}>
       {/* ===== 顶部导航 ===== */}
-      <View style={styles.navBar}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.navBtn}>
+      <View style={s.navBar}>
+        <TouchableOpacity onPress={() => router.back()} style={s.navBtn}>
           <Ionicons name="arrow-back" size={24} color="#5B8DEF" />
         </TouchableOpacity>
-        <View style={styles.navCenter}>
-          <Text style={styles.navTitle}>📋 J人时间计划</Text>
-          <Text style={styles.navSubtitle}>精确高效 · 按序打卡</Text>
+        <View style={s.navCenter}>
+          <Text style={s.navTitle}>📋 J人时间计划</Text>
+          <Text style={s.navSubtitle}>精确高效 · 按序打卡</Text>
         </View>
-        <TouchableOpacity onPress={handleRegenerate} style={styles.navBtn}>
+        <TouchableOpacity onPress={handleRegenerate} style={s.navBtn}>
           <FontAwesome6 name="wand-magic-sparkles" size={20} color="#5B8DEF" />
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
         {!plan ? (
           // ===== 空状态 =====
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>📋</Text>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>还没有今日计划</Text>
-            <Text style={[styles.emptyDesc, { color: theme.textMuted }]}>
+          <View style={s.emptyState}>
+            <Text style={s.emptyEmoji}>📋</Text>
+            <Text style={[s.emptyTitle, { color: theme.text }]}>还没有今日计划</Text>
+            <Text style={[s.emptyDesc, { color: theme.textMuted }]}>
               让 AI 根据你的目标，制定一份精确到时间段的高效计划{'\n'}
               严格按时间节点执行，每完成一项立即打卡 ✅
             </Text>
             <TouchableOpacity
-              style={styles.generateBtn}
+              style={s.generateBtn}
               onPress={() => { setShowAIWizard(true); setGenerationStep('input'); }}
             >
               <FontAwesome6 name="wand-magic-sparkles" size={20} color="#FFF" />
-              <Text style={styles.generateBtnText}>AI 生成今日计划</Text>
+              <Text style={s.generateBtnText}>AI 生成今日计划</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <>
             {/* ===== 日期 + 进度 ===== */}
-            <View style={styles.dateCard}>
+            <View style={s.dateCard}>
               <View>
-                <Text style={styles.dateText}>{dateStr}</Text>
-                <Text style={styles.dateWeek}>星期{weekDays[today.getDay()]} · J人高效模式</Text>
+                <Text style={s.dateText}>{dateStr}</Text>
+                <Text style={s.dateWeek}>星期{weekDays[today.getDay()]} · J人高效模式</Text>
               </View>
-              <View style={styles.progressContainer}>
-                <View style={styles.progressCircle}>
-                  <Text style={styles.progressPercent}>{progress.percentage}%</Text>
+              <View style={s.progressContainer}>
+                <View style={s.progressCircle}>
+                  <Text style={s.progressPercent}>{progress.percentage}%</Text>
                 </View>
-                <Text style={styles.progressLabel}>{progress.completed}/{progress.total} 已打卡</Text>
+                <Text style={s.progressLabel}>{progress.completed}/{progress.total} 已打卡</Text>
               </View>
             </View>
 
             {/* ===== 总进度条 ===== */}
-            <View style={styles.totalProgressBar}>
-              <View style={[styles.totalProgressFill, { width: `${progress.percentage}%` }]} />
+            <View style={s.totalProgressBar}>
+              <View style={[s.totalProgressFill, { width: `${progress.percentage}%` }]} />
             </View>
 
             {/* ===== 时间段列表 ===== */}
@@ -319,32 +322,32 @@ export default function JPersonalityScreen() {
               const slotDone = slotCompleted === slotTotal;
 
               return (
-                <View key={slot.id} style={styles.timeSlotCard}>
+                <View key={slot.id} style={s.timeSlotCard}>
                   {/* 时间轴线 */}
-                  <View style={styles.timelineContainer}>
-                    <View style={styles.timelineDotOuter}>
-                      <View style={[styles.timelineDot, {
+                  <View style={s.timelineContainer}>
+                    <View style={s.timelineDotOuter}>
+                      <View style={[s.timelineDot, {
                         backgroundColor: slotDone ? '#4CAF50' : '#5B8DEF',
                       }]} />
                     </View>
                     {slotIdx < plan.timeSlots.length - 1 && (
-                      <View style={[styles.timelineLine, {
+                      <View style={[s.timelineLine, {
                         backgroundColor: slotDone ? '#C8E6C9' : '#D0D8F0',
                       }]} />
                     )}
                   </View>
 
                   {/* 时间标签 */}
-                  <View style={styles.timeSlotContent}>
-                    <View style={styles.timeSlotHeader}>
-                      <View style={styles.timeBadge}>
+                  <View style={s.timeSlotContent}>
+                    <View style={s.timeSlotHeader}>
+                      <View style={s.timeBadge}>
                         <FontAwesome6 name="clock" size={12} color="#5B8DEF" />
-                        <Text style={styles.timeBadgeText}>{slot.time}</Text>
+                        <Text style={s.timeBadgeText}>{slot.time}</Text>
                       </View>
-                      <View style={[styles.slotStatusBadge, {
+                      <View style={[s.slotStatusBadge, {
                         backgroundColor: slotDone ? '#E8F5E9' : '#F5F7FF',
                       }]}>
-                        <Text style={[styles.slotStatusText, {
+                        <Text style={[s.slotStatusText, {
                           color: slotDone ? '#4CAF50' : '#5B8DEF',
                         }]}>
                           {slotDone ? '✓ 已完成' : `${slotCompleted}/${slotTotal}`}
@@ -358,11 +361,11 @@ export default function JPersonalityScreen() {
                       return (
                         <TouchableOpacity
                           key={task.id}
-                          style={[styles.jTaskItem, task.completed && styles.jTaskItemDone]}
+                          style={[s.jTaskItem, task.completed && s.jTaskItemDone]}
                           onPress={() => handleToggleTask(slot.id, task.id)}
                           activeOpacity={0.6}
                         >
-                          <View style={[styles.jCheckbox, {
+                          <View style={[s.jCheckbox, {
                             backgroundColor: task.completed ? '#5B8DEF' : '#FFF',
                             borderColor: task.completed ? '#5B8DEF' : '#D0D8F0',
                           }]}>
@@ -370,19 +373,19 @@ export default function JPersonalityScreen() {
                               <FontAwesome6 name="check" size={11} color="#FFF" />
                             )}
                           </View>
-                          <View style={styles.jTaskContent}>
-                            <Text style={[styles.jTaskTitle, {
+                          <View style={s.jTaskContent}>
+                            <Text style={[s.jTaskTitle, {
                               textDecorationLine: task.completed ? 'line-through' : 'none',
                               color: task.completed ? '#A0B0C0' : '#2A3540',
                             }]}>
                               {task.title}
                             </Text>
                             {task.subject && (
-                              <Text style={styles.jTaskSubject}>{task.subject}</Text>
+                              <Text style={s.jTaskSubject}>{task.subject}</Text>
                             )}
                           </View>
-                          <View style={[styles.jPriorityBadge, { backgroundColor: ps.bg }]}>
-                            <Text style={[styles.jPriorityText, { color: ps.color }]}>
+                          <View style={[s.jPriorityBadge, { backgroundColor: ps.bg }]}>
+                            <Text style={[s.jPriorityText, { color: ps.color }]}>
                               {ps.label}
                             </Text>
                           </View>
@@ -396,11 +399,11 @@ export default function JPersonalityScreen() {
 
             {/* ===== 重新生成 ===== */}
             <TouchableOpacity
-              style={styles.regenBtn}
+              style={s.regenBtn}
               onPress={handleRegenerate}
             >
               <FontAwesome6 name="rotate" size={14} color="#5B8DEF" />
-              <Text style={styles.regenBtnText}>AI 重新规划</Text>
+              <Text style={s.regenBtnText}>AI 重新规划</Text>
             </TouchableOpacity>
 
             <View style={{ height: 100 }} />
@@ -411,24 +414,24 @@ export default function JPersonalityScreen() {
       {/* ===== AI 生成弹窗 ===== */}
       <Modal visible={showAIWizard} animationType="slide" transparent>
         <KeyboardAvoidingView
-          style={styles.modalOverlay}
+          style={s.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalContent}>
-            <View style={styles.modalHandle} />
+          <View style={s.modalContent}>
+            <View style={s.modalHandle} />
 
             {generationStep === 'input' && (
               <>
-                <View style={styles.wizardHeader}>
-                  <Text style={styles.wizardEmoji}>🕐</Text>
-                  <Text style={styles.wizardTitle}>AI 生成 J 人精准计划</Text>
-                  <Text style={styles.wizardSubtitle}>
+                <View style={s.wizardHeader}>
+                  <Text style={s.wizardEmoji}>🕐</Text>
+                  <Text style={s.wizardTitle}>AI 生成 J 人精准计划</Text>
+                  <Text style={s.wizardSubtitle}>
                     输入今日目标，生成精确到时间段的执行计划
                   </Text>
                 </View>
 
                 <TextInput
-                  style={styles.wizardInput}
+                  style={s.wizardInput}
                   placeholder="例如：今天要复习高数第三章、完成英语阅读、运动1小时"
                   placeholderTextColor="#A0B0C0"
                   value={userInput}
@@ -439,38 +442,38 @@ export default function JPersonalityScreen() {
                 />
 
                 <TouchableOpacity
-                  style={[styles.wizardGenerateBtn, {
+                  style={[s.wizardGenerateBtn, {
                     opacity: userInput.trim() ? 1 : 0.5,
                   }]}
                   onPress={handleAIGenerate}
                   disabled={!userInput.trim() || isGenerating}
                 >
                   <FontAwesome6 name="wand-magic-sparkles" size={18} color="#FFF" />
-                  <Text style={styles.wizardGenerateBtnText}>生成精准计划</Text>
+                  <Text style={s.wizardGenerateBtnText}>生成精准计划</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.wizardCloseBtn}
+                  style={s.wizardCloseBtn}
                   onPress={() => setShowAIWizard(false)}
                 >
-                  <Text style={styles.wizardCloseText}>取消</Text>
+                  <Text style={s.wizardCloseText}>取消</Text>
                 </TouchableOpacity>
               </>
             )}
 
             {generationStep === 'generating' && (
-              <View style={styles.generatingContainer}>
-                <Text style={styles.generatingEmoji}>⚙️</Text>
+              <View style={s.generatingContainer}>
+                <Text style={s.generatingEmoji}>⚙️</Text>
                 <ActivityIndicator size="large" color="#5B8DEF" style={{ marginVertical: 24 }} />
-                <Text style={styles.generatingTitle}>正在制定精确时间计划...</Text>
+                <Text style={s.generatingTitle}>正在制定精确时间计划...</Text>
               </View>
             )}
 
             {generationStep === 'done' && (
-              <View style={styles.generatingContainer}>
-                <Text style={styles.doneEmoji}>✅</Text>
-                <Text style={styles.doneTitle}>计划生成完毕！</Text>
-                <Text style={styles.doneSubtitle}>精确时间计划已就位</Text>
+              <View style={s.generatingContainer}>
+                <Text style={s.doneEmoji}>✅</Text>
+                <Text style={s.doneTitle}>计划生成完毕！</Text>
+                <Text style={s.doneSubtitle}>精确时间计划已就位</Text>
               </View>
             )}
           </View>
@@ -482,7 +485,7 @@ export default function JPersonalityScreen() {
 
 // ==================== 样式 ====================
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingBottom: 40 },
 
@@ -498,8 +501,8 @@ const styles = StyleSheet.create({
   },
   navBtn: { padding: 8 },
   navCenter: { alignItems: 'center' },
-  navTitle: { fontSize: 18, fontWeight: '800', color: '#4A6DB5' },
-  navSubtitle: { fontSize: 11, color: '#5B8DEF', marginTop: 1 },
+  navTitle: { fontSize: Math.round(18 * scale), fontWeight: '800', color: '#4A6DB5' },
+  navSubtitle: { fontSize: Math.round(11 * scale), color: '#5B8DEF', marginTop: 1 },
 
   // 空状态
   emptyState: {
@@ -508,9 +511,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
     paddingTop: 80,
   },
-  emptyEmoji: { fontSize: 64, marginBottom: 20 },
-  emptyTitle: { fontSize: 22, fontWeight: '800', marginBottom: 10 },
-  emptyDesc: { fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 30 },
+  emptyEmoji: { fontSize: Math.round(64 * scale), marginBottom: 20 },
+  emptyTitle: { fontSize: Math.round(22 * scale), fontWeight: '800', marginBottom: 10 },
+  emptyDesc: { fontSize: Math.round(14 * scale), textAlign: 'center', lineHeight: 22, marginBottom: 30 },
   generateBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -525,7 +528,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 5,
   },
-  generateBtnText: { color: '#FFF', fontSize: 17, fontWeight: '700' },
+  generateBtnText: { color: '#FFF', fontSize: Math.round(17 * scale), fontWeight: '700' },
 
   // 日期
   dateCard: {
@@ -540,8 +543,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D8E4F8',
   },
-  dateText: { fontSize: 20, fontWeight: '700', color: '#4A6DB5' },
-  dateWeek: { fontSize: 12, color: '#5B8DEF', marginTop: 3 },
+  dateText: { fontSize: Math.round(20 * scale), fontWeight: '700', color: '#4A6DB5' },
+  dateWeek: { fontSize: Math.round(12 * scale), color: '#5B8DEF', marginTop: 3 },
   progressContainer: { alignItems: 'center', gap: 4 },
   progressCircle: {
     width: 52,
@@ -552,8 +555,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressPercent: { fontSize: 14, fontWeight: '800', color: '#5B8DEF' },
-  progressLabel: { fontSize: 11, color: '#5B8DEF' },
+  progressPercent: { fontSize: Math.round(14 * scale), fontWeight: '800', color: '#5B8DEF' },
+  progressLabel: { fontSize: Math.round(11 * scale), color: '#5B8DEF' },
 
   // 总进度条
   totalProgressBar: {
@@ -625,13 +628,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D8E4F8',
   },
-  timeBadgeText: { fontSize: 13, fontWeight: '700', color: '#4A6DB5' },
+  timeBadgeText: { fontSize: Math.round(13 * scale), fontWeight: '700', color: '#4A6DB5' },
   slotStatusBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  slotStatusText: { fontSize: 11, fontWeight: '600' },
+  slotStatusText: { fontSize: Math.round(11 * scale), fontWeight: '600' },
 
   // J 人任务
   jTaskItem: {
@@ -655,14 +658,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   jTaskContent: { flex: 1 },
-  jTaskTitle: { fontSize: 14, fontWeight: '600' },
-  jTaskSubject: { fontSize: 11, color: '#A0B0C0', marginTop: 2 },
+  jTaskTitle: { fontSize: Math.round(14 * scale), fontWeight: '600' },
+  jTaskSubject: { fontSize: Math.round(11 * scale), color: '#A0B0C0', marginTop: 2 },
   jPriorityBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  jPriorityText: { fontSize: 10, fontWeight: '700' },
+  jPriorityText: { fontSize: Math.round(10 * scale), fontWeight: '700' },
 
   // 重新生成
   regenBtn: {
@@ -676,7 +679,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F5FF',
     gap: 8,
   },
-  regenBtnText: { fontSize: 15, fontWeight: '600', color: '#5B8DEF' },
+  regenBtnText: { fontSize: Math.round(15 * scale), fontWeight: '600', color: '#5B8DEF' },
 
   // AI弹窗
   modalOverlay: {
@@ -701,15 +704,15 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   wizardHeader: { alignItems: 'center', paddingHorizontal: 30, marginBottom: 20 },
-  wizardEmoji: { fontSize: 48, marginBottom: 12 },
-  wizardTitle: { fontSize: 20, fontWeight: '800', color: '#4A6DB5', marginBottom: 6 },
-  wizardSubtitle: { fontSize: 14, color: '#A0B0C0', textAlign: 'center' },
+  wizardEmoji: { fontSize: Math.round(48 * scale), marginBottom: 12 },
+  wizardTitle: { fontSize: Math.round(20 * scale), fontWeight: '800', color: '#4A6DB5', marginBottom: 6 },
+  wizardSubtitle: { fontSize: Math.round(14 * scale), color: '#A0B0C0', textAlign: 'center' },
   wizardInput: {
     marginHorizontal: 20,
     backgroundColor: '#F5F8FF',
     borderRadius: 16,
     padding: 16,
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#2A3540',
     minHeight: 100,
     borderWidth: 1,
@@ -732,15 +735,15 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  wizardGenerateBtnText: { color: '#FFF', fontSize: 17, fontWeight: '700' },
+  wizardGenerateBtnText: { color: '#FFF', fontSize: Math.round(17 * scale), fontWeight: '700' },
   wizardCloseBtn: { alignItems: 'center', marginTop: 16, paddingVertical: 12 },
-  wizardCloseText: { fontSize: 15, color: '#A0B0C0', fontWeight: '600' },
+  wizardCloseText: { fontSize: Math.round(15 * scale), color: '#A0B0C0', fontWeight: '600' },
 
   // 生成中
   generatingContainer: { alignItems: 'center', paddingHorizontal: 30, paddingTop: 40 },
-  generatingEmoji: { fontSize: 56 },
-  generatingTitle: { fontSize: 18, fontWeight: '700', color: '#4A6DB5' },
-  doneEmoji: { fontSize: 56 },
-  doneTitle: { fontSize: 22, fontWeight: '800', color: '#4A6DB5', marginTop: 16 },
-  doneSubtitle: { fontSize: 14, color: '#A0B0C0', marginTop: 6 },
+  generatingEmoji: { fontSize: Math.round(56 * scale) },
+  generatingTitle: { fontSize: Math.round(18 * scale), fontWeight: '700', color: '#4A6DB5' },
+  doneEmoji: { fontSize: Math.round(56 * scale) },
+  doneTitle: { fontSize: Math.round(22 * scale), fontWeight: '800', color: '#4A6DB5', marginTop: 16 },
+  doneSubtitle: { fontSize: Math.round(14 * scale), color: '#A0B0C0', marginTop: 6 },
 });

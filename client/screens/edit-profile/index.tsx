@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+﻿import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -47,6 +48,8 @@ export default function EditProfileScreen() {
   const router = useSafeRouter();
   const { user, token, updateUser } = useAuth();
   const { palette } = useSkin();
+  const { scale } = useFontSize();
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const [form, setForm] = useState<ProfileForm>({
     username: '',
@@ -330,11 +333,11 @@ export default function EditProfileScreen() {
     onChangeText: (text: string) => void,
     options?: { icon?: string; multiline?: boolean; keyboardType?: 'default' | 'numeric'; rightElement?: React.ReactNode }
   ) => (
-    <View style={styles.formRow}>
-      <Text style={styles.formLabel}>{label}</Text>
+    <View style={s.formRow}>
+      <Text style={s.formLabel}>{label}</Text>
       {options?.rightElement ? (
-        <TouchableOpacity style={styles.formInputRow} onPress={() => options.rightElement}>
-          <Text style={[styles.formInputText, !value && styles.formPlaceholder]}>
+        <TouchableOpacity style={s.formInputRow} onPress={() => options.rightElement}>
+          <Text style={[s.formInputText, !value && s.formPlaceholder]}>
             {value || placeholder}
           </Text>
           <FontAwesome6 name="chevron-right" size={12} color="#C0C0C0" />
@@ -342,8 +345,8 @@ export default function EditProfileScreen() {
       ) : (
         <TextInput
           style={[
-            styles.formInput,
-            options?.multiline && styles.formInputMultiline,
+            s.formInput,
+            options?.multiline && s.formInputMultiline,
           ]}
           value={value}
           onChangeText={onChangeText}
@@ -354,79 +357,79 @@ export default function EditProfileScreen() {
         />
       )}
       {options?.icon && (
-        <FontAwesome6 name={options.icon as any} size={12} color="#C0C0C0" style={styles.formIcon} />
+        <FontAwesome6 name={options.icon as any} size={12} color="#C0C0C0" style={s.formIcon} />
       )}
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={s.container} edges={['top']}>
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={s.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
           {/* ===== 顶部封面区域 ===== */}
-          <View style={styles.coverSection}>
+          <View style={s.coverSection}>
             {/* 封面背景 */}
-            <View style={styles.coverContainer}>
+            <View style={s.coverContainer}>
               {coverUri ? (
-                <Image source={{ uri: coverUri }} style={styles.coverImage} />
+                <Image source={{ uri: coverUri }} style={s.coverImage} />
               ) : (
                 <LinearGradient
                   colors={palette.gradientColors}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={styles.coverGradient}
+                  style={s.coverGradient}
                 />
               )}
 
               {/* 顶部操作栏 */}
-              <View style={styles.coverTopBar}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+              <View style={s.coverTopBar}>
+                <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
                   <FontAwesome6 name="chevron-left" size={16} color="#fff" />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.changeCoverBtn} onPress={() => setShowCoverModal(true)}>
+                <TouchableOpacity style={s.changeCoverBtn} onPress={() => setShowCoverModal(true)}>
                   <FontAwesome6 name="camera" size={12} color="#fff" />
-                  <Text style={styles.changeCoverText}>更换封面</Text>
+                  <Text style={s.changeCoverText}>更换封面</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* 头像 - 居中覆盖在封面上 */}
-            <View style={styles.avatarSection}>
+            <View style={s.avatarSection}>
               <TouchableOpacity onPress={() => setShowAvatarModal(true)} activeOpacity={0.8}>
-                <View style={styles.avatarWrapper}>
+                <View style={s.avatarWrapper}>
                   {avatarUri ? (
-                    <Image source={{ uri: avatarUri }} style={styles.avatar} />
+                    <Image source={{ uri: avatarUri }} style={s.avatar} />
                   ) : (
-                    <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: palette.accentLight }]}>
+                    <View style={[s.avatar, s.avatarPlaceholder, { backgroundColor: palette.accentLight }]}>
                       <FontAwesome6 name="user" size={40} color={palette.primary} />
                     </View>
                   )}
-                  <View style={[styles.avatarBadge, { backgroundColor: palette.primary }]}>
+                  <View style={[s.avatarBadge, { backgroundColor: palette.primary }]}>
                     <FontAwesome6 name="camera" size={10} color="#fff" />
                   </View>
                 </View>
-                <Text style={[styles.changeAvatarText, { color: palette.primary }]}>更换头像</Text>
+                <Text style={[s.changeAvatarText, { color: palette.primary }]}>更换头像</Text>
               </TouchableOpacity>
             </View>
           </View>
 
           {/* ===== 资料完成度 ===== */}
-          <View style={styles.completionSection}>
-            <View style={styles.completionRow}>
-              <Text style={styles.completionLabel}>资料完成度</Text>
-              <Text style={[styles.completionPercent, { color: palette.primary }]}>{completionPercent()}%</Text>
+          <View style={s.completionSection}>
+            <View style={s.completionRow}>
+              <Text style={s.completionLabel}>资料完成度</Text>
+              <Text style={[s.completionPercent, { color: palette.primary }]}>{completionPercent()}%</Text>
             </View>
-            <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${completionPercent()}%`, backgroundColor: palette.primary }]} />
+            <View style={s.progressBarBg}>
+              <View style={[s.progressBarFill, { width: `${completionPercent()}%`, backgroundColor: palette.primary }]} />
             </View>
           </View>
 
           {/* ===== 信息表单 ===== */}
-          <View style={styles.formSection}>
-            <Text style={styles.sectionTitle}>基本信息</Text>
+          <View style={s.formSection}>
+            <Text style={s.sectionTitle}>基本信息</Text>
 
             {renderFormRow('名字', '请输入你的名字', form.username, (text) =>
               setForm({ ...form, username: text })
@@ -438,13 +441,13 @@ export default function EditProfileScreen() {
             )}
 
             {/* 性别 */}
-            <View style={styles.formRow}>
-              <Text style={styles.formLabel}>性别</Text>
+            <View style={s.formRow}>
+              <Text style={s.formLabel}>性别</Text>
               <TouchableOpacity
-                style={styles.formInputRow}
+                style={s.formInputRow}
                 onPress={() => setShowGenderModal(true)}
               >
-                <Text style={[styles.formInputText, !form.gender && styles.formPlaceholder]}>
+                <Text style={[s.formInputText, !form.gender && s.formPlaceholder]}>
                   {GENDER_OPTIONS.find((g) => g.key === form.gender)?.label || '请选择性别'}
                 </Text>
                 <FontAwesome6 name="chevron-right" size={12} color="#C0C0C0" />
@@ -452,13 +455,13 @@ export default function EditProfileScreen() {
             </View>
 
             {/* 生日 - 点击选择 */}
-            <View style={styles.formRow}>
-              <Text style={styles.formLabel}>生日</Text>
+            <View style={s.formRow}>
+              <Text style={s.formLabel}>生日</Text>
               <TouchableOpacity
-                style={styles.formInputRow}
+                style={s.formInputRow}
                 onPress={openBirthdayModal}
               >
-                <Text style={[styles.formInputText, !form.birthday && styles.formPlaceholder]}>
+                <Text style={[s.formInputText, !form.birthday && s.formPlaceholder]}>
                   {form.birthday || '请选择生日'}
                 </Text>
                 <FontAwesome6 name="chevron-right" size={12} color="#C0C0C0" />
@@ -472,7 +475,7 @@ export default function EditProfileScreen() {
 
           {/* ===== 保存按钮 ===== */}
           <TouchableOpacity
-            style={[styles.saveBtn, { backgroundColor: palette.primary, shadowColor: palette.primary }, isSaving && styles.saveBtnDisabled]}
+            style={[s.saveBtn, { backgroundColor: palette.primary, shadowColor: palette.primary }, isSaving && s.saveBtnDisabled]}
             onPress={handleSave}
             disabled={isSaving}
             activeOpacity={0.8}
@@ -480,7 +483,7 @@ export default function EditProfileScreen() {
             {isSaving ? (
               <ActivityIndicator color="#fff" size="small" />
             ) : (
-              <Text style={styles.saveBtnText}>保存</Text>
+              <Text style={s.saveBtnText}>保存</Text>
             )}
           </TouchableOpacity>
 
@@ -496,17 +499,17 @@ export default function EditProfileScreen() {
         onRequestClose={() => setShowGenderModal(false)}
       >
         <TouchableOpacity
-          style={styles.modalOverlay}
+          style={s.modalOverlay}
           activeOpacity={1}
           onPress={() => setShowGenderModal(false)}
         >
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>选择性别</Text>
+          <View style={s.modalContent}>
+            <Text style={s.modalTitle}>选择性别</Text>
             {GENDER_OPTIONS.map((opt) => (
               <TouchableOpacity
                 key={opt.key}
                 style={[
-                  styles.modalOption,
+                  s.modalOption,
                   form.gender === opt.key && { backgroundColor: palette.accentLight },
                 ]}
                 onPress={() => {
@@ -521,7 +524,7 @@ export default function EditProfileScreen() {
                 />
                 <Text
                   style={[
-                    styles.modalOptionText,
+                    s.modalOptionText,
                     form.gender === opt.key && { color: palette.primary, fontWeight: '500' as const },
                   ]}
                 >
@@ -533,10 +536,10 @@ export default function EditProfileScreen() {
               </TouchableOpacity>
             ))}
             <TouchableOpacity
-              style={styles.modalCancelBtn}
+              style={s.modalCancelBtn}
               onPress={() => setShowGenderModal(false)}
             >
-              <Text style={styles.modalCancelText}>取消</Text>
+              <Text style={s.modalCancelText}>取消</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -550,29 +553,29 @@ export default function EditProfileScreen() {
         onRequestClose={() => setShowAvatarModal(false)}
       >
         <TouchableOpacity
-          style={styles.modalOverlay}
+          style={s.modalOverlay}
           activeOpacity={1}
           onPress={() => setShowAvatarModal(false)}
         >
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>更换头像</Text>
+          <View style={s.modalContent}>
+            <Text style={s.modalTitle}>更换头像</Text>
             <TouchableOpacity
-              style={styles.pickOption}
+              style={s.pickOption}
               onPress={() => pickAvatar(true)}
             >
               <FontAwesome6 name="camera" size={20} color="#666" />
-              <Text style={styles.pickOptionText}>拍照</Text>
+              <Text style={s.pickOptionText}>拍照</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.pickOption}
+              style={s.pickOption}
               onPress={() => pickAvatar(false)}
             >
               <FontAwesome6 name="image" size={20} color="#666" />
-              <Text style={styles.pickOptionText}>从相册选择</Text>
+              <Text style={s.pickOptionText}>从相册选择</Text>
             </TouchableOpacity>
             {avatarUri && (
               <TouchableOpacity
-                style={[styles.pickOption, styles.pickOptionLast]}
+                style={[s.pickOption, s.pickOptionLast]}
                 onPress={async () => {
                   setShowAvatarModal(false);
                   setAvatarUri(null);
@@ -581,14 +584,14 @@ export default function EditProfileScreen() {
                 }}
               >
                 <FontAwesome6 name="trash" size={20} color="#EF4444" />
-                <Text style={[styles.pickOptionText, { color: '#EF4444' }]}>移除头像</Text>
+                <Text style={[s.pickOptionText, { color: '#EF4444' }]}>移除头像</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity
-              style={[styles.pickOption, styles.pickOptionLast]}
+              style={[s.pickOption, s.pickOptionLast]}
               onPress={() => setShowAvatarModal(false)}
             >
-              <Text style={[styles.pickOptionText, { color: '#999' }]}>取消</Text>
+              <Text style={[s.pickOptionText, { color: '#999' }]}>取消</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -602,29 +605,29 @@ export default function EditProfileScreen() {
         onRequestClose={() => setShowCoverModal(false)}
       >
         <TouchableOpacity
-          style={styles.modalOverlay}
+          style={s.modalOverlay}
           activeOpacity={1}
           onPress={() => setShowCoverModal(false)}
         >
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>更换封面</Text>
+          <View style={s.modalContent}>
+            <Text style={s.modalTitle}>更换封面</Text>
             <TouchableOpacity
-              style={styles.pickOption}
+              style={s.pickOption}
               onPress={() => pickCover(true)}
             >
               <FontAwesome6 name="camera" size={20} color="#666" />
-              <Text style={styles.pickOptionText}>拍照</Text>
+              <Text style={s.pickOptionText}>拍照</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.pickOption}
+              style={s.pickOption}
               onPress={() => pickCover(false)}
             >
               <FontAwesome6 name="image" size={20} color="#666" />
-              <Text style={styles.pickOptionText}>从相册选择</Text>
+              <Text style={s.pickOptionText}>从相册选择</Text>
             </TouchableOpacity>
             {coverUri && (
               <TouchableOpacity
-                style={[styles.pickOption, styles.pickOptionLast]}
+                style={[s.pickOption, s.pickOptionLast]}
                 onPress={async () => {
                   setShowCoverModal(false);
                   setCoverUri(null);
@@ -633,14 +636,14 @@ export default function EditProfileScreen() {
                 }}
               >
                 <FontAwesome6 name="trash" size={20} color="#EF4444" />
-                <Text style={[styles.pickOptionText, { color: '#EF4444' }]}>恢复默认</Text>
+                <Text style={[s.pickOptionText, { color: '#EF4444' }]}>恢复默认</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity
-              style={[styles.pickOption, styles.pickOptionLast]}
+              style={[s.pickOption, s.pickOptionLast]}
               onPress={() => setShowCoverModal(false)}
             >
-              <Text style={[styles.pickOptionText, { color: '#999' }]}>取消</Text>
+              <Text style={[s.pickOptionText, { color: '#999' }]}>取消</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -654,24 +657,24 @@ export default function EditProfileScreen() {
         onRequestClose={() => setShowBirthdayModal(false)}
       >
         <TouchableOpacity
-          style={styles.modalOverlay}
+          style={s.modalOverlay}
           activeOpacity={1}
           onPress={() => setShowBirthdayModal(false)}
         >
           <View
-            style={styles.modalContent}
+            style={s.modalContent}
             onStartShouldSetResponder={() => true}
           >
-            <Text style={styles.modalTitle}>选择生日</Text>
+            <Text style={s.modalTitle}>选择生日</Text>
 
             {/* 年月日滚轮 */}
-            <View style={styles.birthdayPicker}>
+            <View style={s.birthdayPicker}>
               {/* 年 */}
-              <View style={styles.pickerColumn}>
-                <Text style={styles.pickerColumnLabel}>年</Text>
+              <View style={s.pickerColumn}>
+                <Text style={s.pickerColumnLabel}>年</Text>
                 <ScrollView
                   ref={yearScrollRef}
-                  style={styles.pickerScroll}
+                  style={s.pickerScroll}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={40}
                   decelerationRate="fast"
@@ -705,8 +708,8 @@ export default function EditProfileScreen() {
                     if (year > currentYear) return null;
                     const isSelected = year === tempYear;
                     return (
-                      <View key={year} style={[styles.pickerItem, isSelected && { backgroundColor: palette.accentLight, borderRadius: 8 }]}>
-                        <Text style={[styles.pickerItemText, isSelected && { fontSize: 20, color: palette.primary, fontWeight: 'bold' as const }]}>
+                      <View key={year} style={[s.pickerItem, isSelected && { backgroundColor: palette.accentLight, borderRadius: 8 }]}>
+                        <Text style={[s.pickerItemText, isSelected && { fontSize: Math.round(20 * scale), color: palette.primary, fontWeight: 'bold' as const }]}>
                           {year}
                         </Text>
                       </View>
@@ -717,11 +720,11 @@ export default function EditProfileScreen() {
               </View>
 
               {/* 月 */}
-              <View style={styles.pickerColumn}>
-                <Text style={styles.pickerColumnLabel}>月</Text>
+              <View style={s.pickerColumn}>
+                <Text style={s.pickerColumnLabel}>月</Text>
                 <ScrollView
                   ref={monthScrollRef}
-                  style={styles.pickerScroll}
+                  style={s.pickerScroll}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={40}
                   decelerationRate="fast"
@@ -751,8 +754,8 @@ export default function EditProfileScreen() {
                     const month = i + 1;
                     const isSelected = month === tempMonth;
                     return (
-                      <View key={month} style={[styles.pickerItem, isSelected && { backgroundColor: palette.accentLight, borderRadius: 8 }]}>
-                        <Text style={[styles.pickerItemText, isSelected && { fontSize: 20, color: palette.primary, fontWeight: 'bold' as const }]}>
+                      <View key={month} style={[s.pickerItem, isSelected && { backgroundColor: palette.accentLight, borderRadius: 8 }]}>
+                        <Text style={[s.pickerItemText, isSelected && { fontSize: Math.round(20 * scale), color: palette.primary, fontWeight: 'bold' as const }]}>
                           {String(month).padStart(2, '0')}
                         </Text>
                       </View>
@@ -763,11 +766,11 @@ export default function EditProfileScreen() {
               </View>
 
               {/* 日 */}
-              <View style={styles.pickerColumn}>
-                <Text style={styles.pickerColumnLabel}>日</Text>
+              <View style={s.pickerColumn}>
+                <Text style={s.pickerColumnLabel}>日</Text>
                 <ScrollView
                   ref={dayScrollRef}
-                  style={styles.pickerScroll}
+                  style={s.pickerScroll}
                   showsVerticalScrollIndicator={false}
                   snapToInterval={40}
                   decelerationRate="fast"
@@ -795,8 +798,8 @@ export default function EditProfileScreen() {
                     const day = i + 1;
                     const isSelected = day === tempDay;
                     return (
-                      <View key={day} style={[styles.pickerItem, isSelected && { backgroundColor: palette.accentLight, borderRadius: 8 }]}>
-                        <Text style={[styles.pickerItemText, isSelected && { fontSize: 20, color: palette.primary, fontWeight: 'bold' as const }]}>
+                      <View key={day} style={[s.pickerItem, isSelected && { backgroundColor: palette.accentLight, borderRadius: 8 }]}>
+                        <Text style={[s.pickerItemText, isSelected && { fontSize: Math.round(20 * scale), color: palette.primary, fontWeight: 'bold' as const }]}>
                           {String(day).padStart(2, '0')}
                         </Text>
                       </View>
@@ -808,18 +811,18 @@ export default function EditProfileScreen() {
             </View>
 
             {/* 按钮行 */}
-            <View style={styles.birthdayBtnRow}>
+            <View style={s.birthdayBtnRow}>
               <TouchableOpacity
-                style={styles.birthdayCancelBtn}
+                style={s.birthdayCancelBtn}
                 onPress={() => setShowBirthdayModal(false)}
               >
-                <Text style={styles.birthdayCancelText}>取消</Text>
+                <Text style={s.birthdayCancelText}>取消</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.birthdayConfirmBtn, { backgroundColor: palette.primary }]}
+                style={[s.birthdayConfirmBtn, { backgroundColor: palette.primary }]}
                 onPress={confirmBirthday}
               >
-                <Text style={styles.birthdayConfirmText}>确定</Text>
+                <Text style={s.birthdayConfirmText}>确定</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -829,7 +832,7 @@ export default function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F7',
@@ -887,7 +890,7 @@ const styles = StyleSheet.create({
   },
   changeCoverText: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
   },
 
   // ===== 头像区域 =====
@@ -931,7 +934,7 @@ const styles = StyleSheet.create({
     borderColor: '#fff',
   },
   changeAvatarText: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     marginTop: 8,
     textAlign: 'center',
   },
@@ -956,12 +959,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   completionLabel: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#333',
     fontWeight: '500',
   },
   completionPercent: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     fontWeight: 'bold',
   },
   progressBarBg: {
@@ -989,7 +992,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     color: '#999',
     paddingHorizontal: 16,
     paddingTop: 14,
@@ -1004,13 +1007,13 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F0F0F0',
   },
   formLabel: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#333',
     width: 70,
   },
   formInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#333',
     textAlign: 'right',
     padding: 0,
@@ -1027,7 +1030,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   formInputText: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#333',
   },
   formPlaceholder: {
@@ -1053,7 +1056,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   saveBtnText: {
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     color: '#fff',
     fontWeight: '600',
   },
@@ -1073,7 +1076,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   modalTitle: {
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     fontWeight: '600',
     color: '#333',
     textAlign: 'center',
@@ -1091,7 +1094,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FDF3D0',
   },
   modalOptionText: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#333',
   },
   modalOptionTextActive: {
@@ -1106,7 +1109,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalCancelText: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#999',
   },
 
@@ -1126,7 +1129,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   pickOptionText: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#333',
   },
 
@@ -1141,7 +1144,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pickerColumnLabel: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#999',
     marginBottom: 4,
   },
@@ -1158,11 +1161,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   pickerItemText: {
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     color: '#999',
   },
   pickerItemTextSelected: {
-    fontSize: 20,
+    fontSize: Math.round(20 * scale),
     fontWeight: 'bold',
   },
   birthdayBtnRow: {
@@ -1178,7 +1181,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   birthdayCancelText: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#666',
     fontWeight: '500',
   },
@@ -1190,7 +1193,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   birthdayConfirmText: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     color: '#fff',
     fontWeight: '600',
   },

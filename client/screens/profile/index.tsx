@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+﻿import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,11 @@ import { Screen } from '@/components/Screen';
 import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useSkin } from '@/contexts/SkinContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
+import { CheckInApi, CardsApi, WrongQuestionsApi } from '@/utils/learningApi';
+import { GoalStorage, RecordStorage } from '@/utils/habitGoalStorage';
+
+
 
 // 头像存储 key
 const AVATAR_STORAGE_KEY = 'user_avatar_uri';
@@ -47,6 +52,16 @@ interface StatItem {
   linkable?: boolean;
 }
 
+// 最近动态项
+interface Activity {
+  id: string;
+  icon: string;
+  text: string;
+  time: string;
+  timestamp: number;
+}
+
+
 // 我的工具箱菜单（左侧大卡）
 const TOOLBOX_ITEMS = [
   { key: 'records', icon: 'folder-open', label: '录音记录', sub: '查看和管理你的所有课堂录音', color: '#5B8FF9' },
@@ -64,6 +79,11 @@ export default function ProfileScreen() {
   const { skin, palette } = useSkin();
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  // 最近动态
+  const [recentActivities, setRecentActivities] = useState<Activity[]>([]);
+
+
 
   // 弹窗状态
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -84,11 +104,123 @@ export default function ProfileScreen() {
     }
   }, []);
 
-  // 页面聚焦时重新加载头像和封面
+  // 相对时间格式化（今天/昨天/N天前）
+  const formatRelativeTime = (dateString: string) => {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const dayDiff = Math.floor((today - d) / (1000 * 60 * 60 * 24));
+    const timeStr = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+    if (dayDiff === 0) return `今天 ${timeStr}`;
+    if (dayDiff === 1) return `昨天 ${timeStr}`;
+    if (dayDiff < 7) return `${dayDiff} 天前 ${timeStr}`;
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${timeStr}`;
+  };
+
+  // 加载最近动态：后端学习数据 + 本地成长日记数据
+  const loadRecentActivities = useCallback(async () => {
+    if (!isMountedRef.current) return;
+    try {
+      const activities: Activity[] = [];
+      const now = Date.now();
+      const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+
+      // 1. 后端打卡记录
+      try {
+        const history = await CheckInApi.getHistory(7);
+        history.forEach((h) => {
+          const ts = new Date(h.date).getTime();
+          if (ts >= sevenDaysAgo) {
+            activities.push({
+              id: `checkin-${h.id}`,
+              icon: '✅',
+              text: `完成今日学习打卡，复习 ${h.cards_reviewed} 张卡片、${h.questions_solved} 道错题`,
+              time: formatRelativeTime(h.date),
+              timestamp: ts,
+            });
+          }
+        });
+      } catch { /* 忽略后端失败 */ }
+
+      // 2. 后端知识卡片
+      try {
+        const cards = await CardsApi.getList(0, 10);
+        cards.forEach((c) => {
+          const ts = new Date(c.created_at).getTime();
+          if (ts >= sevenDaysAgo) {
+            activities.push({
+              id: `card-${c.id}`,
+              icon: '📚',
+              text: `新增知识卡片「${c.title}」`,
+              time: formatRelativeTime(c.created_at),
+              timestamp: ts,
+            });
+          }
+        });
+      } catch { /* 忽略后端失败 */ }
+
+      // 3. 后端错题本
+      try {
+        const questions = await WrongQuestionsApi.getList(0, 10);
+        questions.forEach((q) => {
+          const ts = new Date(q.created_at).getTime();
+          if (ts >= sevenDaysAgo) {
+            const qText = q.question.length > 20 ? `${q.question.slice(0, 20)}...` : q.question;
+            activities.push({
+              id: `wrong-${q.id}`,
+              icon: '📝',
+              text: `记录错题「${qText}」`,
+              time: formatRelativeTime(q.created_at),
+              timestamp: ts,
+            });
+          }
+        });
+      } catch { /* 忽略后端失败 */ }
+
+      // 4. 本地成长日记 - 习惯打卡
+      try {
+        const [goals, records] = await Promise.all([
+          GoalStorage.getAll(),
+          RecordStorage.getAll(),
+        ]);
+        const goalMap = new Map(goals.map((g) => [g.id, g]));
+        records.forEach((r) => {
+          r.completedDates.forEach((date) => {
+            const ts = new Date(date).getTime();
+            if (ts >= sevenDaysAgo) {
+              const goal = goalMap.get(r.goalId);
+              activities.push({
+                id: `habit-${r.id}-${date}`,
+                icon: '🔥',
+                text: `完成习惯打卡「${r.name}」${goal ? `（${goal.title}）` : ''}`,
+                time: formatRelativeTime(date),
+                timestamp: ts,
+              });
+            }
+          });
+        });
+      } catch { /* 忽略本地读取失败 */ }
+
+      // 按时间倒序，取前 10 条
+      activities.sort((a, b) => b.timestamp - a.timestamp);
+      if (isMountedRef.current) {
+        setRecentActivities(activities.slice(0, 10));
+      }
+    } catch (error) {
+      console.error('加载最近动态失败:', error);
+    }
+  }, []);
+
+  // 页面聚焦时重新加载头像、封面和最近动态
+
   useFocusEffect(
     useCallback(() => {
       loadLocalMedia();
-    }, [loadLocalMedia])
+      loadRecentActivities();
+    }, [loadLocalMedia, loadRecentActivities])
   );
 
   const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
@@ -107,13 +239,17 @@ export default function ProfileScreen() {
 
     setIsLoading(true);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
 
       if (!isMountedRef.current) return;
 
@@ -123,8 +259,12 @@ export default function ProfileScreen() {
           setUserInfo(data?.data ?? data?.user ?? null);
         }
       }
-    } catch (error) {
-      console.error('获取用户信息失败:', error);
+    } catch (error: any) {
+      if (error?.name === 'AbortError' || error?.message?.includes('abort')) {
+        console.warn('获取用户信息超时，后端服务可能未启动');
+      } else {
+        console.error('获取用户信息失败:', error);
+      }
     } finally {
       if (isMountedRef.current) {
         setIsLoading(false);
@@ -138,6 +278,12 @@ export default function ProfileScreen() {
     }
     fetchUserInfo();
   }, [isAuthenticated, token, fetchUserInfo]);
+
+  useEffect(() => {
+    loadRecentActivities();
+  }, [loadRecentActivities]);
+
+
 
   const handleLogout = () => {
     setShowLogoutModal(true);
@@ -166,6 +312,7 @@ export default function ProfileScreen() {
   };
 
   // 加入时间的天数（如 "加入第 24 天"）
+
   const joinDays = (() => {
     if (!userInfo?.createdAt) return 0;
     const start = new Date(userInfo.createdAt);
@@ -188,17 +335,17 @@ export default function ProfileScreen() {
     },
   ];
 
-  // 最近动态
-  const recentActivities = [
-    { icon: '✅', text: '完成了「高数复习（第一章）」计划', time: '今天 21:05' },
-    { icon: '📚', text: '在自习室专注学习了 120 分钟', time: '今天 19:30' },
-    { icon: '🏅', text: '获得了「坚持不懈」成就', time: '昨天 22:10' },
+  // 最近动态（从成长日记 + 复习记录动态聚合）
+  const fallbackActivities: Activity[] = [
+    { id: 'empty', icon: '🌱', text: '还没有学习动态，去成长日记或学习流开启第一步吧', time: '刚刚', timestamp: Date.now() },
   ];
+  const displayActivities = recentActivities.length > 0 ? recentActivities : fallbackActivities;
+
 
   if (isLoading) {
     return (
       <Screen>
-        <View style={styles.loadingContainer}>
+        <View style={s.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
         </View>
       </Screen>
@@ -207,50 +354,50 @@ export default function ProfileScreen() {
 
   return (
     <Screen backgroundColor="#F6F7FB">
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView style={s.container} showsVerticalScrollIndicator={false}>
 
         {/* ============ 顶部用户信息卡（橙色渐变） ============ */}
-        <View style={styles.topSection}>
+        <View style={s.topSection}>
           <LinearGradient
             colors={['#FFF8DC', '#FFF1B8', '#FFE9A0']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.topGradient}
+            style={s.topGradient}
           />
 
-          <View style={styles.topContent}>
-            <View style={styles.userInfoRow}>
+          <View style={s.topContent}>
+            <View style={s.userInfoRow}>
               {/* 头像 */}
-              <View style={styles.avatarWrapper}>
+              <View style={s.avatarWrapper}>
                 {avatarUri ? (
-                  <Image source={{ uri: avatarUri }} style={styles.avatar} />
+                  <Image source={{ uri: avatarUri }} style={s.avatar} />
                 ) : (
-                  <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                    <Text style={styles.avatarEmoji}>🧸</Text>
+                  <View style={[s.avatar, s.avatarPlaceholder]}>
+                    <Text style={s.avatarEmoji}>🧸</Text>
                   </View>
                 )}
               </View>
 
               {/* 名字 / 描述 / 标签 */}
-              <View style={styles.nameColumn}>
-                <View style={styles.nameLine}>
-                  <Text style={styles.username}>
+              <View style={s.nameColumn}>
+                <View style={s.nameLine}>
+                  <Text style={s.username}>
                     {isAuthenticated ? (userInfo?.username || user?.username || '用户') : '游客'}
                   </Text>
-                  <View style={styles.memberBadge}>
-                    <Text style={styles.memberBadgeText}>StudyMate 学习伙伴 ⭐</Text>
+                  <View style={s.memberBadge}>
+                    <Text style={s.memberBadgeText}>StudyMate 学习伙伴 ⭐</Text>
                   </View>
                 </View>
-                <Text style={styles.userSubtitle}>
+                <Text style={s.userSubtitle}>
                   {isAuthenticated
                     ? '保持热爱，奔赴山海，未来可期！'
                     : '登录后享受完整功能'}
                 </Text>
-                <View style={styles.tagRow}>
-                  <View style={styles.tag}><Text style={styles.tagText}>⚡ 高效学习者</Text></View>
-                  <View style={styles.tag}><Text style={styles.tagText}>⭐ 持续进步中</Text></View>
+                <View style={s.tagRow}>
+                  <View style={s.tag}><Text style={s.tagText}>⚡ 高效学习者</Text></View>
+                  <View style={s.tag}><Text style={s.tagText}>⭐ 持续进步中</Text></View>
                   {isAuthenticated && (
-                    <View style={styles.tag}><Text style={styles.tagText}>📅 加入第 {joinDays} 天</Text></View>
+                    <View style={s.tag}><Text style={s.tagText}>📅 加入第 {joinDays} 天</Text></View>
                   )}
                 </View>
               </View>
@@ -258,51 +405,51 @@ export default function ProfileScreen() {
 
             {/* 编辑资料 */}
             <TouchableOpacity
-              style={styles.editProfileBtn}
+              style={s.editProfileBtn}
               onPress={() => router.push('/edit-profile')}
               activeOpacity={0.7}
             >
               <FontAwesome6 name="pen-to-square" size={11} color="#8B5A1A" />
-              <Text style={styles.editProfileText}>编辑资料</Text>
+              <Text style={s.editProfileText}>编辑资料</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* ============ 统计三卡（录音记录 / 已复习 / 加入时间） ============ */}
-        <View style={styles.statsRow}>
+        <View style={s.statsRow}>
           {statCards.map((s) => (
             <TouchableOpacity
               key={s.key}
-              style={styles.statCard}
+              style={s.statCard}
               activeOpacity={0.85}
               onPress={() => s.linkable && router.push('/settings')}
             >
-              <View style={[styles.statIconBox, { backgroundColor: '#F3E9FF' }]}>
+              <View style={[s.statIconBox, { backgroundColor: '#F3E9FF' }]}>
                 <FontAwesome6 name={s.icon as any} size={14} color="#A78BFA" />
               </View>
-              <Text style={styles.statNumber} numberOfLines={1}>{s.value}</Text>
-              <Text style={styles.statLabel}>{s.label}</Text>
+              <Text style={s.statNumber} numberOfLines={1}>{s.value}</Text>
+              <Text style={s.statLabel}>{s.label}</Text>
               {s.subLabel && !s.linkable ? (
-                <Text style={styles.statSubLabel}>{s.subLabel}</Text>
+                <Text style={s.statSubLabel}>{s.subLabel}</Text>
               ) : null}
               {s.linkable && s.linkText ? (
-                <Text style={styles.statLink}>{s.linkText}</Text>
+                <Text style={s.statLink}>{s.linkText}</Text>
               ) : null}
             </TouchableOpacity>
           ))}
         </View>
 
         {/* ============ 我的工具箱（左侧大块） ============ */}
-        <View style={styles.toolboxCard}>
-          <View style={styles.toolboxHeader}>
-            <Text style={styles.toolboxTitle}>🧰 我的工具箱</Text>
+        <View style={s.toolboxCard}>
+          <View style={s.toolboxHeader}>
+            <Text style={s.toolboxTitle}>🧰 我的工具箱</Text>
           </View>
           {TOOLBOX_ITEMS.map((item, index) => (
             <TouchableOpacity
               key={item.key}
               style={[
-                styles.toolboxItem,
-                index === TOOLBOX_ITEMS.length - 1 && styles.toolboxItemLast,
+                s.toolboxItem,
+                index === TOOLBOX_ITEMS.length - 1 && s.toolboxItemLast,
               ]}
               onPress={() => handleMenuPress(
                 item.key === 'records' ? '/recording-records'
@@ -315,12 +462,12 @@ export default function ProfileScreen() {
               )}
               activeOpacity={0.7}
             >
-              <View style={[styles.toolboxIcon, { backgroundColor: `${item.color}22` }]}>
+              <View style={[s.toolboxIcon, { backgroundColor: `${item.color}22` }]}>
                 <FontAwesome6 name={item.icon as any} size={13} color={item.color} />
               </View>
-              <View style={styles.toolboxTextBox}>
-                <Text style={styles.toolboxLabel}>{item.label}</Text>
-                <Text style={styles.toolboxSub} numberOfLines={1}>{item.sub}</Text>
+              <View style={s.toolboxTextBox}>
+                <Text style={s.toolboxLabel}>{item.label}</Text>
+                <Text style={s.toolboxSub} numberOfLines={1}>{item.sub}</Text>
               </View>
               <FontAwesome6 name="chevron-right" size={10} color="#C7C9D2" />
             </TouchableOpacity>
@@ -328,55 +475,55 @@ export default function ProfileScreen() {
         </View>
 
         {/* ============ 最近动态 ============ */}
-        <View style={styles.activityCard}>
-          <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardTitle}>📝 最近动态</Text>
+        <View style={s.activityCard}>
+          <View style={s.cardHeaderRow}>
+            <Text style={s.cardTitle}>📝 最近动态</Text>
             <TouchableOpacity>
-              <Text style={styles.cardMore}>查看全部 &gt;</Text>
+              <Text style={s.cardMore}>查看全部 &gt;</Text>
             </TouchableOpacity>
           </View>
-          {recentActivities.map((a, i) => (
-            <View key={i} style={[styles.activityItem, i === recentActivities.length - 1 && styles.activityItemLast]}>
-              <Text style={styles.activityIcon}>{a.icon}</Text>
-              <View style={styles.activityTextBox}>
-                <Text style={styles.activityText}>{a.text}</Text>
-                <Text style={styles.activityTime}>{a.time}</Text>
+          {displayActivities.map((a, i) => (
+            <View key={a.id} style={[s.activityItem, i === displayActivities.length - 1 && s.activityItemLast]}>
+              <Text style={s.activityIcon}>{a.icon}</Text>
+              <View style={s.activityTextBox}>
+                <Text style={s.activityText}>{a.text}</Text>
+                <Text style={s.activityTime}>{a.time}</Text>
               </View>
             </View>
           ))}
-          <View style={styles.encourageRow}>
-            <Text style={styles.encourageText}>继续加油，优秀的你越来越棒！💪</Text>
+          <View style={s.encourageRow}>
+            <Text style={s.encourageText}>继续加油，优秀的你越来越棒！💪</Text>
           </View>
         </View>
 
         {/* ============ 分享我的成长 + 退出登录 ============ */}
-        <View style={styles.shareCard}>
-          <View style={styles.shareLeft}>
-            <Text style={styles.shareEmoji}>🧸</Text>
+        <View style={s.shareCard}>
+          <View style={s.shareLeft}>
+            <Text style={s.shareEmoji}>🧸</Text>
             <View>
-              <Text style={styles.shareTitle}>学习路上，你并不孤单</Text>
-              <Text style={styles.shareSub}>StudyMate 陪你一起成长，见证每一个进步的瞬间 ✨</Text>
+              <Text style={s.shareTitle}>学习路上，你并不孤单</Text>
+              <Text style={s.shareSub}>StudyMate 陪你一起成长，见证每一个进步的瞬间 ✨</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.shareBtn}>
+          <TouchableOpacity style={s.shareBtn}>
             <FontAwesome6 name="share-nodes" size={11} color="#fff" />
-            <Text style={styles.shareBtnText}>分享我的成长</Text>
+            <Text style={s.shareBtnText}>分享我的成长</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.bottomSection}>
+        <View style={s.bottomSection}>
           {isAuthenticated ? (
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+            <TouchableOpacity style={s.logoutButton} onPress={handleLogout}>
               <FontAwesome6 name="right-from-bracket" size={13} color="#EF4444" />
-              <Text style={styles.logoutText}>退出登录</Text>
+              <Text style={s.logoutText}>退出登录</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.logoutButton, styles.loginButton, { borderColor: palette.primary }]}
+              style={[s.logoutButton, s.loginButton, { borderColor: palette.primary }]}
               onPress={() => router.replace('/welcome')}
             >
               <FontAwesome6 name="sign-in-alt" size={13} color={palette.primary} />
-              <Text style={[styles.logoutText, { color: palette.primary }]}>登录 / 注册</Text>
+              <Text style={[s.logoutText, { color: palette.primary }]}>登录 / 注册</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -390,22 +537,22 @@ export default function ProfileScreen() {
         animationType="fade"
         onRequestClose={() => setShowLogoutModal(false)}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowLogoutModal(false)}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>退出登录</Text>
-            <Text style={styles.modalMessage}>确定要退出当前账号吗？</Text>
-            <View style={styles.modalButtons}>
+        <Pressable style={s.modalOverlay} onPress={() => setShowLogoutModal(false)}>
+          <View style={s.modalContent}>
+            <Text style={s.modalTitle}>退出登录</Text>
+            <Text style={s.modalMessage}>确定要退出当前账号吗？</Text>
+            <View style={s.modalButtons}>
               <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonCancel]}
+                style={[s.modalButton, s.modalButtonCancel]}
                 onPress={() => setShowLogoutModal(false)}
               >
-                <Text style={styles.modalButtonCancelText}>取消</Text>
+                <Text style={s.modalButtonCancelText}>取消</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonConfirm]}
+                style={[s.modalButton, s.modalButtonConfirm]}
                 onPress={confirmLogout}
               >
-                <Text style={styles.modalButtonConfirmText}>确定</Text>
+                <Text style={s.modalButtonConfirmText}>确定</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -415,7 +562,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F6F7FB',
@@ -467,7 +614,7 @@ const styles = StyleSheet.create({
     // 默认小熊头像
   },
   avatarEmoji: {
-    fontSize: 24,
+    fontSize: Math.round(24 * scale),
   },
   nameColumn: {
     flex: 1,
@@ -478,7 +625,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   username: {
-    fontSize: 18,
+    fontSize: Math.round(18 * scale),
     fontWeight: 'bold',
     color: '#5C3A1B',
     marginRight: 6,
@@ -490,12 +637,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   memberBadgeText: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#8B5A1A',
     fontWeight: '600',
   },
   userSubtitle: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: 'rgba(90,58,27,0.85)',
     marginTop: 3,
   },
@@ -512,7 +659,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   tagText: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#8B5A1A',
   },
   editProfileBtn: {
@@ -527,7 +674,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.85)',
   },
   editProfileText: {
-    fontSize: 11,
+    fontSize: Math.round(11 * scale),
     color: '#8B5A1A',
     fontWeight: '600',
   },
@@ -561,23 +708,23 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   statNumber: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     fontWeight: 'bold',
     color: '#1F2937',
     marginTop: 1,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#6B7280',
     marginTop: 2,
   },
   statSubLabel: {
-    fontSize: 9,
+    fontSize: Math.round(9 * scale),
     color: '#9CA3AF',
     marginTop: 1,
   },
   statLink: {
-    fontSize: 9,
+    fontSize: Math.round(9 * scale),
     color: '#5B8FF9',
     marginTop: 1,
   },
@@ -603,7 +750,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   toolboxTitle: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     fontWeight: '700',
     color: '#1F2937',
   },
@@ -629,12 +776,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   toolboxLabel: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     fontWeight: '600',
     color: '#1F2937',
   },
   toolboxSub: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#9CA3AF',
     marginTop: 2,
   },
@@ -648,12 +795,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   cardTitle: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     fontWeight: '700',
     color: '#1F2937',
   },
   cardMore: {
-    fontSize: 11,
+    fontSize: Math.round(11 * scale),
     color: '#9CA3AF',
   },
 
@@ -682,7 +829,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   activityIcon: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     marginRight: 10,
     marginTop: 1,
   },
@@ -690,11 +837,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   activityText: {
-    fontSize: 11,
+    fontSize: Math.round(11 * scale),
     color: '#374151',
   },
   activityTime: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#9CA3AF',
     marginTop: 2,
   },
@@ -703,7 +850,7 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   encourageText: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#9CA3AF',
   },
 
@@ -726,16 +873,16 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   shareEmoji: {
-    fontSize: 26,
+    fontSize: Math.round(26 * scale),
     marginRight: 8,
   },
   shareTitle: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     fontWeight: '700',
     color: '#92400E',
   },
   shareSub: {
-    fontSize: 10,
+    fontSize: Math.round(10 * scale),
     color: '#B45309',
     marginTop: 2,
   },
@@ -749,7 +896,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   shareBtnText: {
-    fontSize: 11,
+    fontSize: Math.round(11 * scale),
     color: '#fff',
     fontWeight: '600',
   },
@@ -777,7 +924,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   logoutText: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#EF4444',
     fontWeight: '500',
   },
@@ -797,14 +944,14 @@ const styles = StyleSheet.create({
     maxWidth: 320,
   },
   modalTitle: {
-    fontSize: 17,
+    fontSize: Math.round(17 * scale),
     fontWeight: 'bold',
     color: '#333',
     textAlign: 'center',
     marginBottom: 12,
   },
   modalMessage: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#666',
     textAlign: 'center',
     marginBottom: 18,
@@ -826,12 +973,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
   },
   modalButtonCancelText: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#666',
     fontWeight: '500',
   },
   modalButtonConfirmText: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#fff',
     fontWeight: '500',
   },

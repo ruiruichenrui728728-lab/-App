@@ -44,9 +44,7 @@ export default function LoginFormScreen() {
   
   // 手机号登录状态
   const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
-  const [countdown, setCountdown] = useState(0);
+  const [phonePassword, setPhonePassword] = useState('');
   
   const [isLoading, setIsLoading] = useState(false);
 
@@ -69,32 +67,10 @@ export default function LoginFormScreen() {
     }
   };
 
-  // 发送验证码
-  const handleSendCode = async () => {
-    if (!phone.trim() || phone.length < 11) {
-      Alert.alert('提示', '请输入正确的手机号');
-      return;
-    }
-
-    Alert.alert('提示', '验证码已发送');
-    setCodeSent(true);
-    setCountdown(60);
-    
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
   // 手机号登录
   const handlePhoneLogin = async () => {
-    if (!phone.trim() || !code.trim()) {
-      Alert.alert('提示', '请输入手机号和验证码');
+    if (!phone.trim() || !phonePassword.trim()) {
+      Alert.alert('提示', '请输入手机号和密码');
       return;
     }
 
@@ -268,34 +244,23 @@ export default function LoginFormScreen() {
                 </View>
 
                 <View style={styles.inputContainer}>
-                  <Text style={styles.label}>验证码</Text>
-                  <View style={styles.codeRow}>
-                    <TextInput
-                      style={[styles.input, styles.codeInput]}
-                      placeholder="请输入验证码"
-                      placeholderTextColor="#999"
-                      value={code}
-                      onChangeText={setCode}
-                      keyboardType="number-pad"
-                      maxLength={6}
-                      editable={!isLoading}
-                    />
-                    <TouchableOpacity
-                      style={[styles.codeButton, countdown > 0 && styles.codeButtonDisabled]}
-                      onPress={handleSendCode}
-                      disabled={countdown > 0 || !phone.trim()}
-                    >
-                      <Text style={styles.codeButtonText}>
-                        {countdown > 0 ? `${countdown}s` : '获取验证码'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                  <Text style={styles.label}>密码</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="请输入密码"
+                    placeholderTextColor="#999"
+                    value={phonePassword}
+                    onChangeText={setPhonePassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    editable={!isLoading}
+                  />
                 </View>
 
                 <TouchableOpacity
                   style={[styles.button, isLoading && styles.buttonDisabled]}
                   onPress={handlePhoneLogin}
-                  disabled={isLoading || !phone.trim() || !code.trim()}
+                  disabled={isLoading || !phone.trim() || !phonePassword.trim()}
                 >
                   {isLoading ? (
                     <ActivityIndicator color="#fff" />
@@ -438,27 +403,6 @@ const styles = StyleSheet.create({
     color: '#333',
     borderWidth: 1,
     borderColor: '#F5E6D3',
-  },
-  codeRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  codeInput: {
-    flex: 1,
-  },
-  codeButton: {
-    backgroundColor: '#D4A574',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-  codeButtonDisabled: {
-    backgroundColor: '#CCC',
-  },
-  codeButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
   },
   button: {
     backgroundColor: '#D4A574',

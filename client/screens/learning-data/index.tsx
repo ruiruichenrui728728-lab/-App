@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
 import { FontAwesome6 } from '@expo/vector-icons';
 import { Screen } from '@/components/Screen';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 import dayjs from 'dayjs';
 
 interface DayData {
@@ -49,11 +50,13 @@ function formatDuration(minutes: number): string {
 
 export default function LearningDataScreen() {
   const { token } = useAuth();
+  const { scale } = useFontSize();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [weeklyData, setWeeklyData] = useState<DayData[]>([]);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const fetchData = useCallback(async (isRefresh = false) => {
     if (!token) return;
@@ -97,7 +100,7 @@ export default function LearningDataScreen() {
   if (loading) {
     return (
       <Screen>
-        <View style={styles.loadingContainer}>
+        <View style={s.loadingContainer}>
           <ActivityIndicator size="large" color="#D4A853" />
         </View>
       </Screen>
@@ -113,84 +116,84 @@ export default function LearningDataScreen() {
   return (
     <Screen>
       <ScrollView
-        style={styles.container}
+        style={s.container}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => fetchData(true)} tintColor="#D4A853" />
         }
       >
         {/* ===== 顶部标题 ===== */}
-        <View style={styles.header}>
+        <View style={s.header}>
           <FontAwesome6 name="chart-line" size={22} color="#D4A853" />
-          <Text style={styles.headerTitle}>学习数据</Text>
+          <Text style={s.headerTitle}>学习数据</Text>
         </View>
 
         {error && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
+          <View style={s.errorBox}>
+            <Text style={s.errorText}>{error}</Text>
           </View>
         )}
 
         {/* ===== 总览卡片 ===== */}
-        <View style={styles.overviewRow}>
-          <View style={styles.overviewCard}>
+        <View style={s.overviewRow}>
+          <View style={s.overviewCard}>
             <FontAwesome6 name="calendar-check" size={20} color="#D4A853" />
-            <Text style={styles.overviewNumber}>
+            <Text style={s.overviewNumber}>
               {summary?.check_ins?.total_days || 0}
             </Text>
-            <Text style={styles.overviewLabel}>累计学习天数</Text>
+            <Text style={s.overviewLabel}>累计学习天数</Text>
           </View>
-          <View style={[styles.overviewCard, styles.overviewCardMiddle]}>
+          <View style={[s.overviewCard, s.overviewCardMiddle]}>
             <FontAwesome6 name="clock" size={20} color="#D4A853" />
-            <Text style={styles.overviewNumber}>
+            <Text style={s.overviewNumber}>
               {summary?.check_ins?.total_time_hours || 0}h
             </Text>
-            <Text style={styles.overviewLabel}>累计学习时长</Text>
+            <Text style={s.overviewLabel}>累计学习时长</Text>
           </View>
-          <View style={styles.overviewCard}>
+          <View style={s.overviewCard}>
             <FontAwesome6 name="fire" size={20} color="#D4A853" />
-            <Text style={styles.overviewNumber}>
+            <Text style={s.overviewNumber}>
               {summary?.check_ins?.longest_streak || 0}
             </Text>
-            <Text style={styles.overviewLabel}>最长连续天数</Text>
+            <Text style={s.overviewLabel}>最长连续天数</Text>
           </View>
         </View>
 
         {/* ===== 今日学习 ===== */}
-        <View style={styles.todayCard}>
-          <Text style={styles.todayTitle}>📅 今日学习</Text>
-          <View style={styles.todayStats}>
-            <View style={styles.todayStatItem}>
-              <Text style={styles.todayStatNumber}>
+        <View style={s.todayCard}>
+          <Text style={s.todayTitle}>📅 今日学习</Text>
+          <View style={s.todayStats}>
+            <View style={s.todayStatItem}>
+              <Text style={s.todayStatNumber}>
                 {todayData?.time_spent ? formatDuration(todayData.time_spent) : '0分钟'}
               </Text>
-              <Text style={styles.todayStatLabel}>学习时长</Text>
+              <Text style={s.todayStatLabel}>学习时长</Text>
             </View>
-            <View style={styles.todayDivider} />
-            <View style={styles.todayStatItem}>
-              <Text style={styles.todayStatNumber}>
+            <View style={s.todayDivider} />
+            <View style={s.todayStatItem}>
+              <Text style={s.todayStatNumber}>
                 {todayData?.cards_reviewed || 0}
               </Text>
-              <Text style={styles.todayStatLabel}>复习卡片</Text>
+              <Text style={s.todayStatLabel}>复习卡片</Text>
             </View>
-            <View style={styles.todayDivider} />
-            <View style={styles.todayStatItem}>
-              <Text style={styles.todayStatNumber}>
+            <View style={s.todayDivider} />
+            <View style={s.todayStatItem}>
+              <Text style={s.todayStatNumber}>
                 {todayData?.questions_solved || 0}
               </Text>
-              <Text style={styles.todayStatLabel}>解答错题</Text>
+              <Text style={s.todayStatLabel}>解答错题</Text>
             </View>
           </View>
         </View>
 
         {/* ===== 本周每日详情 ===== */}
-        <View style={styles.weekSection}>
-          <Text style={styles.sectionTitle}>
+        <View style={s.weekSection}>
+          <Text style={s.sectionTitle}>
             本周学习记录
-            <Text style={styles.weekTotalText}>  共 {formatDuration(weekTotalMinutes)}</Text>
+            <Text style={s.weekTotalText}>  共 {formatDuration(weekTotalMinutes)}</Text>
           </Text>
 
-          <View style={styles.weekList}>
+          <View style={s.weekList}>
             {weeklyData.map((day, index) => {
               const isToday = day.is_today;
               const hasData = day.time_spent > 0 || day.cards_reviewed > 0;
@@ -199,42 +202,42 @@ export default function LearningDataScreen() {
                 <View
                   key={day.date}
                   style={[
-                    styles.weekItem,
-                    isToday && styles.weekItemToday,
-                    index === weeklyData.length - 1 && styles.weekItemLast,
+                    s.weekItem,
+                    isToday && s.weekItemToday,
+                    index === weeklyData.length - 1 && s.weekItemLast,
                   ]}
                 >
                   {/* 日期列 */}
-                  <View style={styles.dateColumn}>
-                    <Text style={[styles.dayName, isToday && styles.dayNameToday]}>
+                  <View style={s.dateColumn}>
+                    <Text style={[s.dayName, isToday && s.dayNameToday]}>
                       {day.day_name}
                     </Text>
-                    <Text style={[styles.dayDate, isToday && styles.dayDateToday]}>
+                    <Text style={[s.dayDate, isToday && s.dayDateToday]}>
                       {dayjs(day.date).format('MM/DD')}
                     </Text>
-                    {isToday && <View style={styles.todayDot} />}
+                    {isToday && <View style={s.todayDot} />}
                   </View>
 
                   {/* 数据列 */}
                   {hasData ? (
-                    <View style={styles.dataColumn}>
-                      <View style={styles.dataRow}>
+                    <View style={s.dataColumn}>
+                      <View style={s.dataRow}>
                         <FontAwesome6 name="clock" size={12} color="#999" />
-                        <Text style={styles.dataValue}>{formatDuration(day.time_spent)}</Text>
+                        <Text style={s.dataValue}>{formatDuration(day.time_spent)}</Text>
                       </View>
-                      <View style={styles.dataRow}>
+                      <View style={s.dataRow}>
                         <FontAwesome6 name="layer-group" size={12} color="#999" />
-                        <Text style={styles.dataValue}>{day.cards_reviewed} 卡片</Text>
+                        <Text style={s.dataValue}>{day.cards_reviewed} 卡片</Text>
                       </View>
                       {day.questions_solved > 0 && (
-                        <View style={styles.dataRow}>
+                        <View style={s.dataRow}>
                           <FontAwesome6 name="circle-question" size={12} color="#999" />
-                          <Text style={styles.dataValue}>{day.questions_solved} 错题</Text>
+                          <Text style={s.dataValue}>{day.questions_solved} 错题</Text>
                         </View>
                       )}
                     </View>
                   ) : (
-                    <Text style={styles.noData}>暂无学习记录</Text>
+                    <Text style={s.noData}>暂无学习记录</Text>
                   )}
                 </View>
               );
@@ -244,32 +247,32 @@ export default function LearningDataScreen() {
 
         {/* ===== 累计统计 ===== */}
         {summary && (
-          <View style={styles.summarySection}>
-            <Text style={styles.sectionTitle}>累计统计</Text>
-            <View style={styles.summaryGrid}>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryNumber}>{summary.cards.total}</Text>
-                <Text style={styles.summaryLabel}>总卡片</Text>
+          <View style={s.summarySection}>
+            <Text style={s.sectionTitle}>累计统计</Text>
+            <View style={s.summaryGrid}>
+              <View style={s.summaryItem}>
+                <Text style={s.summaryNumber}>{summary.cards.total}</Text>
+                <Text style={s.summaryLabel}>总卡片</Text>
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryNumber}>{summary.cards.mastered}</Text>
-                <Text style={styles.summaryLabel}>已掌握</Text>
+              <View style={s.summaryItem}>
+                <Text style={s.summaryNumber}>{summary.cards.mastered}</Text>
+                <Text style={s.summaryLabel}>已掌握</Text>
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryNumber}>{summary.cards.total_reviews}</Text>
-                <Text style={styles.summaryLabel}>总复习次数</Text>
+              <View style={s.summaryItem}>
+                <Text style={s.summaryNumber}>{summary.cards.total_reviews}</Text>
+                <Text style={s.summaryLabel}>总复习次数</Text>
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryNumber}>{summary.notes.total}</Text>
-                <Text style={styles.summaryLabel}>总笔记</Text>
+              <View style={s.summaryItem}>
+                <Text style={s.summaryNumber}>{summary.notes.total}</Text>
+                <Text style={s.summaryLabel}>总笔记</Text>
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryNumber}>{summary.wrong_questions.total}</Text>
-                <Text style={styles.summaryLabel}>错题总数</Text>
+              <View style={s.summaryItem}>
+                <Text style={s.summaryNumber}>{summary.wrong_questions.total}</Text>
+                <Text style={s.summaryLabel}>错题总数</Text>
               </View>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryNumber}>{summary.wrong_questions.mastered}</Text>
-                <Text style={styles.summaryLabel}>已掌握错题</Text>
+              <View style={s.summaryItem}>
+                <Text style={s.summaryNumber}>{summary.wrong_questions.mastered}</Text>
+                <Text style={s.summaryLabel}>已掌握错题</Text>
               </View>
             </View>
           </View>
@@ -281,7 +284,7 @@ export default function LearningDataScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F5F5F7',
@@ -302,7 +305,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: Math.round(20 * scale),
     fontWeight: 'bold',
     color: '#1F2937',
   },
@@ -316,7 +319,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: '#DC2626',
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     textAlign: 'center',
   },
 
@@ -341,13 +344,13 @@ const styles = StyleSheet.create({
   },
   overviewCardMiddle: {},
   overviewNumber: {
-    fontSize: 22,
+    fontSize: Math.round(22 * scale),
     fontWeight: 'bold',
     color: '#1F2937',
     marginTop: 8,
   },
   overviewLabel: {
-    fontSize: 11,
+    fontSize: Math.round(11 * scale),
     color: '#9CA3AF',
     marginTop: 4,
   },
@@ -366,7 +369,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   todayTitle: {
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     fontWeight: '600',
     color: '#1F2937',
     marginBottom: 14,
@@ -380,12 +383,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   todayStatNumber: {
-    fontSize: 18,
+    fontSize: Math.round(18 * scale),
     fontWeight: 'bold',
     color: '#D4A853',
   },
   todayStatLabel: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#9CA3AF',
     marginTop: 4,
   },
@@ -401,13 +404,13 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     fontWeight: '600',
     color: '#1F2937',
     marginBottom: 12,
   },
   weekTotalText: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     fontWeight: '400',
     color: '#D4A853',
   },
@@ -440,7 +443,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dayName: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     fontWeight: '500',
     color: '#6B7280',
   },
@@ -449,7 +452,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dayDate: {
-    fontSize: 11,
+    fontSize: Math.round(11 * scale),
     color: '#9CA3AF',
     marginTop: 2,
   },
@@ -474,13 +477,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dataValue: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     color: '#4B5563',
   },
   noData: {
     flex: 1,
     marginLeft: 16,
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     color: '#D1D5DB',
   },
 
@@ -507,12 +510,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   summaryNumber: {
-    fontSize: 22,
+    fontSize: Math.round(22 * scale),
     fontWeight: 'bold',
     color: '#D4A853',
   },
   summaryLabel: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#9CA3AF',
     marginTop: 4,
   },

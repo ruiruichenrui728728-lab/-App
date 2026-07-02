@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Switch, TextInput, Modal, Alert,
@@ -122,89 +122,89 @@ export default function AiSettingsScreen() {
   const tokenPercent = Math.round((maxTokens / 8000) * 100);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+    <SafeAreaView style={s.container} edges={['top']}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
           <FontAwesome6 name="arrow-left" size={18} color="#333" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>AI 模型设置</Text>
+        <Text style={s.headerTitle}>AI 模型设置</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
         {/* ===== 模型选择 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🤖 模型选择</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>🤖 模型选择</Text>
           <TouchableOpacity
-            style={styles.modelPicker}
+            style={s.modelPicker}
             onPress={() => setShowModelPicker(true)}
           >
-            <View style={[styles.modelDot, { backgroundColor: AI_MODELS.find(m => m.value === modelName)?.color || '#6366F1' }]} />
+            <View style={[s.modelDot, { backgroundColor: AI_MODELS.find(m => m.value === modelName)?.color || '#6366F1' }]} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.modelName}>{AI_MODELS.find(m => m.value === modelName)?.label || modelName}</Text>
-              <Text style={styles.modelDesc}>{AI_MODELS.find(m => m.value === modelName)?.desc || ''}</Text>
+              <Text style={s.modelName}>{AI_MODELS.find(m => m.value === modelName)?.label || modelName}</Text>
+              <Text style={s.modelDesc}>{AI_MODELS.find(m => m.value === modelName)?.desc || ''}</Text>
             </View>
             <FontAwesome6 name="chevron-down" size={14} color="#999" />
           </TouchableOpacity>
         </View>
 
         {/* ===== 参数调节面板 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>⚙️ 参数调节</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>⚙️ 参数调节</Text>
 
           {/* 对话温度 */}
-          <View style={styles.paramItem}>
-            <View style={styles.paramHeader}>
-              <Text style={styles.paramLabel}>对话温度 (Temperature)</Text>
-              <Text style={[styles.paramValue, { color: palette.primary }]}>{temperature.toFixed(2)}</Text>
+          <View style={s.paramItem}>
+            <View style={s.paramHeader}>
+              <Text style={s.paramLabel}>对话温度 (Temperature)</Text>
+              <Text style={[s.paramValue, { color: palette.primary }]}>{temperature.toFixed(2)}</Text>
             </View>
-            <Text style={styles.paramHint}>值越低回答越确定，越高越有创意</Text>
-            <View style={styles.sliderTrack}>
-              <View style={styles.sliderRail} />
-              <View style={[styles.sliderFill, { width: `${tempPercent}%`, backgroundColor: palette.primary }]} />
+            <Text style={s.paramHint}>值越低回答越确定，越高越有创意</Text>
+            <View style={s.sliderTrack}>
+              <View style={s.sliderRail} />
+              <View style={[s.sliderFill, { width: `${tempPercent}%`, backgroundColor: palette.primary }]} />
               {[0, 0.25, 0.5, 0.75, 1.0].map(v => (
                 <TouchableOpacity
                   key={v}
-                  style={[styles.sliderDot, { left: `${v * 100}%` }, Math.abs(temperature - v) < 0.01 && styles.sliderDotActive]}
+                  style={[s.sliderDot, { left: `${v * 100}%` }, Math.abs(temperature - v) < 0.01 && s.sliderDotActive]}
                   onPress={() => setTemperature(v)}
                 />
               ))}
             </View>
-            <View style={styles.sliderLabels}>
-              <Text style={styles.sliderLabelText}>0 确定</Text>
-              <Text style={styles.sliderLabelText}>1 创意</Text>
+            <View style={s.sliderLabels}>
+              <Text style={s.sliderLabelText}>0 确定</Text>
+              <Text style={s.sliderLabelText}>1 创意</Text>
             </View>
           </View>
 
           {/* 输出长度 */}
-          <View style={styles.paramItem}>
-            <View style={styles.paramHeader}>
-              <Text style={styles.paramLabel}>输出长度 (Max Tokens)</Text>
-              <Text style={[styles.paramValue, { color: palette.primary }]}>{maxTokens}</Text>
+          <View style={s.paramItem}>
+            <View style={s.paramHeader}>
+              <Text style={s.paramLabel}>输出长度 (Max Tokens)</Text>
+              <Text style={[s.paramValue, { color: palette.primary }]}>{maxTokens}</Text>
             </View>
-            <Text style={styles.paramHint}>控制 AI 回复的最大字数</Text>
-            <View style={styles.tokenButtons}>
+            <Text style={s.paramHint}>控制 AI 回复的最大字数</Text>
+            <View style={s.tokenButtons}>
               {[500, 1000, 2000, 4000, 8000].map(v => (
                 <TouchableOpacity
                   key={v}
-                  style={[styles.tokenBtn, maxTokens === v && { backgroundColor: palette.primary, borderColor: palette.primary }]}
+                  style={[s.tokenBtn, maxTokens === v && { backgroundColor: palette.primary, borderColor: palette.primary }]}
                   onPress={() => setMaxTokens(v)}
                 >
-                  <Text style={[styles.tokenBtnText, maxTokens === v && { color: '#fff' }]}>{v >= 1000 ? `${v / 1000}k` : v}</Text>
+                  <Text style={[s.tokenBtnText, maxTokens === v && { color: '#fff' }]}>{v >= 1000 ? `${v / 1000}k` : v}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           </View>
 
           {/* 摘要精度 */}
-          <View style={styles.paramItem}>
-            <View style={styles.paramHeader}>
-              <Text style={styles.paramLabel}>摘要精度</Text>
-              <Text style={[styles.paramValue, { color: palette.primary }]}>
+          <View style={s.paramItem}>
+            <View style={s.paramHeader}>
+              <Text style={s.paramLabel}>摘要精度</Text>
+              <Text style={[s.paramValue, { color: palette.primary }]}>
                 {summaryPrecision === 'low' ? '简洁' : summaryPrecision === 'medium' ? '标准' : '详细'}
               </Text>
             </View>
-            <View style={styles.tokenButtons}>
+            <View style={s.tokenButtons}>
               {[
                 { value: 'low', label: '简洁' },
                 { value: 'medium', label: '标准' },
@@ -212,10 +212,10 @@ export default function AiSettingsScreen() {
               ].map(item => (
                 <TouchableOpacity
                   key={item.value}
-                  style={[styles.tokenBtn, { flex: 1 }, summaryPrecision === item.value && { backgroundColor: palette.primary, borderColor: palette.primary }]}
+                  style={[s.tokenBtn, { flex: 1 }, summaryPrecision === item.value && { backgroundColor: palette.primary, borderColor: palette.primary }]}
                   onPress={() => setSummaryPrecision(item.value)}
                 >
-                  <Text style={[styles.tokenBtnText, summaryPrecision === item.value && { color: '#fff' }]}>{item.label}</Text>
+                  <Text style={[s.tokenBtnText, summaryPrecision === item.value && { color: '#fff' }]}>{item.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -223,15 +223,15 @@ export default function AiSettingsScreen() {
         </View>
 
         {/* ===== 功能开关 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔧 功能开关</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>🔧 功能开关</Text>
 
-          <View style={styles.switchItem}>
-            <View style={styles.switchLeft}>
+          <View style={s.switchItem}>
+            <View style={s.switchLeft}>
               <FontAwesome6 name="file-audio" size={18} color="#5B8FF9" />
               <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text style={styles.switchLabel}>自动录音转写</Text>
-                <Text style={styles.switchHint}>录音完成后自动开始 AI 转写</Text>
+                <Text style={s.switchLabel}>自动录音转写</Text>
+                <Text style={s.switchHint}>录音完成后自动开始 AI 转写</Text>
               </View>
             </View>
             <Switch
@@ -242,12 +242,12 @@ export default function AiSettingsScreen() {
             />
           </View>
 
-          <View style={styles.switchItem}>
-            <View style={styles.switchLeft}>
+          <View style={s.switchItem}>
+            <View style={s.switchLeft}>
               <FontAwesome6 name="closed-captioning" size={18} color="#10B981" />
               <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text style={styles.switchLabel}>实时字幕</Text>
-                <Text style={styles.switchHint}>录音时实时显示转写字幕</Text>
+                <Text style={s.switchLabel}>实时字幕</Text>
+                <Text style={s.switchHint}>录音时实时显示转写字幕</Text>
               </View>
             </View>
             <Switch
@@ -258,12 +258,12 @@ export default function AiSettingsScreen() {
             />
           </View>
 
-          <View style={[styles.switchItem, { borderBottomWidth: 0 }]}>
-            <View style={styles.switchLeft}>
+          <View style={[s.switchItem, { borderBottomWidth: 0 }]}>
+            <View style={s.switchLeft}>
               <FontAwesome6 name="wand-magic-sparkles" size={18} color="#F59E0B" />
               <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text style={styles.switchLabel}>智能总结</Text>
-                <Text style={styles.switchHint}>转写完成后自动生成会议总结</Text>
+                <Text style={s.switchLabel}>智能总结</Text>
+                <Text style={s.switchHint}>转写完成后自动生成会议总结</Text>
               </View>
             </View>
             <Switch
@@ -276,16 +276,16 @@ export default function AiSettingsScreen() {
         </View>
 
         {/* ===== API 密钥配置 ===== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔑 API 密钥配置</Text>
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>🔑 API 密钥配置</Text>
           {savedApiKey ? (
-            <View style={styles.apiStatus}>
+            <View style={s.apiStatus}>
               <FontAwesome6 name="circle-check" size={16} color="#10B981" />
-              <Text style={styles.apiStatusText}>已配置 · {savedApiKey}</Text>
+              <Text style={s.apiStatusText}>已配置 · {savedApiKey}</Text>
             </View>
           ) : null}
           <TextInput
-            style={styles.apiInput}
+            style={s.apiInput}
             value={apiKey}
             onChangeText={setApiKey}
             placeholder="请输入 API Key（sk-...）"
@@ -293,19 +293,19 @@ export default function AiSettingsScreen() {
             secureTextEntry
             autoCapitalize="none"
           />
-          <Text style={styles.apiHint}>用于模型鉴权，密钥将加密存储在后端</Text>
+          <Text style={s.apiHint}>用于模型鉴权，密钥将加密存储在后端</Text>
         </View>
 
         {/* ===== 操作按钮 ===== */}
-        <View style={styles.btnRow}>
-          <TouchableOpacity style={styles.resetBtn} onPress={resetSettings}>
+        <View style={s.btnRow}>
+          <TouchableOpacity style={s.resetBtn} onPress={resetSettings}>
             <FontAwesome6 name="rotate-left" size={14} color="#EF4444" />
-            <Text style={styles.resetBtnText}>重置默认参数</Text>
+            <Text style={s.resetBtnText}>重置默认参数</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.saveBtn, { backgroundColor: palette.primary }]} onPress={saveSettings}>
+          <TouchableOpacity style={[s.saveBtn, { backgroundColor: palette.primary }]} onPress={saveSettings}>
             <FontAwesome6 name="floppy-disk" size={14} color="#fff" />
-            <Text style={styles.saveBtnText}>保存设置</Text>
+            <Text style={s.saveBtnText}>保存设置</Text>
           </TouchableOpacity>
         </View>
 
@@ -314,27 +314,27 @@ export default function AiSettingsScreen() {
 
       {/* 模型选择弹窗 */}
       <Modal visible={showModelPicker} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>选择 AI 模型</Text>
+        <View style={s.modalOverlay}>
+          <View style={s.modalContent}>
+            <Text style={s.modalTitle}>选择 AI 模型</Text>
             <ScrollView style={{ maxHeight: 400 }}>
               {AI_MODELS.map(m => (
                 <TouchableOpacity
                   key={m.value}
-                  style={[styles.modelOption, modelName === m.value && styles.modelOptionActive]}
+                  style={[s.modelOption, modelName === m.value && s.modelOptionActive]}
                   onPress={() => { setModelName(m.value); setShowModelPicker(false); }}
                 >
-                  <View style={[styles.modelOptionDot, { backgroundColor: m.color }]} />
+                  <View style={[s.modelOptionDot, { backgroundColor: m.color }]} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.modelOptionName}>{m.label}</Text>
-                    <Text style={styles.modelOptionDesc}>{m.desc}</Text>
+                    <Text style={s.modelOptionName}>{m.label}</Text>
+                    <Text style={s.modelOptionDesc}>{m.desc}</Text>
                   </View>
                   {modelName === m.value && <FontAwesome6 name="check" size={16} color={palette.primary} />}
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            <TouchableOpacity style={styles.modalCancel} onPress={() => setShowModelPicker(false)}>
-              <Text style={styles.modalCancelText}>取消</Text>
+            <TouchableOpacity style={s.modalCancel} onPress={() => setShowModelPicker(false)}>
+              <Text style={s.modalCancelText}>取消</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -343,7 +343,7 @@ export default function AiSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F7' },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: '#F0F0F0',
   },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+  headerTitle: { fontSize: Math.round(18 * scale), fontWeight: 'bold', color: '#333' },
   scroll: { flex: 1 },
   section: {
     backgroundColor: '#fff', marginHorizontal: 16, marginTop: 16,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05, shadowRadius: 4, elevation: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 14 },
+  sectionTitle: { fontSize: Math.round(16 * scale), fontWeight: '700', color: '#1F2937', marginBottom: 14 },
 
   // Model picker
   modelPicker: {
@@ -368,15 +368,15 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#EEE',
   },
   modelDot: { width: 40, height: 40, borderRadius: 10 },
-  modelName: { fontSize: 15, fontWeight: '600', color: '#333' },
-  modelDesc: { fontSize: 12, color: '#999', marginTop: 2 },
+  modelName: { fontSize: Math.round(15 * scale), fontWeight: '600', color: '#333' },
+  modelDesc: { fontSize: Math.round(12 * scale), color: '#999', marginTop: 2 },
 
   // Parameters
   paramItem: { marginBottom: 20 },
   paramHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  paramLabel: { fontSize: 14, fontWeight: '500', color: '#333' },
-  paramValue: { fontSize: 14, fontWeight: '700' },
-  paramHint: { fontSize: 11, color: '#999', marginBottom: 10 },
+  paramLabel: { fontSize: Math.round(14 * scale), fontWeight: '500', color: '#333' },
+  paramValue: { fontSize: Math.round(14 * scale), fontWeight: '700' },
+  paramHint: { fontSize: Math.round(11 * scale), color: '#999', marginBottom: 10 },
 
   sliderTrack: { height: 24, justifyContent: 'center', position: 'relative', marginVertical: 4 },
   sliderRail: { position: 'absolute', left: 0, right: 0, height: 4, backgroundColor: '#EEE', borderRadius: 2 },
@@ -384,14 +384,14 @@ const styles = StyleSheet.create({
   sliderDot: { position: 'absolute', width: 18, height: 18, borderRadius: 9, backgroundColor: '#DDD', borderWidth: 2, borderColor: '#FFF', marginLeft: -9, zIndex: 1 },
   sliderDotActive: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#6366F1', marginLeft: -11 },
   sliderLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  sliderLabelText: { fontSize: 10, color: '#AAA' },
+  sliderLabelText: { fontSize: Math.round(10 * scale), color: '#AAA' },
 
   tokenButtons: { flexDirection: 'row', gap: 8 },
   tokenBtn: {
     paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8,
     borderWidth: 1, borderColor: '#E0E0E0', backgroundColor: '#F8F8F8',
   },
-  tokenBtnText: { fontSize: 13, color: '#666', fontWeight: '500' },
+  tokenBtnText: { fontSize: Math.round(13 * scale), color: '#666', fontWeight: '500' },
 
   // Switches
   switchItem: {
@@ -399,18 +399,18 @@ const styles = StyleSheet.create({
     paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
   },
   switchLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 },
-  switchLabel: { fontSize: 14, fontWeight: '500', color: '#333' },
-  switchHint: { fontSize: 11, color: '#999', marginTop: 3 },
+  switchLabel: { fontSize: Math.round(14 * scale), fontWeight: '500', color: '#333' },
+  switchHint: { fontSize: Math.round(11 * scale), color: '#999', marginTop: 3 },
 
   // API Key
   apiStatus: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, backgroundColor: '#F0FFF4', padding: 10, borderRadius: 8 },
-  apiStatusText: { fontSize: 13, color: '#065F46' },
+  apiStatusText: { fontSize: Math.round(13 * scale), color: '#065F46' },
   apiInput: {
     borderWidth: 1, borderColor: '#E0E0E0', borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 12, fontSize: 14,
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: Math.round(14 * scale),
     backgroundColor: '#FAFAFA', color: '#333',
   },
-  apiHint: { fontSize: 11, color: '#BBB', marginTop: 6 },
+  apiHint: { fontSize: Math.round(11 * scale), color: '#BBB', marginTop: 6 },
 
   // Buttons
   btnRow: { flexDirection: 'row', gap: 12, marginHorizontal: 16, marginTop: 20 },
@@ -418,25 +418,25 @@ const styles = StyleSheet.create({
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     paddingVertical: 14, borderRadius: 12, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#FEE2E2',
   },
-  resetBtnText: { fontSize: 14, color: '#EF4444', fontWeight: '500' },
+  resetBtnText: { fontSize: Math.round(14 * scale), color: '#EF4444', fontWeight: '500' },
   saveBtn: {
     flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     paddingVertical: 14, borderRadius: 12,
   },
-  saveBtnText: { fontSize: 14, color: '#fff', fontWeight: '600' },
+  saveBtnText: { fontSize: Math.round(14 * scale), color: '#fff', fontWeight: '600' },
 
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '70%' },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 16 },
+  modalTitle: { fontSize: Math.round(18 * scale), fontWeight: 'bold', color: '#333', textAlign: 'center', marginBottom: 16 },
   modelOption: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingVertical: 14, paddingHorizontal: 12, borderRadius: 10, marginBottom: 4,
   },
   modelOptionActive: { backgroundColor: '#F5F3FF' },
   modelOptionDot: { width: 36, height: 36, borderRadius: 8 },
-  modelOptionName: { fontSize: 15, fontWeight: '600', color: '#333' },
-  modelOptionDesc: { fontSize: 12, color: '#999', marginTop: 2 },
+  modelOptionName: { fontSize: Math.round(15 * scale), fontWeight: '600', color: '#333' },
+  modelOptionDesc: { fontSize: Math.round(12 * scale), color: '#999', marginTop: 2 },
   modalCancel: { alignItems: 'center', paddingVertical: 14, marginTop: 8 },
-  modalCancelText: { fontSize: 15, color: '#999' },
+  modalCancelText: { fontSize: Math.round(15 * scale), color: '#999' },
 });

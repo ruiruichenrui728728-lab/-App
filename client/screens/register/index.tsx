@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,13 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 
 export default function RegisterScreen() {
   const router = useRouter();
   const { register } = useAuth();
+  const { scale } = useFontSize();
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -93,22 +96,22 @@ export default function RegisterScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={s.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        <View style={styles.content}>
-          <View style={styles.header}>
-            <Text style={styles.title}>StudyMate</Text>
-            <Text style={styles.subtitle}>创建账号</Text>
+      <ScrollView contentContainerStyle={s.scrollContainer}>
+        <View style={s.content}>
+          <View style={s.header}>
+            <Text style={s.title}>StudyMate</Text>
+            <Text style={s.subtitle}>创建账号</Text>
           </View>
 
-          <View style={styles.form}>
+          <View style={s.form}>
             {/* 用户名 */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>用户名</Text>
+            <View style={s.inputContainer}>
+              <Text style={s.label}>用户名</Text>
               <TextInput
-                style={styles.input}
+                style={s.input}
                 placeholder="请输入用户名"
                 placeholderTextColor="#999"
                 value={username}
@@ -119,13 +122,13 @@ export default function RegisterScreen() {
             </View>
 
             {/* 选择注册方式 */}
-            <View style={styles.modeContainer}>
-              <Text style={styles.label}>选择注册方式（至少选一项）</Text>
-              <View style={styles.modeButtons}>
+            <View style={s.modeContainer}>
+              <Text style={s.label}>选择注册方式（至少选一项）</Text>
+              <View style={s.modeButtons}>
                 <TouchableOpacity
                   style={[
-                    styles.modeButton,
-                    (registerMode === 'email' || registerMode === 'both') && styles.modeButtonActive
+                    s.modeButton,
+                    (registerMode === 'email' || registerMode === 'both') && s.modeButtonActive
                   ]}
                   onPress={() => {
                     if (registerMode === 'phone') {
@@ -138,16 +141,16 @@ export default function RegisterScreen() {
                   }}
                 >
                   <Text style={[
-                    styles.modeButtonText,
-                    (registerMode === 'email' || registerMode === 'both') && styles.modeButtonTextActive
+                    s.modeButtonText,
+                    (registerMode === 'email' || registerMode === 'both') && s.modeButtonTextActive
                   ]}>
                     📧 邮箱 {registerMode === 'both' ? '✓' : ''}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[
-                    styles.modeButton,
-                    (registerMode === 'phone' || registerMode === 'both') && styles.modeButtonActive
+                    s.modeButton,
+                    (registerMode === 'phone' || registerMode === 'both') && s.modeButtonActive
                   ]}
                   onPress={() => {
                     if (registerMode === 'email') {
@@ -160,14 +163,14 @@ export default function RegisterScreen() {
                   }}
                 >
                   <Text style={[
-                    styles.modeButtonText,
-                    (registerMode === 'phone' || registerMode === 'both') && styles.modeButtonTextActive
+                    s.modeButtonText,
+                    (registerMode === 'phone' || registerMode === 'both') && s.modeButtonTextActive
                   ]}>
                     📱 手机 {registerMode === 'both' ? '✓' : ''}
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={styles.modeHint}>
+              <Text style={s.modeHint}>
                 {registerMode === 'email' && '使用邮箱注册'}
                 {registerMode === 'phone' && '使用手机号注册'}
                 {registerMode === 'both' && '邮箱和手机号都填写'}
@@ -176,10 +179,10 @@ export default function RegisterScreen() {
 
             {/* 邮箱输入 */}
             {(registerMode === 'email' || registerMode === 'both') && (
-              <View style={styles.inputContainer}>
-                <Text style={styles.label}>邮箱</Text>
+              <View style={s.inputContainer}>
+                <Text style={s.label}>邮箱</Text>
                 <TextInput
-                  style={styles.input}
+                  style={s.input}
                   placeholder="请输入邮箱"
                   placeholderTextColor="#999"
                   value={email}
@@ -193,10 +196,10 @@ export default function RegisterScreen() {
 
             {/* 手机号输入 */}
             {(registerMode === 'phone' || registerMode === 'both') && (
-              <View style={styles.inputContainer}>
-                <Text style={styles.label}>手机号</Text>
+              <View style={s.inputContainer}>
+                <Text style={s.label}>手机号</Text>
                 <TextInput
-                  style={styles.input}
+                  style={s.input}
                   placeholder="请输入手机号"
                   placeholderTextColor="#999"
                   value={phone}
@@ -208,10 +211,10 @@ export default function RegisterScreen() {
             )}
 
             {/* 密码 */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>密码</Text>
+            <View style={s.inputContainer}>
+              <Text style={s.label}>密码</Text>
               <TextInput
-                style={styles.input}
+                style={s.input}
                 placeholder="请输入密码（至少6个字符）"
                 placeholderTextColor="#999"
                 value={password}
@@ -223,10 +226,10 @@ export default function RegisterScreen() {
             </View>
 
             {/* 确认密码 */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>确认密码</Text>
+            <View style={s.inputContainer}>
+              <Text style={s.label}>确认密码</Text>
               <TextInput
-                style={styles.input}
+                style={s.input}
                 placeholder="请再次输入密码"
                 placeholderTextColor="#999"
                 value={confirmPassword}
@@ -239,32 +242,32 @@ export default function RegisterScreen() {
 
             {/* 错误提示 */}
             {error ? (
-              <View style={styles.errorContainer}>
-                <Text style={styles.errorText}>{error}</Text>
+              <View style={s.errorContainer}>
+                <Text style={s.errorText}>{error}</Text>
               </View>
             ) : null}
 
             {/* 注册按钮 */}
             <TouchableOpacity
-              style={[styles.button, isLoading && styles.buttonDisabled]}
+              style={[s.button, isLoading && s.buttonDisabled]}
               onPress={handleRegister}
               disabled={isLoading || !isFormValid}
             >
               {isLoading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.buttonText}>注册</Text>
+                <Text style={s.buttonText}>注册</Text>
               )}
             </TouchableOpacity>
 
             {/* 登录链接 */}
-            <View style={styles.loginContainer}>
-              <Text style={styles.loginText}>已有账号？</Text>
+            <View style={s.loginContainer}>
+              <Text style={s.loginText}>已有账号？</Text>
               <TouchableOpacity
                 onPress={() => router.push('/login-form')}
                 disabled={isLoading}
               >
-                <Text style={styles.loginLink}>立即登录</Text>
+                <Text style={s.loginLink}>立即登录</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -274,7 +277,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFF9F0',
@@ -292,13 +295,13 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   title: {
-    fontSize: 28,
+    fontSize: Math.round(28 * scale),
     fontWeight: 'bold',
     color: '#D4A574',
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     color: '#666',
   },
   form: {
@@ -315,7 +318,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   label: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     fontWeight: '500',
     color: '#333',
     marginBottom: 8,
@@ -325,7 +328,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF9F0',
     borderRadius: 12,
     paddingHorizontal: 16,
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     color: '#333',
     borderWidth: 1,
     borderColor: '#F5E6D3',
@@ -352,7 +355,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF9F0',
   },
   modeButtonText: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#999',
     fontWeight: '500',
   },
@@ -360,7 +363,7 @@ const styles = StyleSheet.create({
     color: '#D4A574',
   },
   modeHint: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#D4A574',
     marginTop: 8,
     textAlign: 'center',
@@ -373,7 +376,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: '#E53935',
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     textAlign: 'center',
   },
   button: {
@@ -393,7 +396,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ccc',
   },
   buttonText: {
-    fontSize: 17,
+    fontSize: Math.round(17 * scale),
     fontWeight: '600',
     color: '#fff',
   },
@@ -404,11 +407,11 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   loginText: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#666',
   },
   loginLink: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     fontWeight: '600',
     color: '#D4A574',
     marginLeft: 4,

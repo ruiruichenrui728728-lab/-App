@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 import { getReviewPlans, deleteReviewPlan, togglePlanActive, generateReviewPlan } from '../../utils/learningApi';
 
 // 使用 learningApi 中的 ReviewPlan 类型
@@ -42,6 +43,8 @@ export default function PlansScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const router = useRouter();
   const { token, isAuthenticated } = useAuth();
+  const { scale } = useFontSize();
+  const s = useMemo(() => makeStyles(scale), [scale]);
 
   const fetchPlans = useCallback(async () => {
     // 游客/未登录：不请求复习计划
@@ -173,88 +176,88 @@ export default function PlansScreen() {
 
   if (loading) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.loadingText}>加载中...</Text>
+      <View style={s.container}>
+        <Text style={s.loadingText}>加载中...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={s.container}>
       {/* 顶部导航栏 */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backButton}>
           <Ionicons name="arrow-back" size={24} color="#262626" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>复习计划</Text>
-        <View style={styles.headerRight} />
+        <Text style={s.headerTitle}>复习计划</Text>
+        <View style={s.headerRight} />
       </View>
 
       <ScrollView
-        style={styles.scrollView}
+        style={s.scrollView}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
         {/* 统计卡片 */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{activePlans.length}</Text>
-            <Text style={styles.statLabel}>进行中</Text>
+        <View style={s.statsContainer}>
+          <View style={s.statCard}>
+            <Text style={s.statNumber}>{activePlans.length}</Text>
+            <Text style={s.statLabel}>进行中</Text>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{inactivePlans.length}</Text>
-            <Text style={styles.statLabel}>已暂停</Text>
+          <View style={s.statCard}>
+            <Text style={s.statNumber}>{inactivePlans.length}</Text>
+            <Text style={s.statLabel}>已暂停</Text>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{displayPlans.length}</Text>
-            <Text style={styles.statLabel}>总计划</Text>
+          <View style={s.statCard}>
+            <Text style={s.statNumber}>{displayPlans.length}</Text>
+            <Text style={s.statLabel}>总计划</Text>
           </View>
         </View>
 
         {/* 使用说明 */}
-        <View style={styles.infoCard}>
+        <View style={s.infoCard}>
           <Ionicons name="information-circle" size={24} color="#1890ff" />
-          <Text style={styles.infoText}>
+          <Text style={s.infoText}>
             复习计划基于艾宾浩斯遗忘曲线自动生成。当笔记或错题创建后，系统会自动为其安排复习时间。
           </Text>
         </View>
 
         {/* 进行中的计划 */}
         {activePlans.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>进行中</Text>
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>进行中</Text>
             {activePlans.map(plan => (
               <TouchableOpacity
                 key={plan.id}
-                style={styles.planCard}
+                style={s.planCard}
                 onPress={() => router.push(`/learning-flow/${getRouteName(plan.source_type)}/${plan.source_id}`)}
               >
-                <View style={styles.planHeader}>
-                  <View style={styles.planIcon}>
+                <View style={s.planHeader}>
+                  <View style={s.planIcon}>
                     <Ionicons
                       name={getSourceTypeIcon(plan.source_type)}
                       size={20}
                       color="#fff"
                     />
                   </View>
-                  <View style={styles.planInfo}>
-                    <Text style={styles.planName}>{plan.name}</Text>
-                    <Text style={styles.planType}>
+                  <View style={s.planInfo}>
+                    <Text style={s.planName}>{plan.name}</Text>
+                    <Text style={s.planType}>
                       {getSourceTypeLabel(plan.source_type)}
                     </Text>
                   </View>
                   <TouchableOpacity
-                    style={styles.toggleButton}
+                    style={s.toggleButton}
                     onPress={() => handleToggleActive(plan.id, true)}
                   >
                     <Ionicons name="pause-circle" size={24} color="#faad14" />
                   </TouchableOpacity>
                 </View>
-                <View style={styles.planFooter}>
-                  <View style={styles.reviewInfo}>
+                <View style={s.planFooter}>
+                  <View style={s.reviewInfo}>
                     <Ionicons name="time-outline" size={14} color="#8c8c8c" />
-                    <Text style={styles.reviewText}>
+                    <Text style={s.reviewText}>
                       下次复习: {formatDate(plan.next_review_date)}
                     </Text>
                   </View>
@@ -269,36 +272,36 @@ export default function PlansScreen() {
 
         {/* 已暂停的计划 */}
         {inactivePlans.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>已暂停</Text>
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>已暂停</Text>
             {inactivePlans.map(plan => (
               <TouchableOpacity
                 key={plan.id}
-                style={[styles.planCard, styles.inactivePlan]}
+                style={[s.planCard, s.inactivePlan]}
                 onPress={() => handleToggleActive(plan.id, false)}
               >
-                <View style={styles.planHeader}>
-                  <View style={[styles.planIcon, styles.inactiveIcon]}>
+                <View style={s.planHeader}>
+                  <View style={[s.planIcon, s.inactiveIcon]}>
                     <Ionicons
                       name={getSourceTypeIcon(plan.source_type)}
                       size={20}
                       color="#fff"
                     />
                   </View>
-                  <View style={styles.planInfo}>
-                    <Text style={[styles.planName, styles.inactiveText]}>
+                  <View style={s.planInfo}>
+                    <Text style={[s.planName, s.inactiveText]}>
                       {plan.name}
                     </Text>
-                    <Text style={styles.planType}>
+                    <Text style={s.planType}>
                       {getSourceTypeLabel(plan.source_type)}
                     </Text>
                   </View>
-                  <TouchableOpacity style={styles.toggleButton}>
+                  <TouchableOpacity style={s.toggleButton}>
                     <Ionicons name="play-circle" size={24} color="#52c41a" />
                   </TouchableOpacity>
                 </View>
-                <View style={styles.planFooter}>
-                  <Text style={styles.pausedText}>已暂停复习</Text>
+                <View style={s.planFooter}>
+                  <Text style={s.pausedText}>已暂停复习</Text>
                   <TouchableOpacity onPress={() => handleDelete(plan.id)}>
                     <Ionicons name="trash-outline" size={20} color="#ff4d4f" />
                   </TouchableOpacity>
@@ -310,18 +313,18 @@ export default function PlansScreen() {
 
         {/* 空状态 */}
         {displayPlans.length === 0 && (
-          <View style={styles.emptyContainer}>
+          <View style={s.emptyContainer}>
             <Ionicons name="calendar-outline" size={64} color="#d9d9d9" />
-            <Text style={styles.emptyTitle}>暂无复习计划</Text>
-            <Text style={styles.emptyText}>
+            <Text style={s.emptyTitle}>暂无复习计划</Text>
+            <Text style={s.emptyText}>
               创建笔记或添加错题后，系统会自动生成复习计划
             </Text>
             <TouchableOpacity
-              style={styles.actionButton}
+              style={s.actionButton}
               onPress={() => router.push('/learning-flow/notes')}
             >
               <Ionicons name="add" size={20} color="#fff" />
-              <Text style={styles.actionButtonText}>创建笔记</Text>
+              <Text style={s.actionButtonText}>创建笔记</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -339,7 +342,7 @@ function getRouteName(sourceType: string): string {
   return routes[sourceType] || 'notes';
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (scale: number) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
@@ -360,7 +363,7 @@ const styles = StyleSheet.create({
     marginLeft: -8,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: Math.round(18 * scale),
     fontWeight: '700',
     flex: 1,
     textAlign: 'center',
@@ -395,12 +398,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   statNumber: {
-    fontSize: 28,
+    fontSize: Math.round(28 * scale),
     fontWeight: 'bold',
     color: '#1890ff',
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#8c8c8c',
     marginTop: 4,
   },
@@ -416,7 +419,7 @@ const styles = StyleSheet.create({
   },
   infoText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     color: '#1890ff',
     lineHeight: 20,
   },
@@ -425,7 +428,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: Math.round(16 * scale),
     fontWeight: '600',
     color: '#262626',
     marginBottom: 12,
@@ -464,7 +467,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   planName: {
-    fontSize: 15,
+    fontSize: Math.round(15 * scale),
     fontWeight: '500',
     color: '#262626',
   },
@@ -472,7 +475,7 @@ const styles = StyleSheet.create({
     color: '#8c8c8c',
   },
   planType: {
-    fontSize: 12,
+    fontSize: Math.round(12 * scale),
     color: '#8c8c8c',
     marginTop: 2,
   },
@@ -494,11 +497,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   reviewText: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     color: '#8c8c8c',
   },
   pausedText: {
-    fontSize: 13,
+    fontSize: Math.round(13 * scale),
     color: '#faad14',
   },
   emptyContainer: {
@@ -507,13 +510,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: Math.round(18 * scale),
     fontWeight: '600',
     color: '#262626',
     marginTop: 16,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     color: '#8c8c8c',
     textAlign: 'center',
     marginTop: 8,
@@ -531,7 +534,7 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     color: '#fff',
-    fontSize: 14,
+    fontSize: Math.round(14 * scale),
     fontWeight: '500',
   },
 });
